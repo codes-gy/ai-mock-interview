@@ -1,41 +1,60 @@
 package com.mockinterview.common.config
 
+import com.mockinterview.auth.api.AccessTokenAuthenticationFilter
+import com.mockinterview.auth.infra.JwtAccessTokenCodec
 import com.mockinterview.common.error.ErrorCode
 import com.mockinterview.common.error.GlobalExceptionHandler
+import com.mockinterview.common.security.OriginCheckFilter
+import jakarta.servlet.http.HttpServletRequest
+import jakarta.servlet.http.HttpServletResponse
+import org.springframework.beans.factory.annotation.Value
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.http.MediaType
 import org.springframework.security.config.annotation.web.builders.HttpSecurity
 import org.springframework.security.config.http.SessionCreationPolicy
 import org.springframework.security.web.SecurityFilterChain
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter
 import tools.jackson.databind.json.JsonMapper
 
 /**
- * 뼈대 단계의 보안 설정. 인증(JWT 쿠키)은 AUTH 모듈 Issue에서 추가한다.
- * 공개 경로 외에는 모두 401 Problem Details로 응답한다.
+ * 보안 설정 (ADR-003).
+ * - 인증: 액세스 토큰(JWT) HttpOnly 쿠키. 세션을 만들지 않는다.
+ * - CSRF: 같은 출처 프록시 + SameSite=Lax 쿠키 + Origin 검사로 대체
+ * - 공개 경로 외에는 로그인이 필요하고(401), `/api/admin` 아래 경로는 ADMIN만(403) 호출할 수 있다.
  */
 @Configuration(proxyBeanMethods = false)
 class SecurityConfig {
 
     @Bean
-    fun securityFilterChain(http: HttpSecurity, jsonMapper: JsonMapper): SecurityFilterChain {
+    fun securityFilterChain(
+        http: HttpSecurity,
+        jsonMapper: JsonMapper,
+        accessTokens: JwtAccessTokenCodec,
+        @Value("\${app.frontend-origin}") frontendOrigin: String,
+    ): SecurityFilterChain {
+        val writeProblem = { request: HttpServletRequest, response: HttpServletResponse, code: ErrorCode ->
+            val body = GlobalExceptionHandler.problemDetail(code, code.title, request.requestURI)
+            response.status = code.status.value()
+            response.contentType = MediaType.APPLICATION_PROBLEM_JSON_VALUE
+            response.characterEncoding = "UTF-8"
+            jsonMapper.writeValue(response.outputStream, body)
+        }
+        val originCheck = OriginCheckFilter(frontendOrigin, writeProblem)
+
         http
-            .csrf { it.disable() } // 같은 출처 프록시 + SameSite 쿠키 + Origin 검사로 대체 (ADR-003)
+            .csrf { it.disable() }
             .sessionManagement { it.sessionCreationPolicy(SessionCreationPolicy.STATELESS) }
+            .addFilterBefore(originCheck, UsernamePasswordAuthenticationFilter::class.java)
+            .addFilterAfter(AccessTokenAuthenticationFilter(accessTokens), OriginCheckFilter::class.java)
             .authorizeHttpRequests {
                 it.requestMatchers(*PUBLIC_PATHS).permitAll()
+                it.requestMatchers(ADMIN_PATHS).hasRole("ADMIN")
                 it.anyRequest().authenticated()
             }
             .exceptionHandling {
-                it.authenticationEntryPoint { request, response, _ ->
-                    val body = GlobalExceptionHandler.problemDetail(
-                        ErrorCode.UNAUTHENTICATED, ErrorCode.UNAUTHENTICATED.title, request.requestURI,
-                    )
-                    response.status = ErrorCode.UNAUTHENTICATED.status.value()
-                    response.contentType = MediaType.APPLICATION_PROBLEM_JSON_VALUE
-                    response.characterEncoding = "UTF-8"
-                    jsonMapper.writeValue(response.outputStream, body)
-                }
+                it.authenticationEntryPoint { request, response, _ -> writeProblem(request, response, ErrorCode.UNAUTHENTICATED) }
+                it.accessDeniedHandler { request, response, _ -> writeProblem(request, response, ErrorCode.FORBIDDEN) }
             }
         return http.build()
     }
@@ -44,9 +63,11 @@ class SecurityConfig {
         val PUBLIC_PATHS = arrayOf(
             "/api/health", "/api/health/**",
             "/api/system/info",
+            "/api/auth/signup", "/api/auth/login", "/api/auth/demo", "/api/auth/refresh", "/api/auth/logout",
             "/api/docs", "/api/docs/**", "/api/openapi.json", "/api/openapi.json/**",
             "/swagger-ui/**",
             "/error",
         )
+        const val ADMIN_PATHS = "/api/admin/**"
     }
 }

@@ -3,7 +3,13 @@ import { http, HttpResponse } from "msw";
 /** 기본(정상) 응답. 테스트에서 server.use(...)로 오류 응답을 덮어쓴다. */
 export const handlers = [
   http.get("*/api/system/info", () => HttpResponse.json({ version: "0.1.0", llmProvider: "fake" })),
+  // 기본은 로그인하지 않은 상태: /api/me 401, 토큰 갱신도 401
+  http.get("*/api/me", () => problem(401, "UNAUTHENTICATED")),
+  http.post("*/api/auth/refresh", () => problem(401, "UNAUTHENTICATED")),
 ];
+
+/** 테스트용 로그인 사용자 (형식만 맞춘 가짜 값) */
+export const TEST_ME = { id: 1, email: "user@example.com", role: "USER", isDemo: false } as const;
 
 /** Problem Details 오류 응답을 만든다. */
 export function problem(status: number, code: string, detail = "") {

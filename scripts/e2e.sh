@@ -46,7 +46,13 @@ docker compose -f "$ROOT/docker-compose.yml" up -d --wait db
 
 echo "▶ 백엔드 빌드·실행"
 (cd "$ROOT/backend" && ./gradlew --no-daemon -q bootJar)
+# 인증: 로컬 http이므로 Secure 쿠키를 끄고, 토큰 자동 갱신을 검증하도록 액세스 토큰 만료를 짧게(기본 5초) 둔다.
+# ADMIN_EMAILS는 운영자 권한 E2E용 가짜 주소다.
 LLM_PROVIDER=fake LLM_FAKE_CONTROL_ENABLED=true PORT=$BACKEND_PORT \
+  JWT_SECRET="e2e-only-jwt-secret-not-for-production-use" \
+  APP_AUTH_COOKIE_SECURE=false ACCESS_TOKEN_TTL="${E2E_ACCESS_TOKEN_TTL:-5s}" \
+  DEMO_ACCOUNT_ENABLED=true ADMIN_EMAILS="e2e-admin@example.com" \
+  APP_FRONTEND_ORIGIN="http://localhost:$FRONTEND_PORT" \
   java -jar "$ROOT/backend/build/libs/app.jar" >"$LOGS/backend.log" 2>&1 &
 BACKEND_PID=$!
 wait_for "http://localhost:$BACKEND_PORT/api/health" "백엔드" 180

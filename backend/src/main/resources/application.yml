@@ -61,3 +61,14 @@ app:
       scenario: ${LLM_FAKE_SCENARIO:default}
       control-enabled: ${LLM_FAKE_CONTROL_ENABLED:false}   # E2E에서만 true
   frontend-origin: ${APP_FRONTEND_ORIGIN:http://localhost:3000}
+  # 인증 (ADR-003). JWT_SECRET은 필수 — 없으면 앱이 시작되지 않는다 (로컬은 local 프로필이 채워 줌)
+  auth:
+    jwt-secret: ${JWT_SECRET:}
+    access-token-ttl: ${ACCESS_TOKEN_TTL:15m}
+    refresh-token-ttl: 14d
+    cookie-secure: ${APP_AUTH_COOKIE_SECURE:true}
+    admin-emails: ${ADMIN_EMAILS:}
+  # 공용 데모 계정 (REQ-AUTH-05)
+  demo:
+    enabled: ${DEMO_ACCOUNT_ENABLED:false}
+    email: demo@mock-interview.app

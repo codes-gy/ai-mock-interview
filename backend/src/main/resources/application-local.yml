@@ -1,0 +1,8 @@
+# 로컬 개발용 프로필: SPRING_PROFILES_ACTIVE=local (또는 ./gradlew bootRun --args='--spring.profiles.active=local')
+# http://localhost 에서 쿠키가 동작하도록 Secure를 끄고, 로컬 전용 서명 키와 데모 계정을 켠다.
+app:
+  auth:
+    jwt-secret: ${JWT_SECRET:local-only-jwt-secret-do-not-use-in-production}
+    cookie-secure: ${APP_AUTH_COOKIE_SECURE:false}
+  demo:
+    enabled: ${DEMO_ACCOUNT_ENABLED:true}
