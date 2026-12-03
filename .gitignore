@@ -1,0 +1,35 @@
+# OS / IDE
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.iml
+
+# Env / secrets
+.env
+.env.*
+!.env.example
+
+# Python (docs scripts)
+__pycache__/
+*.pyc
+
+# Backend
+backend/build/
+backend/.gradle/
+backend/out/
+
+# Frontend
+frontend/node_modules/
+frontend/.next/
+frontend/coverage/
+frontend/out/
+
+# E2E / load
+e2e/node_modules/
+e2e/test-results/
+e2e/playwright-report/
+load/results/
+
+# Claude Code local settings
+.claude/settings.local.json

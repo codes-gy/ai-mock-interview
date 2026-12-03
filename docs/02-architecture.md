@@ -1,0 +1,263 @@
+# AI 모의면접 플랫폼 아키텍처 설계서
+
+| 항목 | 내용 |
+|------|------|
+| 문서 버전 | v0.1 (초안) |
+| 작성일 | 2026-12-04 |
+| 관련 문서 | [기획서](01-spec.md) · [테스트 전략](03-testing.md) · [에이전트 작업 방식](04-agent-workflow.md) · [기술 결정 기록](06-decisions.md) |
+
+> 이 문서는 "어디에 무엇을 만들지"의 기준이다. 여러 에이전트가 병렬로 구현할 때 모듈 경계, 의존 방향, API 경로는 이 문서를 따른다. 바꿔야 하면 먼저 [기술 결정 기록](06-decisions.md)에 결정을 추가한다.
+
+---
+
+## 1. 시스템 구성
+
+![시스템 구성도](images/architecture.svg)
+
+| 구성 요소 | 역할 | 호스팅 |
+|-----------|------|--------|
+| Next.js | 화면 렌더링, 입력 검증(사용자 경험용), `/api/**` 요청을 백엔드로 전달 | Vercel |
+| Spring Boot | 모든 비즈니스 로직, 인증, 데이터 저장, LLM 호출, 파기 스케줄러 | Heroku web dyno (Basic) |
+| PostgreSQL | 모든 데이터 (이력서 원본 포함) | Heroku Postgres (Essential) |
+| LLM API | 공고 분석, 질문 생성, 꼬리 질문, 채점 | 외부 (미정) — 개발·CI·데모는 가짜 LLM |
+| GitHub Actions | 테스트, 빌드, 배포 | GitHub |
+
+**원칙**: 비즈니스 규칙은 Spring에만 둔다. Next.js의 입력 검증은 사용자 경험을 위한 것이고, 같은 규칙을 서버가 반드시 다시 검증한다. ([ADR-002](06-decisions.md#adr-002-nextjs는-화면만-담당한다))
+
+## 2. 저장소 구조
+
+```
+/
+├─ AGENTS.md, CLAUDE.md          에이전트 작업 지침
+├─ README.md
+├─ docs/                         기획서, 설계서, 테스트 전략, 개발 기록 (md 원본 + PDF)
+├─ backend/                      Spring Boot (Kotlin, Gradle Kotlin DSL)
+│  ├─ src/main/kotlin/com/mockinterview/...
+│  ├─ src/main/resources/db/migration/   Flyway SQL
+│  ├─ src/test/kotlin/...                단위·통합·아키텍처 테스트
+│  └─ Dockerfile                         Heroku 컨테이너 배포용
+├─ frontend/                     Next.js (TypeScript)
+│  ├─ src/app/                   라우트
+│  ├─ src/features/<모듈>/       화면 컴포넌트, 훅
+│  ├─ src/lib/api/               OpenAPI에서 생성한 타입과 클라이언트
+│  └─ src/test/                  MSW 핸들러, 테스트 유틸
+├─ e2e/                          Playwright 시나리오 (S1–S6)
+├─ load/                         k6 스크립트
+├─ scripts/                      전체 검증, 문서 PDF 변환 등
+├─ docker-compose.yml            로컬과 E2E용 PostgreSQL
+└─ .github/                      CI 워크플로, Issue·PR 템플릿
+```
+
+## 3. 백엔드 설계
+
+### 3.1 모듈과 패키지
+
+모듈형 모놀리스로 만든다. 기획서의 모듈 하나가 패키지 하나다.
+
+| 패키지 | 기획서 모듈 | 책임 |
+|--------|-------------|------|
+| `auth` | AUTH | 가입, 로그인, JWT 쿠키, 역할 |
+| `jobposting` | JD | 공고 저장, 역량 추출, 질문 세트 생성 요청 |
+| `resume` | RES | 이력서 업로드, 텍스트 추출, 경험 추출, 부족 역량 분석 |
+| `interview` | ITV | 면접 세션 상태 머신, 질문·답변, 제한 시간, 멱등 제출 |
+| `evaluation` | EVAL | 채점 요청, 총점·등급 계산, 리포트 |
+| `analysis` | ANA | 답변 지표 계산 (LLM 미사용, 순수 함수) |
+| `llm` | LLM, INJ, PII 경유 | **LLM 게이트웨이** — 유일한 LLM 호출 입구 |
+| `privacy` | PII, RET | 마스킹 함수, 보관 기한 계산, 파기 작업 |
+| `credit` | CRD | 이용권 원장, 모의 결제, 차감·환불 |
+| `share` | SHR | 공유 링크 발급, 만료, 열람 |
+| `admin` | ADM | 운영 지표 조회 |
+| `growth` | GRW | 점수 추이, 약점 재출제 |
+| `common` | — | 시간(Clock), 오류 응답 형식, 멱등 키 처리 |
+
+각 패키지 안은 4계층으로 나눈다.
+
+| 계층 | 내용 | 규칙 |
+|------|------|------|
+| `api` | 컨트롤러, 요청·응답 DTO | 도메인 객체를 그대로 응답하지 않는다 |
+| `application` | 유스케이스 서비스, 트랜잭션 경계 | 다른 모듈은 이 계층의 서비스로만 호출한다 |
+| `domain` | 엔티티, 정책, 순수 계산 로직 | **Spring에 의존하지 않는다** — 단위 테스트가 빠르고 변이 테스트 대상이 된다 |
+| `infra` | JPA 리포지토리, 외부 연동 어댑터 | |
+
+### 3.2 의존 규칙 (ArchUnit 테스트로 강제)
+
+1. `domain`은 `api`, `application`, `infra`와 Spring 프레임워크에 의존하지 않는다.
+2. 다른 모듈의 `domain`·`infra`에 직접 접근하지 않고 `application` 서비스를 통한다.
+3. **`llm.infra`(실제 LLM 클라이언트)는 `llm` 패키지 밖에서 참조할 수 없다.** 모든 LLM 호출은 `LlmGateway`를 거친다.
+4. 현재 시각은 `java.time.Clock` 빈으로만 얻는다. `LocalDateTime.now()` 직접 호출 금지.
+
+이 규칙은 에이전트가 구조를 무너뜨렸을 때 CI에서 바로 잡아내기 위한 장치다.
+
+### 3.3 LLM 호출 경로
+
+모든 LLM 작업(역량 추출, 질문 생성, 꼬리 질문, 채점)은 아래 순서를 반드시 통과한다.
+
+| 단계 | 구성 요소 | 하는 일 | 관련 요구사항 |
+|------|-----------|---------|---------------|
+| 1 | `PiiMasker` | 전화번호, 이메일, 주민번호, 주소, 본인 이름을 가림 | REQ-PII-01–06 |
+| 2 | `InjectionGuard` | 공격 문장 탐지·무력화, 탐지 기록 | REQ-INJ-02 |
+| 3 | `PromptBuilder` | 버전이 붙은 프롬프트 템플릿, 사용자 입력은 구분자로 감싼 데이터 영역에만 | REQ-INJ-01 |
+| 4 | `LlmClient` | 실제 구현 또는 가짜 구현. 타임아웃 30초, 재시도 최대 2회 | REQ-LLM-01, 02 |
+| 5 | `SchemaValidator` | 작업별 출력 스키마 검증, 실패 시 1회 재요청 | REQ-LLM-03 |
+| 6 | `OutputGuard` | 점수 범위, 전 항목 만점, 시스템 프롬프트 표식 유출 검사 | REQ-INJ-03, 04 |
+| 7 | `LlmCallLogger` | 작업, 프롬프트 버전, 토큰, 지연, 성공 여부 기록 | REQ-LLM-05 |
+
+`LlmClient` 구현은 환경변수 `LLM_PROVIDER`로 고른다.
+
+| 값 | 구현 | 사용처 |
+|----|------|--------|
+| `fake` | `FakeLlmClient` — 작업별로 미리 정한 응답을 돌려줌. 시나리오 설정으로 타임아웃, 잘못된 JSON, 범위 밖 점수, 인젝션에 오염된 출력을 재현 | 단위·통합 테스트, E2E, CI, 데모 계정 |
+| `real` | 실제 LLM API 클라이언트 (공급자 미정) | 운영 |
+
+### 3.4 동시성과 정합성
+
+| 대상 | 방법 | 관련 요구사항 |
+|------|------|---------------|
+| 이용권 차감 | 사용자별 지갑 행을 `SELECT … FOR UPDATE`로 잠근 뒤 잔액 확인과 원장 기록을 한 트랜잭션에서 처리 | REQ-CRD-03 |
+| 충전·환불 중복 | 원장의 `idempotency_key` 유일 제약 | REQ-CRD-02, 04 |
+| 진행 중 면접 1개 제한 | 사용자당 `IN_PROGRESS` 면접에 대한 부분 유일 인덱스 | REQ-ITV-01 |
+| 답변 중복 제출 | 질문별 답변 유일 제약 + 멱등 키 | REQ-ITV-05 |
+| 상태 전이 | 엔티티의 낙관적 잠금(`@Version`) + 상태 머신에 정의된 전이만 허용 | REQ-ITV-08 |
+
+### 3.5 오류 응답 형식
+
+모든 오류는 RFC 9457 Problem Details 형식으로 응답한다.
+
+```json
+{ "type": "https://mock-interview/errors/insufficient-credit", "title": "이용권이 부족합니다",
+  "status": 402, "code": "CREDIT_INSUFFICIENT", "detail": "잔여 이용권 0개", "instance": "/api/interviews" }
+```
+
+프론트엔드는 `code` 값으로 화면 메시지를 고른다. 주요 코드: `VALIDATION_FAILED`(400), `UNAUTHENTICATED`(401), `CREDIT_INSUFFICIENT`(402), `FORBIDDEN`(403), `NOT_FOUND`(404), `INVALID_STATE`(409), `DUPLICATE`(409), `SHARE_EXPIRED`(410), `RATE_LIMITED`(429), `LLM_UNAVAILABLE`(503).
+
+## 4. API 개요
+
+모든 경로는 `/api` 아래에 있다. 상세 명세는 Spring이 자동 생성하는 OpenAPI 문서(`/api/docs`)가 기준이다.
+
+| 메서드 | 경로 | 설명 | 요구사항 |
+|--------|------|------|----------|
+| POST | `/auth/signup` | 가입 (이용권 3개 지급) | AUTH-01, CRD-01 |
+| POST | `/auth/login` · `/auth/logout` | 로그인 · 로그아웃 | AUTH-02 |
+| POST | `/auth/demo` | 데모 계정 바로 로그인 | AUTH-05 |
+| GET | `/me` | 내 정보, 이용권 잔액 | AUTH-02, CRD-05 |
+| DELETE | `/me` | 회원 탈퇴 | RET-02 |
+| POST · GET | `/job-postings` | 공고 등록(역량 추출) · 목록 | JD-01, 02 |
+| GET · DELETE | `/job-postings/{id}` | 공고 상세 · 삭제 | JD-02 |
+| POST · GET | `/resumes` | 이력서 업로드 · 목록 | RES-01, 02 |
+| GET · DELETE | `/resumes/{id}` | 이력서 상세(마스킹본) · 삭제 | RES-03, RET-03 |
+| POST | `/interviews` | 면접 시작 (이용권 차감, 질문 생성) | ITV-01, CRD-03 |
+| GET | `/interviews/{id}` | 면접 상태와 현재 질문 (이어하기) | ITV-06 |
+| POST | `/interviews/{id}/answers` | 답변 제출 (`Idempotency-Key` 헤더) | ITV-02–05 |
+| POST | `/interviews/{id}/abandon` | 면접 포기 | ITV-07, CRD-04 |
+| GET | `/interviews/{id}/stream` | 질문·꼬리 질문 스트리밍 (SSE) | RT-01–03 |
+| GET | `/interviews/{id}/report` | 리포트 | EVAL-04, ANA |
+| POST | `/interviews/{id}/report/retry` | 재평가 | EVAL-05 |
+| GET | `/credits/ledger` | 이용권 내역 | CRD-05 |
+| POST | `/credits/purchases` | 모의 결제 충전 (`Idempotency-Key`) | CRD-02 |
+| POST · DELETE | `/interviews/{id}/share-links` · `/share-links/{id}` | 공유 링크 생성 · 취소 | SHR-01, 03 |
+| GET | `/public/reports/{token}` | 공유 리포트 열람 (비로그인) | SHR-02, 04 |
+| GET | `/growth` | 점수 추이, 약한 역량 | GRW-01, 02 |
+| GET | `/admin/metrics?from&to` | 운영 지표 | ADM-01–04 |
+
+## 5. 데이터 모델
+
+| 테이블 | 주요 컬럼 | 관계와 제약 |
+|--------|-----------|-------------|
+| `users` | id, email, password_hash, name, role, job_role, years, deleted_at | email 유일 |
+| `credit_wallets` | user_id, balance | 사용자당 1행, 차감 시 잠금 대상 |
+| `credit_ledger` | id, user_id, type, amount, interview_id, idempotency_key, created_at | idempotency_key 유일, 추가만 가능 |
+| `job_postings` | id, user_id, raw_text, created_at | |
+| `competencies` | id, job_posting_id, name, description, weight | |
+| `resumes` | id, user_id, original_file(bytea), original_text, masked_text, uploaded_at, purged_at | 원본 컬럼은 파기 시 NULL |
+| `resume_experiences` | id, resume_id, title, summary, competency_ids | |
+| `interviews` | id, user_id, job_posting_id, resume_id, status, question_count, started_at, last_activity_at, version | `(user_id) WHERE status='IN_PROGRESS'` 부분 유일 인덱스 |
+| `questions` | id, interview_id, seq, competency_id, parent_id, text, source(JD/RESUME/GAP/WEAKNESS), asked_at | parent_id는 꼬리 질문 |
+| `answers` | id, question_id, text_masked, submitted_at, timed_out, skipped, idempotency_key | question_id 유일 |
+| `answer_metrics` | answer_id, char_count, sentence_count, filler_counts(jsonb), star(jsonb), numeric_count | |
+| `evaluations` | id, interview_id, status, total_score, grade, retry_count, feedback(jsonb) | interview_id 유일 |
+| `competency_scores` | evaluation_id, competency_id, score, rationale | score 1–5 CHECK 제약 |
+| `share_links` | id, evaluation_id, token_hash, expires_at, revoked_at, view_count, last_viewed_at | 토큰은 해시로만 저장 |
+| `llm_call_logs` | id, task, prompt_version, input_tokens, output_tokens, latency_ms, success, error_type, created_at | 본문 저장 안 함 |
+| `injection_events` | id, user_id, source, pattern_id, created_at | |
+| `purge_runs` | id, started_at, finished_at, target_count, purged_count | |
+
+## 6. 프론트엔드 설계
+
+### 6.1 화면과 경로
+
+| 경로 | 화면 | 주요 상태 | 시나리오 |
+|------|------|-----------|----------|
+| `/` | 소개, 데모 로그인 버튼 | | S1 |
+| `/signup` · `/login` | 가입 · 로그인 | 입력 오류, 서버 오류 | S1 |
+| `/dashboard` | 최근 면접, 이용권 잔액, 점수 추이 | 빈 상태, 로딩, 오류 | S1, GRW |
+| `/job-postings` · `/job-postings/new` · `/job-postings/[id]` | 공고 목록 · 등록 · 역량 보기 | 길이 검증, 분석 중 | S1 |
+| `/resumes` · `/resumes/new` · `/resumes/[id]` | 이력서 목록 · 업로드 · 마스킹본과 부족 역량 | 파일 크기 오류, 추출 실패, 인젝션 경고 | S1, S4 |
+| `/interviews/new` | 공고·이력서·질문 수 선택 | 이용권 부족(402), 진행 중 면접 있음(409) | S1 |
+| `/interviews/[id]` | 면접 진행: 질문 스트리밍, 타이머, 답변 입력, 음성 답변 | 시간 초과, 연결 끊김, 실패(환불 안내) | S1, S2, S6 |
+| `/interviews/[id]/report` | 리포트, 답변 지표, 공유 링크 관리 | 평가 중, 평가 실패(재평가) | S1, S3 |
+| `/credits` | 잔액, 내역, 모의 충전 | 결제 실패 | CRD |
+| `/share/[token]` | 공개 리포트 | 만료(410), 없음(404) | S3 |
+| `/settings` | 데이터 삭제, 회원 탈퇴 | 확인 대화상자 | RET |
+| `/admin` | 운영 대시보드 | 권한 없음(403) | S5 |
+
+### 6.2 구조
+
+| 위치 | 내용 |
+|------|------|
+| `src/app/` | 라우트와 레이아웃만. 로직은 `features`에 둔다 |
+| `src/features/<모듈>/` | 화면 컴포넌트, 데이터 훅(TanStack Query), 폼 스키마(zod) |
+| `src/lib/api/` | `openapi-typescript`로 생성한 타입 + `openapi-fetch` 클라이언트. 손으로 고치지 않는다 |
+| `src/lib/errors.ts` | 오류 `code` → 화면 메시지 매핑 |
+| `src/test/msw/` | API 모킹 핸들러 (정상, 402, 409, 410, 429, 503 응답) |
+
+### 6.3 인증과 요청 경로
+
+- 브라우저는 항상 같은 출처(`https://<vercel 도메인>/api/**`)로 요청하고, Next.js의 `rewrites`가 Heroku 백엔드로 전달한다.
+- 백엔드는 JWT를 `HttpOnly; Secure; SameSite=Lax` 쿠키로 내려준다. 자바스크립트는 토큰에 접근하지 않는다.
+- SSE가 Vercel 프록시를 거칠 때 스트리밍이 끊기지 않는지는 **배포 첫날 확인**한다. 문제가 있으면 [ADR-003](06-decisions.md#adr-003-같은-출처-프록시와-httponly-쿠키로-인증한다)의 대안(짧은 수명의 SSE 전용 토큰으로 백엔드에 직접 연결)을 쓴다.
+
+## 7. 배포
+
+### 7.1 구성
+
+| 대상 | 방식 | 설정 |
+|------|------|------|
+| 프론트엔드 | Vercel Git 연동 — `main` 병합 시 운영 배포, PR마다 미리보기 배포 | Root Directory = `frontend` |
+| 백엔드 | GitHub Actions가 `main` 병합 후 CI 통과 시 Docker 이미지를 Heroku Container Registry에 올리고 릴리스 | `backend/Dockerfile`, Basic dyno 1개 |
+| DB | Heroku Postgres Essential 플랜 | 앱 시작 시 Flyway가 마이그레이션 실행 |
+
+### 7.2 Heroku 제약과 대응
+
+| 제약 | 영향 | 대응 |
+|------|------|------|
+| 요청 첫 응답 30초 제한 | LLM 호출이 길면 H12 오류 | LLM 타임아웃 30초 미만으로 설정, 긴 작업은 SSE로 먼저 응답을 시작 |
+| 스트리밍은 55초 동안 데이터가 없으면 끊김 | SSE 연결 끊김 | 15초마다 heartbeat 이벤트 전송 |
+| 파일 시스템이 재시작 시 초기화됨 | 업로드 파일 유실 | 이력서 원본을 DB(`bytea`)에 저장 ([ADR-008](06-decisions.md#adr-008-이력서-원본은-db에-저장한다)) |
+| dyno가 하루 한 번 재시작됨 | 메모리 세션 유실 | JWT 쿠키(무상태) 인증, 파기 작업은 멱등 |
+| Eco dyno는 30분 무접속 시 잠듦 | 심사자 첫 접속이 매우 느림 | **Basic dyno 사용** (잠들지 않음) |
+| `DATABASE_URL`이 JDBC 형식이 아님 | 컨테이너 배포 시 직접 변환 필요 | 시작 시 `postgres://…`를 JDBC URL과 계정으로 변환하는 설정 클래스 (단위 테스트 대상), SSL 필수 |
+| 포트는 `PORT` 환경변수로 지정됨 | | `server.port=${PORT:8080}` |
+
+### 7.3 환경변수
+
+| 이름 | 위치 | 설명 |
+|------|------|------|
+| `DATABASE_URL` | Heroku (자동) | Postgres 접속 정보 |
+| `JWT_SECRET` | Heroku | JWT 서명 키 |
+| `LLM_PROVIDER` | Heroku | `fake` 또는 `real` |
+| `LLM_API_KEY` | Heroku | 실제 LLM 키 (`real`일 때만) |
+| `APP_FRONTEND_ORIGIN` | Heroku | 허용할 프론트 출처 (CORS·Origin 검사) |
+| `DEMO_ACCOUNT_ENABLED` | Heroku | 데모 로그인 허용 여부 |
+| `BACKEND_URL` | Vercel | Next.js rewrites 대상 (Heroku 앱 주소) |
+| `HEROKU_API_KEY` | GitHub Secrets | 배포용 |
+
+저장소에는 `backend/.env.example`, `frontend/.env.example`만 둔다.
+
+## 8. 관측과 운영
+
+| 항목 | 방법 |
+|------|------|
+| 상태 확인 | `GET /api/health` (Spring Actuator) — 배포 후 CI가 호출해 확인 |
+| 로그 | 구조화된 JSON 로그, 요청 ID 포함. 개인정보·답변 원문은 로그에 남기지 않음 |
+| 운영 지표 | `llm_call_logs`, `injection_events`, `purge_runs` 테이블을 집계해 `/admin`에 표시 |
+| 파기 작업 | Spring `@Scheduled`로 1시간마다 실행, 멱등. 운영자가 수동 실행 가능 |
