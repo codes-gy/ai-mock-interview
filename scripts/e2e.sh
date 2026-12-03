@@ -46,7 +46,7 @@ docker compose -f "$ROOT/docker-compose.yml" up -d --wait db
 
 echo "▶ 백엔드 빌드·실행"
 (cd "$ROOT/backend" && ./gradlew --no-daemon -q bootJar)
-LLM_PROVIDER=fake PORT=$BACKEND_PORT \
+LLM_PROVIDER=fake LLM_FAKE_CONTROL_ENABLED=true PORT=$BACKEND_PORT \
   java -jar "$ROOT/backend/build/libs/app.jar" >"$LOGS/backend.log" 2>&1 &
 BACKEND_PID=$!
 wait_for "http://localhost:$BACKEND_PORT/api/health" "백엔드" 180

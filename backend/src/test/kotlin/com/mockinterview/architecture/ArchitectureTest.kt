@@ -44,6 +44,14 @@ class ArchitectureTest {
     }
 
     @Test
+    fun `TECH llm 패키지 밖에서는 LlmClient를 직접 쓰지 않고 LlmGateway를 거친다 (ADR-004)`() {
+        noClasses().that().resideOutsideOfPackage("com.mockinterview.llm..")
+            .should().dependOnClassesThat().haveFullyQualifiedName("com.mockinterview.llm.application.LlmClient")
+            .orShould().dependOnClassesThat().haveFullyQualifiedName("com.mockinterview.llm.application.LlmClientSelector")
+            .check(classes)
+    }
+
+    @Test
     fun `TECH 현재 시각은 주입된 Clock으로만 얻는다 (ADR-007)`() {
         noClasses()
             .should().callMethod(Instant::class.java, "now")

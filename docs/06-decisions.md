@@ -60,6 +60,8 @@
 - **맥락**: 실제 LLM은 결과가 매번 달라 테스트가 흔들리고, CI와 심사자 데모에서 비용이 든다.
 - **결정**: `FakeLlmClient`를 테스트 코드가 아닌 운영 코드에 두고 `LLM_PROVIDER=fake`로 켠다. 작업별 정해진 응답을 돌려주고, 시나리오 설정으로 타임아웃, 잘못된 JSON, 범위 밖 점수, 오염된 출력을 재현할 수 있다.
 - **결과**: CI, E2E, 데모 계정이 결정적으로 동작하고 비용이 0원이다. 실제 LLM의 응답 품질은 자동 테스트 범위 밖이며, 미검증 영역으로 문서에 남긴다.
+- **추가 (2026-12-04, Issue #4) — 실제 공급자는 Claude API**: `LLM_PROVIDER=real`이면 `ClaudeLlmClient`(공식 Java SDK)가 `claude-opus-5-5`를 부른다. 키는 `ANTHROPIC_API_KEY`. 사고는 adaptive(파라미터 미전송), 깊이는 작업별 `effort` 명시, 출력은 구조화된 출력 + 우리 스키마 재검증, 거절은 서버 측 폴백 후에도 거절이면 실패, 재시도는 게이트웨이만 한다.
+- **테스트 방식**: 자동 테스트는 실제 API를 부르지 않는다. 실제 클라이언트는 JDK 내장 HTTP 서버로 만든 로컬 가짜 Anthropic 서버를 base URL로 지정해 요청 형식(모델, effort, 스키마, 폴백)과 오류 매핑(429, 5xx, 4xx, 타임아웃, 거절, 잘림)을 검증한다. 가짜 LLM 시나리오는 통합 테스트에서는 `FakeLlmClient` 빈의 `useScenario`로, E2E에서는 `LLM_FAKE_CONTROL_ENABLED=true`일 때만 열리는 `PUT /api/test-support/llm/scenario`로, 실행 전체는 `LLM_FAKE_SCENARIO`로 바꾼다.
 
 ### ADR-006 이용권은 추가 전용 원장과 행 잠금으로 관리한다
 

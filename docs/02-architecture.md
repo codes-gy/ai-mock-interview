@@ -97,7 +97,7 @@
 | 1 | `PiiMasker` | 전화번호, 이메일, 주민번호, 주소, 본인 이름을 가림 | REQ-PII-01–06 |
 | 2 | `InjectionGuard` | 공격 문장 탐지·무력화, 탐지 기록 | REQ-INJ-02 |
 | 3 | `PromptBuilder` | 버전이 붙은 프롬프트 템플릿, 사용자 입력은 구분자로 감싼 데이터 영역에만 | REQ-INJ-01 |
-| 4 | `LlmClient` | 실제 구현 또는 가짜 구현. 타임아웃 30초, 재시도 최대 2회 | REQ-LLM-01, 02 |
+| 4 | `LlmClient` | 실제 구현 또는 가짜 구현. 호출당 타임아웃 25초(30초 제한 안), 일시적 오류만 재시도 최대 2회(0.5초 → 1초 지수 백오프) | REQ-LLM-01, 02 |
 | 5 | `SchemaValidator` | 작업별 출력 스키마 검증, 실패 시 1회 재요청 | REQ-LLM-03 |
 | 6 | `OutputGuard` | 점수 범위, 전 항목 만점, 시스템 프롬프트 표식 유출 검사 | REQ-INJ-03, 04 |
 | 7 | `LlmCallLogger` | 작업, 프롬프트 버전, 토큰, 지연, 성공 여부 기록 | REQ-LLM-05 |
@@ -107,7 +107,16 @@
 | 값 | 구현 | 사용처 |
 |----|------|--------|
 | `fake` | `FakeLlmClient` — 작업별로 미리 정한 응답을 돌려줌. 시나리오 설정으로 타임아웃, 잘못된 JSON, 범위 밖 점수, 인젝션에 오염된 출력을 재현 | 단위·통합 테스트, E2E, CI, 데모 계정 |
-| `real` | 실제 LLM API 클라이언트 (공급자 미정) | 운영 |
+| `real` | `ClaudeLlmClient` — Claude API(공식 Java SDK `com.anthropic:anthropic-java`), 모델 `claude-opus-5-5` | 운영 |
+
+구현 위치와 규칙 (Issue #4)
+
+- 입구는 `llm.application.LlmGateway.execute(task, input, LlmCallContext(userId, forceFake))` 하나다. 작업 정의(`CompetencyExtractionTask`, `QuestionGenerationTask`, `FollowUpQuestionTask`, `AnswerScoringTask`)와 입력·출력 타입은 `llm.application.task`에 있다.
+- 1·2단계와 6단계는 `LlmInputFilter`·`LlmOutputFilter` 빈의 `order` 순서로 끼어든다. 지금은 통과만 하는 자리(`PiiMaskingInputFilter` 100, `InjectionGuardInputFilter` 200, `OutputGuardFilter`)이고 마스킹은 #5, 인젝션 방어는 #6에서 채운다.
+- `forceFake=true`면 `LLM_PROVIDER`와 관계없이 가짜 LLM을 쓴다 (데모 계정).
+- 최종 실패는 `LlmUnavailableException`(`code: LLM_UNAVAILABLE`, 503)으로 알린다. 면접 `FAILED`·이용권 환불(REQ-LLM-04)은 이 예외를 받은 면접(#9)·이용권(#7) 모듈이 한다.
+- 실제 클라이언트 요청: `output_config.effort`를 작업별로 명시(`app.llm.tasks.*`), 구조화된 출력(`output_config.format` JSON 스키마)을 쓰되 받은 뒤 우리 스키마로 다시 검증, `thinking`은 보내지 않음(이 모델의 기본은 adaptive, `disabled`·`budget_tokens`는 400), 강제 `tool_choice` 미사용, 서버 측 폴백 `fallbacks: "default"`(beta `server-side-fallback-2026-07-01`). `stop_reason`이 `refusal`이거나 `max_tokens`면 재시도하지 않는 실패. SDK 재시도는 0으로 꺼서 게이트웨이와 이중 재시도하지 않는다.
+- 호출 기록 `llm_call_logs`는 공급자를 부를 때마다 한 행이며 본문을 저장하지 않는다. 호출한 쪽 트랜잭션이 롤백되어도 남도록 별도 트랜잭션으로 쓴다.
 
 ### 3.4 동시성과 정합성
 
@@ -245,11 +254,15 @@
 | `DATABASE_URL` | Heroku (자동) | Postgres 접속 정보 |
 | `JWT_SECRET` | Heroku | JWT 서명 키 |
 | `LLM_PROVIDER` | Heroku | `fake` 또는 `real` |
-| `LLM_API_KEY` | Heroku | 실제 LLM 키 (`real`일 때만) |
+| `ANTHROPIC_API_KEY` | Heroku | Claude API 키 (`real`일 때만). `real`인데 없으면 시작 실패 |
+| `LLM_FAKE_SCENARIO` | 로컬·E2E | 가짜 LLM 시작 시나리오 (기본 `default`) |
+| `LLM_FAKE_CONTROL_ENABLED` | E2E만 | `true`면 `/api/test-support/llm/scenario`로 시나리오 전환. 운영에서는 켜지 않는다 |
 | `APP_FRONTEND_ORIGIN` | Heroku | 허용할 프론트 출처 (CORS·Origin 검사) |
 | `DEMO_ACCOUNT_ENABLED` | Heroku | 데모 로그인 허용 여부 |
 | `BACKEND_URL` | Vercel | Next.js rewrites 대상 (Heroku 앱 주소) |
 | `HEROKU_API_KEY` | GitHub Secrets | 배포용 |
+
+LLM 정책 값(모델, 타임아웃, 재시도, 백오프, 스키마 재요청, 작업별 effort·max_tokens)은 `application.yml`의 `app.llm.*` 한 곳에 있다.
 
 저장소에는 `backend/.env.example`, `frontend/.env.example`만 둔다.
 
