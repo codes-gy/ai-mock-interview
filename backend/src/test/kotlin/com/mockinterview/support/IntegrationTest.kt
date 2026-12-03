@@ -1,0 +1,66 @@
+package com.mockinterview.support
+
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Tag
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.boot.test.context.TestConfiguration
+import org.springframework.boot.testcontainers.service.connection.ServiceConnection
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
+import org.springframework.context.annotation.Bean
+import org.springframework.context.annotation.Import
+import org.springframework.context.annotation.Primary
+import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.test.web.servlet.MockMvc
+import org.testcontainers.postgresql.PostgreSQLContainer
+
+/**
+ * 통합 테스트 기반 클래스.
+ * - 운영과 같은 PostgreSQL을 Testcontainers로 띄운다 (ADR-011). 컨테이너는 모든 테스트가 공유한다.
+ * - 각 테스트 전에 Flyway 이력을 제외한 모든 테이블을 비운다 (테스트 데이터 독립).
+ * - 현재 시각은 MutableClock으로 고정한다 (ADR-007).
+ */
+@Tag("integration")
+@SpringBootTest
+@AutoConfigureMockMvc
+@Import(IntegrationTest.TestBeans::class)
+abstract class IntegrationTest {
+
+    @Autowired protected lateinit var mockMvc: MockMvc
+    @Autowired protected lateinit var jdbc: JdbcTemplate
+    @Autowired protected lateinit var clock: MutableClock
+
+    @BeforeEach
+    fun resetState() {
+        clock.setTo(DEFAULT_NOW)
+        val tables = jdbc.queryForList(
+            """
+            SELECT tablename FROM pg_tables
+            WHERE schemaname = 'public' AND tablename <> 'flyway_schema_history'
+            """.trimIndent(),
+            String::class.java,
+        )
+        if (tables.isNotEmpty()) {
+            jdbc.execute("TRUNCATE TABLE ${tables.joinToString { "\"$it\"" }} RESTART IDENTITY CASCADE")
+        }
+    }
+
+    @TestConfiguration(proxyBeanMethods = false)
+    class TestBeans {
+        @Bean
+        @ServiceConnection
+        fun postgres(): PostgreSQLContainer = POSTGRES
+
+        /** 운영의 Clock 빈 대신 주입된다 (MutableClock도 Clock이므로 @Primary로 우선). */
+        @Bean
+        @Primary
+        fun mutableClock(): MutableClock = MutableClock(DEFAULT_NOW)
+    }
+
+    companion object {
+        val DEFAULT_NOW: java.time.Instant = java.time.Instant.parse("2026-12-05T00:00:00Z")
+
+        // 운영(Heroku Postgres)과 같은 메이저 버전
+        private val POSTGRES = PostgreSQLContainer("postgres:17-alpine").apply { withReuse(false) }
+    }
+}

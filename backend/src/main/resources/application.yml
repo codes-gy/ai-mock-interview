@@ -1,0 +1,47 @@
+spring:
+  application:
+    name: mock-interview
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5433/mockinterview}
+    username: ${SPRING_DATASOURCE_USERNAME:mock}
+    password: ${SPRING_DATASOURCE_PASSWORD:mock}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    locations: classpath:db/migration
+
+server:
+  port: ${PORT:8080}
+  error:
+    include-message: never
+    include-stacktrace: never
+
+management:
+  endpoints:
+    web:
+      base-path: /api
+      path-mapping:
+        health: health
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-components: always
+      probes:
+        enabled: false
+
+springdoc:
+  api-docs:
+    path: /api/openapi.json
+  swagger-ui:
+    path: /api/docs
+  writer-with-order-by-keys: true
+  show-actuator: false
+
+app:
+  version: 0.1.0
+  llm:
+    provider: ${LLM_PROVIDER:fake}
+  frontend-origin: ${APP_FRONTEND_ORIGIN:http://localhost:3000}

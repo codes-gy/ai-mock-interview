@@ -1,0 +1,58 @@
+package com.mockinterview.architecture
+
+import com.tngtech.archunit.core.domain.JavaClasses
+import com.tngtech.archunit.core.importer.ClassFileImporter
+import com.tngtech.archunit.core.importer.ImportOption
+import com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses
+import org.junit.jupiter.api.Test
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.OffsetDateTime
+import java.time.ZonedDateTime
+
+/**
+ * 아키텍처 설계서 3.2절의 의존 규칙. 에이전트가 구조를 무너뜨리면 여기서 실패한다.
+ */
+class ArchitectureTest {
+
+    private val classes: JavaClasses = ClassFileImporter()
+        .withImportOption(ImportOption.DoNotIncludeTests())
+        .importPackages("com.mockinterview")
+
+    @Test
+    fun `TECH domain 패키지는 Spring 프레임워크에 의존하지 않는다`() {
+        noClasses().that().resideInAPackage("..domain..")
+            .should().dependOnClassesThat().resideInAPackage("org.springframework..")
+            .allowEmptyShould(true)
+            .check(classes)
+    }
+
+    @Test
+    fun `TECH domain 패키지는 api, application, infra 계층에 의존하지 않는다`() {
+        noClasses().that().resideInAPackage("..domain..")
+            .should().dependOnClassesThat().resideInAnyPackage("..api..", "..application..", "..infra..")
+            .allowEmptyShould(true)
+            .check(classes)
+    }
+
+    @Test
+    fun `TECH 실제 LLM 클라이언트는 llm 패키지 밖에서 참조할 수 없다 (ADR-004)`() {
+        noClasses().that().resideOutsideOfPackage("com.mockinterview.llm..")
+            .should().dependOnClassesThat().resideInAPackage("com.mockinterview.llm.infra..")
+            .check(classes)
+    }
+
+    @Test
+    fun `TECH 현재 시각은 주입된 Clock으로만 얻는다 (ADR-007)`() {
+        noClasses()
+            .should().callMethod(Instant::class.java, "now")
+            .orShould().callMethod(LocalDateTime::class.java, "now")
+            .orShould().callMethod(LocalDate::class.java, "now")
+            .orShould().callMethod(ZonedDateTime::class.java, "now")
+            .orShould().callMethod(OffsetDateTime::class.java, "now")
+            .orShould().callMethod(System::class.java, "currentTimeMillis")
+            .because("시간 경계 테스트를 위해 Clock 빈을 주입받아야 한다")
+            .check(classes)
+    }
+}

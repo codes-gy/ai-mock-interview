@@ -20,21 +20,29 @@ AI 모의면접 플랫폼. 채용 공고와 이력서로 맞춤 질문을 만들
 
 ## 명령
 
-> 프로젝트 뼈대를 만들면서 확정한다. 명령이 바뀌면 이 표와 `docs/03-testing.md`를 함께 고친다.
+명령이 바뀌면 이 표와 `docs/03-testing.md` 8장을 함께 고친다. 필요 환경: JDK 17, Node 24.15+, Docker 실행 중.
 
 | 목적 | 명령 |
 |------|------|
-| 전체 검증 (완료 조건) | `scripts/verify.sh` |
-| 백엔드 단위 | `cd backend && ./gradlew test` |
+| **전체 검증 (완료 조건)** | `scripts/verify.sh` (E2E까지: `scripts/verify.sh --e2e`) |
+| 백엔드 단위 + 아키텍처 | `cd backend && ./gradlew test` |
 | 백엔드 통합 (Docker 필요) | `cd backend && ./gradlew integrationTest` |
 | 프론트 테스트 | `cd frontend && npm test` |
-| E2E | `scripts/e2e.sh` |
+| 프론트 lint·타입 | `cd frontend && npm run lint && npm run typecheck` |
+| API를 바꾼 뒤 | `cd backend && ./gradlew integrationTest` → `node scripts/openapi.mjs --update` → `cd frontend && npm run gen:api` → 셋 다 커밋 |
+| E2E | `scripts/e2e.sh` (로그: `e2e/.logs/`) |
+| 로컬 DB만 띄우기 | `docker compose up -d --wait db` (포트 5433) |
 | CI 실패 로그 | `gh run view <run-id> --log-failed` |
+
+프론트엔드(Next.js 16.5)는 학습 데이터와 API가 다를 수 있다. 작업 전에 `frontend/AGENTS.md`의 지침대로 `frontend/node_modules/next/dist/docs/`를 확인한다.
 
 ## 규칙
 
 1. **테스트 먼저.** 완료 조건의 정상(✅)·실패(❌)·경계값(📏)마다 테스트를 쓰고, 실패하는 것을 확인한 뒤 구현한다.
-2. **테스트 이름에 요구사항 ID**: `` `[REQ-ITV-03] 꼬리 질문은 질문당 최대 2회까지만 생성된다` ``. 요구사항과 무관하면 `[TECH]`.
+2. **테스트 이름에 요구사항 ID**
+   - Kotlin: `` fun `REQ-ITV-03 꼬리 질문은 질문당 최대 2회까지만 생성된다`() `` — JVM 함수 이름에는 `[ ] . : / ; < >`를 쓸 수 없으므로 대괄호 없이 쓴다
+   - TypeScript(Vitest, Playwright): `it('[REQ-ITV-03] 꼬리 질문은 …')`
+   - 요구사항과 무관한 기술 테스트는 `TECH`(Kotlin) / `[TECH]`(TS)
 3. **비즈니스 규칙은 백엔드에만.** 프론트의 입력 검증은 사용자 경험용이며 서버가 다시 검증한다.
 4. **LLM은 `LlmGateway`로만 호출한다.** 마스킹과 인젝션 방어를 우회하는 경로를 만들지 않는다.
 5. **현재 시각은 주입된 `Clock`으로만.** `LocalDateTime.now()` 등 직접 호출 금지.

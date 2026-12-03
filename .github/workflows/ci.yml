@@ -1,0 +1,180 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# 같은 브랜치·PR에 새 커밋이 오면 이전 실행을 취소한다 (중복 실행 방지)
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: backend
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v6
+      - name: 단위 + 아키텍처 테스트
+        run: ./gradlew test
+      - name: 통합 테스트 (Testcontainers PostgreSQL)
+        run: ./gradlew integrationTest
+      - name: 커버리지 요약
+        if: always()
+        run: |
+          python3 - <<'EOF' >> "$GITHUB_STEP_SUMMARY"
+          import os, xml.etree.ElementTree as ET
+          path = "build/reports/jacoco/test/jacocoTestReport.xml"
+          if not os.path.exists(path):
+              print("### 백엔드 커버리지\n리포트 없음"); raise SystemExit
+          root = ET.parse(path).getroot()
+          print("### 백엔드 커버리지 (단위 + 통합)\n| 항목 | 비율 | 커버 / 전체 |\n|---|---|---|")
+          for c in root.findall("counter"):
+              if c.get("type") in ("LINE", "BRANCH", "INSTRUCTION"):
+                  m, cov = int(c.get("missed")), int(c.get("covered"))
+                  print(f"| {c.get('type')} | {cov / max(m + cov, 1):.1%} | {cov} / {m + cov} |")
+          EOF
+      - name: 테스트·커버리지 리포트 업로드
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: backend-reports
+          path: |
+            backend/build/reports/
+            backend/build/test-results/
+          retention-days: 14
+      - name: OpenAPI 문서 업로드 (계약 검사용)
+        uses: actions/upload-artifact@v7
+        with:
+          name: openapi
+          path: backend/build/openapi/openapi.json
+          retention-days: 7
+
+  frontend:
+    name: frontend
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - name: lint
+        run: npm run lint
+      - name: 타입 검사
+        run: npm run typecheck
+      - name: 테스트 + 커버리지
+        run: npm run test:coverage
+      - name: 커버리지 요약
+        if: always()
+        run: |
+          node -e '
+            const fs = require("fs"); const p = "coverage/coverage-summary.json";
+            if (!fs.existsSync(p)) { console.log("### 프론트 커버리지\n리포트 없음"); process.exit(0); }
+            const t = JSON.parse(fs.readFileSync(p, "utf8")).total;
+            console.log("### 프론트 커버리지\n| 항목 | 비율 | 커버 / 전체 |\n|---|---|---|");
+            for (const k of ["lines", "branches", "functions", "statements"])
+              console.log(`| ${k} | ${t[k].pct}% | ${t[k].covered} / ${t[k].total} |`);
+          ' >> "$GITHUB_STEP_SUMMARY"
+      - name: 프로덕션 빌드
+        run: npm run build
+        env:
+          BACKEND_URL: http://localhost:8080
+      - name: 커버리지 리포트 업로드
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: frontend-coverage
+          path: frontend/coverage/
+          retention-days: 14
+
+  contract:
+    name: contract
+    needs: backend
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - uses: actions/download-artifact@v8
+        with:
+          name: openapi
+          path: backend/build/openapi
+      - name: 백엔드 OpenAPI 문서 = openapi/openapi.json
+        run: node scripts/openapi.mjs --check
+      - run: npm ci
+        working-directory: frontend
+      - name: 프론트 타입이 openapi.json과 일치
+        working-directory: frontend
+        run: |
+          npx openapi-typescript ../openapi/openapi.json -o .api-check.d.ts
+          diff -u src/lib/api/schema.d.ts .api-check.d.ts || {
+            echo "::error::프론트 API 타입이 오래되었습니다. cd frontend && npm run gen:api 후 커밋하세요."; exit 1; }
+      - name: 생성된 타입으로 프론트 컴파일
+        working-directory: frontend
+        run: npm run typecheck
+
+  e2e:
+    name: e2e
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: |
+            frontend/package-lock.json
+            e2e/package-lock.json
+      - run: npm ci
+        working-directory: frontend
+      - run: npm ci
+        working-directory: e2e
+      - name: Playwright 브라우저 설치
+        working-directory: e2e
+        run: npx playwright install --with-deps chromium
+      - name: E2E (PostgreSQL + Spring + Next.js + Playwright)
+        run: scripts/e2e.sh
+        env:
+          CI: "true"
+      - name: Playwright 리포트·로그 업로드
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-report
+          path: |
+            e2e/playwright-report/
+            e2e/test-results/
+            e2e/.logs/
+          retention-days: 14
