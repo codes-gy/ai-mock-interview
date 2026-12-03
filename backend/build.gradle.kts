@@ -74,6 +74,9 @@ val integrationTest by tasks.registering(Test::class) {
     classpath = sourceSets.test.get().runtimeClasspath
     useJUnitPlatform { includeTags("integration") }
     shouldRunAfter(tasks.test)
+    // SmokeIntegrationTest가 쓰는 API 문서를 산출물로 선언한다.
+    // 선언하지 않으면 빌드 캐시에서 복원될 때 파일이 빠져 계약 검사가 실패한다. (#26)
+    outputs.file(layout.buildDirectory.file("openapi/openapi.json"))
 }
 
 tasks.withType<Test>().configureEach {
