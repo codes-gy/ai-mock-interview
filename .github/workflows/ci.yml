@@ -63,6 +63,7 @@ jobs:
         with:
           name: openapi
           path: backend/build/openapi/openapi.json
+          if-no-files-found: error
           retention-days: 7
 
   frontend:
