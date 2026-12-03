@@ -33,3 +33,8 @@ load/results/
 
 # Claude Code local settings
 .claude/settings.local.json
+
+# E2E logs
+e2e/.logs/
+frontend/.api-check.d.ts
+frontend/next-env.d.ts

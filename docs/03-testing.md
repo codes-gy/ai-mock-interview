@@ -20,8 +20,9 @@
 ## 2. 테스트 이름 규칙
 
 ```kotlin
-// 백엔드 (Kotest / JUnit 5)
-@Test fun `[REQ-ITV-03] 꼬리 질문은 질문당 최대 2회까지만 생성된다`()
+// 백엔드 (JUnit + Kotest assertions)
+// JVM 함수 이름에는 [ ] . : / ; < > 를 쓸 수 없어 대괄호 없이 ID로 시작한다
+@Test fun `REQ-ITV-03 꼬리 질문은 질문당 최대 2회까지만 생성된다`()
 ```
 
 ```ts
@@ -30,8 +31,9 @@ it('[REQ-JD-01] 공고 본문이 50자 미만이면 제출 버튼 아래에 오�
 test('[S1] 가입부터 리포트 확인까지', ...)
 ```
 
-- 한 테스트가 여러 요구사항을 검증하면 ID를 모두 적는다: `[REQ-ITV-01][REQ-CRD-03]`
-- 요구사항과 무관한 기술 테스트(예: 설정 변환)는 `[TECH]`를 붙인다.
+- 한 테스트가 여러 요구사항을 검증하면 ID를 모두 적는다: Kotlin `REQ-ITV-01 REQ-CRD-03 …`, TS `[REQ-ITV-01][REQ-CRD-03] …`
+- 요구사항과 무관한 기술 테스트(예: 설정 변환)는 Kotlin `TECH …`, TS `[TECH] …`로 시작한다.
+- 대응표 생성 스크립트는 두 형식 모두에서 `REQ-[A-Z]+-[0-9]+` 패턴을 찾는다.
 
 ## 3. 테스트 계층
 
@@ -103,22 +105,24 @@ test('[S1] 가입부터 리포트 확인까지', ...)
 
 최소 커버리지는 강제하지 않는다. 대신 CI 요약에 수치를 남기고, 측정값과 해석을 README에 정리한다.
 
-## 8. 실행 명령 (예정)
+## 8. 실행 명령
 
-프로젝트 뼈대를 만들 때 아래 명령을 실제로 만든다. 확정되면 이 표와 README, AGENTS.md를 함께 고친다.
+명령이 바뀌면 이 표와 README, AGENTS.md를 함께 고친다.
 
 | 목적 | 명령 |
 |------|------|
+| **전체 검증** | `scripts/verify.sh` — 백엔드(단위·아키텍처·통합), API 계약, 프론트(lint·타입·테스트·빌드). **에이전트의 완료 조건** |
+| 전체 검증 + E2E | `scripts/verify.sh --e2e` |
 | 백엔드 단위 + 아키텍처 | `cd backend && ./gradlew test` |
 | 백엔드 통합 (Docker 필요) | `cd backend && ./gradlew integrationTest` |
-| 백엔드 커버리지 | `cd backend && ./gradlew jacocoTestReport` |
-| 백엔드 변이 | `cd backend && ./gradlew pitest` |
+| 백엔드 커버리지 | `test`·`integrationTest` 실행 시 자동 생성 → `backend/build/reports/jacoco/test/html/index.html` |
 | 프론트 테스트 | `cd frontend && npm test` |
-| 프론트 커버리지 | `cd frontend && npm run test:coverage` |
-| API 계약 검사 | `scripts/check-openapi.sh` |
-| E2E | `scripts/e2e.sh` (docker compose로 전체를 띄우고 Playwright 실행) |
-| 부하 | `k6 run load/interview-start.js` |
-| **전체 검증** | `scripts/verify.sh` — lint, 타입 검사, 백엔드·프론트 테스트, 계약 검사, 빌드. **에이전트의 완료 조건** |
+| 프론트 커버리지 | `cd frontend && npm run test:coverage` → `frontend/coverage/index.html` |
+| API 계약 검사 | `node scripts/openapi.mjs --check` (백엔드 통합 테스트가 만든 문서와 비교) |
+| API 문서·프론트 타입 갱신 | `node scripts/openapi.mjs --update && (cd frontend && npm run gen:api)` |
+| E2E | `scripts/e2e.sh` — PostgreSQL(docker compose) + Spring + Next.js를 띄우고 Playwright 실행. `KEEP_UP=1`이면 실행 후 서버를 남김 |
+| 백엔드 변이 | (테스트 고도화 Issue에서 추가) `cd backend && ./gradlew pitest` |
+| 부하 | (테스트 고도화 Issue에서 추가) `k6 run load/interview-start.js` |
 
 ## 9. CI와 병합 차단
 

@@ -4,6 +4,31 @@
 
 ## 결함 사례
 
+### 사례 1: [실제 결함] 의존성 버전 혼합으로 애플리케이션이 뜨지 않음
+- Issue: #1
+- 발견: 단위 테스트는 통과했지만 통합 테스트 5개가 모두 `Failed to load ApplicationContext`로 실패. 원인 예외는 `NoUniqueBeanDefinitionException: ServerRequestObservationConvention ... found 2`
+- 분석: `gradle dependencies`로 확인하니 springdoc-openapi 3.2.1이 Spring Boot 4.2.0 모듈을 끌어와 `spring-boot-webmvc:4.1.3 -> 4.2.0`처럼 4.1.3과 4.2.0 모듈이 섞여 있었다. 서로 다른 버전의 자동 설정이 같은 역할의 빈을 두 개 등록했다
+- 수정: Spring Boot를 4.2.0으로 올려 모든 모듈을 한 버전으로 맞추고, Kotlin도 Boot 4.2.0이 관리하는 2.4.21로 맞춤
+- 재검증: 해석된 Spring Boot 모듈 165개가 모두 4.2.0인지 확인 → 단위 14개, 통합 5개 통과
+- 배운 점: 실제 컨텍스트를 띄우는 통합 테스트가 없었다면 배포 후에야 발견됐을 결함. 의존성을 추가할 때는 `gradle dependencies`로 버전 충돌(`->`)을 확인한다
+
+### 사례 2: [실제 결함] 프론트 API 클라이언트가 테스트의 가짜 서버를 우회함
+- Issue: #1
+- 발견: `ServerStatus` 컴포넌트 테스트 4개 중 성공 응답을 기대한 3개가 실패. 모두 "서버에 연결할 수 없습니다"가 표시됨. 네트워크 오류 테스트만 (우연히) 통과
+- 분석: openapi-fetch는 클라이언트를 만드는 순간의 `globalThis.fetch`를 저장한다. 모듈이 MSW가 `fetch`를 가로채기 전에 로드되어 실제 네트워크로 요청이 나갔다. 운영에서도 계측 도구가 `fetch`를 감쌀 때 같은 문제가 생길 수 있다
+- 수정: 호출 시점의 `fetch`를 쓰도록 `fetch: (request) => globalThis.fetch(request)` 지정. MSW 3.0의 옵션 이름 변경(`onUnhandledRequest` → `onUnhandledFrame`)도 반영
+- 재검증: 프론트 테스트 8개 통과
+- 배운 점: "실패해야 하는 경로만 통과"하는 상태는 테스트 환경이 실제 대상을 검증하지 않는다는 신호다. MSW는 처리되지 않은 요청을 오류로 처리하도록 설정해 두었다
+
+### 사례 3: [환경] Windows와 한글 경로에서 생긴 도구 문제
+- Kotlin 테스트 이름에 `[REQ-…]`를 쓰자 컴파일 실패(JVM 함수 이름에 `[ ]` 사용 불가) → Kotlin은 `REQ-ITV-03 …` 형식으로 규칙을 바꾸고 AGENTS.md, 테스트 전략에 반영
+- docker compose가 폴더 이름 `공모전`에서 프로젝트 이름을 만들지 못함(`project name must not be empty`) → `docker-compose.yml`에 `name:` 지정
+- Windows 콘솔에서 Gradle 테스트 실패 메시지의 한글이 깨짐 → 에이전트가 실패 로그를 읽을 수 있도록 `gradle.properties`에 UTF-8 출력 설정
+
+### 확인: 아키텍처 규칙이 실제로 위반을 잡는가
+- 일부러 `domain` 패키지에 `@Component`와 `Instant.now()`를 쓰는 클래스를 넣고 `./gradlew test` 실행
+- 결과: `ArchitectureTest`의 두 규칙(Spring 의존 금지, `now()` 직접 호출 금지)이 실패 → 클래스 제거 후 다시 통과
+
 <!--
 ### 사례 N: [실제 결함 | 결함 주입 FI-n] 제목
 - Issue: # / PR: #

@@ -1,0 +1,21 @@
+# 로컬 개발과 E2E용 PostgreSQL (운영 Heroku Postgres와 같은 메이저 버전)
+name: ai-mock-interview
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: mockinterview
+      POSTGRES_USER: mock
+      POSTGRES_PASSWORD: mock
+    ports:
+      - "5433:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mock -d mockinterview"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    volumes:
+      - db-data:/var/lib/postgresql/data
+
+volumes:
+  db-data:

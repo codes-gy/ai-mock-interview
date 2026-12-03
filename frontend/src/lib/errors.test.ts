@@ -1,0 +1,29 @@
+import { describe, expect, it } from "vitest";
+import { ERROR_MESSAGES, NETWORK_ERROR_MESSAGE, toUserMessage } from "./errors";
+
+describe("toUserMessage", () => {
+  it("[TECH] 알려진 오류 코드는 해당 메시지로 바꾼다", () => {
+    expect(toUserMessage({ code: "CREDIT_INSUFFICIENT", status: 402 })).toBe(ERROR_MESSAGES.CREDIT_INSUFFICIENT);
+    expect(toUserMessage({ code: "SHARE_EXPIRED", status: 410 })).toBe(ERROR_MESSAGES.SHARE_EXPIRED);
+  });
+
+  it("[TECH] 알 수 없는 코드나 형식은 일반 오류 메시지로 처리한다", () => {
+    expect(toUserMessage({ code: "SOMETHING_NEW" })).toBe(ERROR_MESSAGES.INTERNAL_ERROR);
+    expect(toUserMessage("문자열 오류")).toBe(ERROR_MESSAGES.INTERNAL_ERROR);
+    expect(toUserMessage(null)).toBe(ERROR_MESSAGES.INTERNAL_ERROR);
+    expect(toUserMessage(undefined)).toBe(ERROR_MESSAGES.INTERNAL_ERROR);
+  });
+
+  it("[TECH] fetch 실패(TypeError)는 네트워크 오류 메시지로 처리한다", () => {
+    expect(toUserMessage(new TypeError("Failed to fetch"))).toBe(NETWORK_ERROR_MESSAGE);
+  });
+
+  it("[TECH] 백엔드 ErrorCode와 같은 코드 목록을 가진다", () => {
+    expect(Object.keys(ERROR_MESSAGES).sort()).toEqual(
+      [
+        "CREDIT_INSUFFICIENT", "DUPLICATE", "FORBIDDEN", "INTERNAL_ERROR", "INVALID_STATE", "LLM_UNAVAILABLE",
+        "NOT_FOUND", "RATE_LIMITED", "SHARE_EXPIRED", "UNAUTHENTICATED", "VALIDATION_FAILED",
+      ].sort(),
+    );
+  });
+});
