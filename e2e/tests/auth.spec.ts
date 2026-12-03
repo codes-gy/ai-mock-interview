@@ -7,9 +7,12 @@ import { expect, type Page, test } from "@playwright/test";
 const PASSWORD = "e2e-password-1234";
 const ACCESS_TOKEN_TTL_MS = Number(process.env.E2E_ACCESS_TOKEN_TTL_MS ?? 5_000);
 
+/** 테스트마다 고유한 사용자 (docs/03-testing.md 5장) */
 function uniqueEmail(prefix: string) {
-  return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@example.com`;
+  return `e2e+${prefix}-${crypto.randomUUID()}@example.test`;
 }
+/** scripts/e2e.sh의 ADMIN_EMAILS와 같아야 한다. 운영자 판정이 이메일 목록 기준이라 고정 계정을 쓴다 */
+const ADMIN_EMAIL = "e2e-admin@example.test";
 
 async function submitAuthForm(page: Page, email: string, password: string, button: string) {
   await page.getByLabel("이메일").fill(email);
@@ -44,7 +47,8 @@ test.describe("인증", () => {
     await page.goto("/signup");
     await submitAuthForm(page, email, PASSWORD, "가입하기");
 
-    await expect(page.getByRole("alert")).toHaveText("이미 가입된 이메일입니다.");
+    // Next.js의 경로 알림(route announcer)도 role=alert이므로 폼 안에서 찾는다
+    await expect(page.getByRole("form", { name: "가입" }).getByRole("alert")).toHaveText("이미 가입된 이메일입니다.");
     await expect(page).toHaveURL(/\/signup$/);
   });
 
@@ -55,7 +59,9 @@ test.describe("인증", () => {
     await page.goto("/login");
     await submitAuthForm(page, email, "not-the-password", "로그인");
 
-    await expect(page.getByRole("alert")).toHaveText("이메일 또는 비밀번호가 올바르지 않습니다.");
+    await expect(page.getByRole("form", { name: "로그인" }).getByRole("alert")).toHaveText(
+      "이메일 또는 비밀번호가 올바르지 않습니다.",
+    );
     await expect(page).toHaveURL(/\/login$/);
   });
 
@@ -95,9 +101,9 @@ test.describe("인증", () => {
     expect((await forbidden.json()).code).toBe("FORBIDDEN");
 
     const admin = await playwright.request.newContext({ baseURL });
-    const signup = await admin.post("/api/auth/signup", { data: { email: "e2e-admin@example.com", password: PASSWORD } });
+    const signup = await admin.post("/api/auth/signup", { data: { email: ADMIN_EMAIL, password: PASSWORD } });
     if (signup.status() === 409) {
-      await admin.post("/api/auth/login", { data: { email: "e2e-admin@example.com", password: PASSWORD } });
+      await admin.post("/api/auth/login", { data: { email: ADMIN_EMAIL, password: PASSWORD } });
     }
     expect((await admin.get("/api/admin/ping")).status()).toBe(200);
 
