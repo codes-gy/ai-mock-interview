@@ -1,0 +1,124 @@
+package com.mockinterview.auth.api
+
+import com.fasterxml.jackson.annotation.JsonProperty
+import com.mockinterview.auth.application.AuthResult
+import com.mockinterview.auth.application.AuthService
+import com.mockinterview.auth.application.CurrentUser
+import com.mockinterview.auth.application.DemoAccountService
+import com.mockinterview.auth.application.TokenService
+import com.mockinterview.auth.domain.EmailPolicy
+import com.mockinterview.auth.domain.PasswordPolicy
+import com.mockinterview.auth.domain.Role
+import com.mockinterview.auth.domain.User
+import io.swagger.v3.oas.annotations.Operation
+import jakarta.servlet.http.HttpServletResponse
+import jakarta.validation.Valid
+import jakarta.validation.constraints.NotBlank
+import jakarta.validation.constraints.Pattern
+import jakarta.validation.constraints.Size
+import org.springframework.http.HttpStatus
+import org.springframework.security.core.annotation.AuthenticationPrincipal
+import org.springframework.web.bind.annotation.CookieValue
+import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.RequestBody
+import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.ResponseStatus
+import org.springframework.web.bind.annotation.RestController
+
+data class SignupRequest(
+    @field:NotBlank
+    @field:Size(max = EmailPolicy.MAX_LENGTH)
+    @field:Pattern(regexp = EmailPolicy.PATTERN, message = EmailPolicy.MESSAGE)
+    val email: String,
+    @field:Size(min = PasswordPolicy.MIN_LENGTH, max = PasswordPolicy.MAX_LENGTH, message = PasswordPolicy.LENGTH_MESSAGE)
+    val password: String,
+)
+
+data class LoginRequest(
+    @field:NotBlank val email: String,
+    @field:NotBlank val password: String,
+)
+
+data class MeResponse(
+    val id: Long,
+    val email: String,
+    val role: Role,
+    /** 공용 데모 계정이면 true (가짜 AI로 동작) */
+    @get:JsonProperty("isDemo")
+    @param:JsonProperty("isDemo")
+    val isDemo: Boolean,
+) {
+    companion object {
+        fun of(user: User) = MeResponse(id = user.id, email = user.email, role = user.role, isDemo = user.isDemo)
+    }
+}
+
+@RestController
+@RequestMapping("/api/auth")
+class AuthController(
+    private val auth: AuthService,
+    private val tokens: TokenService,
+    private val demo: DemoAccountService,
+    private val cookies: AuthCookies,
+) {
+    @Operation(summary = "가입 (REQ-AUTH-01). 성공하면 로그인 쿠키를 설정한다")
+    @PostMapping("/signup")
+    @ResponseStatus(HttpStatus.CREATED)
+    fun signup(@Valid @RequestBody request: SignupRequest, response: HttpServletResponse): MeResponse =
+        respond(auth.signup(request.email, request.password), response)
+
+    @Operation(summary = "로그인 (REQ-AUTH-02)")
+    @PostMapping("/login")
+    fun login(@Valid @RequestBody request: LoginRequest, response: HttpServletResponse): MeResponse =
+        respond(auth.login(request.email, request.password), response)
+
+    @Operation(summary = "데모 계정으로 바로 로그인 (REQ-AUTH-05). DEMO_ACCOUNT_ENABLED가 아니면 404")
+    @PostMapping("/demo")
+    fun demo(response: HttpServletResponse): MeResponse = respond(demo.login(), response)
+
+    @Operation(summary = "리프레시 토큰으로 액세스·리프레시 토큰을 새로 발급 (교체)")
+    @PostMapping("/refresh")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun refresh(
+        @CookieValue(AuthCookies.REFRESH_TOKEN, required = false) refreshToken: String?,
+        response: HttpServletResponse,
+    ) {
+        cookies.write(response, tokens.refresh(refreshToken))
+    }
+
+    @Operation(summary = "로그아웃. 리프레시 토큰을 폐기하고 쿠키를 지운다")
+    @PostMapping("/logout")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun logout(
+        @CookieValue(AuthCookies.REFRESH_TOKEN, required = false) refreshToken: String?,
+        response: HttpServletResponse,
+    ) {
+        tokens.revoke(refreshToken)
+        cookies.clear(response)
+    }
+
+    private fun respond(result: AuthResult, response: HttpServletResponse): MeResponse {
+        cookies.write(response, result.tokens)
+        return MeResponse.of(result.user)
+    }
+}
+
+@RestController
+@RequestMapping("/api/me")
+class MeController(private val auth: AuthService) {
+    @Operation(summary = "내 정보 (REQ-AUTH-02)")
+    @GetMapping
+    fun me(@AuthenticationPrincipal user: CurrentUser): MeResponse = MeResponse.of(auth.me(user.id))
+}
+
+data class AdminPingResponse(val status: String)
+
+/** 운영자 전용 경로(`/api/admin` 아래 경로)의 접근 규칙 확인용 최소 엔드포인트 (REQ-AUTH-04) */
+@RestController
+@RequestMapping("/api/admin")
+class AdminPingController {
+    @Operation(summary = "운영자 권한 확인 (REQ-AUTH-04)")
+    @GetMapping("/ping")
+    fun ping() = AdminPingResponse(status = "ok")
+}

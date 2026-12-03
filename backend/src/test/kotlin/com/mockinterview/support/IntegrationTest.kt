@@ -21,7 +21,13 @@ import org.testcontainers.postgresql.PostgreSQLContainer
  * - 현재 시각은 MutableClock으로 고정한다 (ADR-007).
  */
 @Tag("integration")
-@SpringBootTest
+@SpringBootTest(
+    properties = [
+        "app.auth.jwt-secret=integration-test-secret-integration-test-secret",
+        "app.auth.admin-emails=admin@example.com",
+        "app.demo.enabled=true",
+    ],
+)
 @AutoConfigureMockMvc
 @Import(IntegrationTest.TestBeans::class)
 abstract class IntegrationTest {

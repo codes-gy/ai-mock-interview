@@ -120,7 +120,7 @@ test('[S1] 가입부터 리포트 확인까지', ...)
 | 프론트 커버리지 | `cd frontend && npm run test:coverage` → `frontend/coverage/index.html` |
 | API 계약 검사 | `node scripts/openapi.mjs --check` (백엔드 통합 테스트가 만든 문서와 비교) |
 | API 문서·프론트 타입 갱신 | `node scripts/openapi.mjs --update && (cd frontend && npm run gen:api)` |
-| E2E | `scripts/e2e.sh` — PostgreSQL(docker compose) + Spring + Next.js를 띄우고 Playwright 실행. `KEEP_UP=1`이면 실행 후 서버를 남김 |
+| E2E | `scripts/e2e.sh` — PostgreSQL(docker compose) + Spring + Next.js를 띄우고 Playwright 실행. `KEEP_UP=1`이면 실행 후 서버를 남김. 포트(기본 3000·8080)가 이미 쓰이고 있으면 바로 실패하며 `E2E_FRONTEND_PORT`·`E2E_BACKEND_PORT`로 바꿀 수 있다. 액세스 토큰 만료는 `E2E_ACCESS_TOKEN_TTL`(기본 `5s`)로 짧게 두어 자동 갱신을 검증한다 |
 | 백엔드 변이 | (테스트 고도화 Issue에서 추가) `cd backend && ./gradlew pitest` |
 | 부하 | (테스트 고도화 Issue에서 추가) `k6 run load/interview-start.js` |
 

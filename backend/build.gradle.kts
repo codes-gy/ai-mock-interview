@@ -33,6 +33,7 @@ dependencies {
     implementation("tools.jackson.module:jackson-module-kotlin")
     implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:3.2.1")
     implementation("com.anthropic:anthropic-java:3.17.0")
+    implementation("com.nimbusds:nimbus-jose-jwt:10.9.1") // 액세스 토큰(JWT) 서명·검증 (ADR-003)
     runtimeOnly("org.postgresql:postgresql")
 
     testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")

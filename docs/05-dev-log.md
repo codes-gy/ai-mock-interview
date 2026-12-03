@@ -34,6 +34,24 @@
 - 재검증: 같은 재현 절차에서 파일이 복원되고 `node scripts/openapi.mjs --check` 통과 → CI 재실행
 - 배운 점: 캐시를 켠 빌드에서는 테스트가 만든 파일도 산출물로 선언해야 한다. "첫 PR은 통과, 두 번째 PR에서 실패"처럼 캐시 상태에 따라 달라지는 결함은 첫 실행만으로는 드러나지 않는다
 
+### 사례 5: [실제 결함] E2E가 남아 있던 다른 실행의 서버를 대상으로 돌아감
+- Issue: #3
+- 발견: `scripts/verify.sh --e2e`에서 인증 E2E 11개 중 6개가 `locator.fill: Test timeout`으로 실패. 로그 끝에 `listen EADDRINUSE: address already in use :::3000`
+- 분석: 2시간 전 다른 작업 공간의 `scripts/e2e.sh`가 띄운 `next start -p 3000`이 종료되지 않고 남아 있었다. 스크립트는 프론트를 `( cd … && node … ) &`로 띄우고 그 PID를 kill하는데, 이 PID는 서브셸이라 node 자식은 살아남는다. 새 실행은 포트 충돌로 자기 서버를 못 띄웠지만 `wait_for`는 남은 서버의 응답을 "준비됨"으로 받아들였고, Playwright는 인증 화면이 없는 옛 빌드를 테스트했다
+- 수정: (1) 시작 전에 프론트·백엔드 포트가 비어 있는지 확인하고 아니면 바로 실패 (2) 서브셸에서 `exec node`로 실행해 기록한 PID가 node 자신이 되게 함 (3) `E2E_FRONTEND_PORT`·`E2E_BACKEND_PORT`로 포트 변경 가능 (4) 포트 검사에서 멈추면 DB를 내리지 않음(compose 프로젝트 이름이 모든 작업 공간에서 같아 다른 실행의 DB를 지울 수 있었음)
+- 재검증: 포트 3000이 쓰이는 상태에서 `scripts/e2e.sh`가 즉시 "포트 3000을 이미 다른 프로세스가 쓰고 있습니다"로 멈춤 → 다른 포트로 E2E 11개 통과
+- 배운 점: "서버 준비됨" 확인은 내가 띄운 서버인지까지 보장하지 않는다. 여러 에이전트가 한 기계에서 병렬로 일할 때는 공유 자원(포트, compose 프로젝트)을 먼저 확인한다
+
+### 사례 6: [테스트 결함] Next.js 경로 알림이 오류 메시지 찾기를 방해함
+- Issue: #3
+- 발견: E2E 2개가 `strict mode violation: getByRole('alert') resolved to 2 elements`로 실패. 컴포넌트 테스트에서는 통과
+- 분석: 실제 Next.js 앱에는 `<div role="alert" id="__next-route-announcer__">`가 항상 있다. 컴포넌트 테스트(jsdom)에는 이 요소가 없어서 드러나지 않았다
+- 수정: 오류 메시지를 폼 안에서 찾도록 `getByRole("form", { name }).getByRole("alert")`로 범위를 좁힘. 기대 문구는 그대로
+- 배운 점: E2E에서 `role=alert`는 페이지 전체가 아니라 기능 영역 안에서 찾는다
+
+### 참고: Kotlin 주석 안의 `/**`
+- KDoc에 경로 패턴 `/api/admin/**`를 쓰자 `Unclosed comment` 컴파일 오류. Kotlin은 주석 중첩을 허용해 `/**`를 새 주석의 시작으로 본다. 주석에서는 "`/api/admin` 아래 경로"처럼 풀어 쓴다
+
 ### 확인: 아키텍처 규칙이 실제로 위반을 잡는가
 - 일부러 `domain` 패키지에 `@Component`와 `Instant.now()`를 쓰는 클래스를 넣고 `./gradlew test` 실행
 - 결과: `ArchitectureTest`의 두 규칙(Spring 의존 금지, `now()` 직접 호출 금지)이 실패 → 클래스 제거 후 다시 통과

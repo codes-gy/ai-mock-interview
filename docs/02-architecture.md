@@ -158,9 +158,10 @@
 | 메서드 | 경로 | 설명 | 요구사항 |
 |--------|------|------|----------|
 | POST | `/auth/signup` | 가입 (이용권 3개 지급) | AUTH-01, CRD-01 |
-| POST | `/auth/login` · `/auth/logout` | 로그인 · 로그아웃 | AUTH-02 |
-| POST | `/auth/demo` | 데모 계정 바로 로그인 | AUTH-05 |
-| GET | `/me` | 내 정보, 이용권 잔액 | AUTH-02, CRD-05 |
+| POST | `/auth/login` · `/auth/logout` | 로그인 · 로그아웃(리프레시 토큰 계열 폐기, 쿠키 삭제) | AUTH-02 |
+| POST | `/auth/refresh` | 리프레시 토큰으로 액세스·리프레시 토큰 재발급(교체). 재사용 탐지 시 계열 폐기 | AUTH-02 |
+| POST | `/auth/demo` | 데모 계정 바로 로그인 (`DEMO_ACCOUNT_ENABLED`가 아니면 404) | AUTH-05 |
+| GET | `/me` | 내 정보(`id`, `email`, `role`, `isDemo`), 이용권 잔액 | AUTH-02, CRD-05 |
 | DELETE | `/me` | 회원 탈퇴 | RET-02 |
 | POST · GET | `/job-postings` | 공고 등록(역량 추출) · 목록 | JD-01, 02 |
 | GET · DELETE | `/job-postings/{id}` | 공고 상세 · 삭제 | JD-02 |
@@ -179,12 +180,16 @@
 | GET | `/public/reports/{token}` | 공유 리포트 열람 (비로그인) | SHR-02, 04 |
 | GET | `/growth` | 점수 추이, 약한 역량 | GRW-01, 02 |
 | GET | `/admin/metrics?from&to` | 운영 지표 | ADM-01–04 |
+| GET | `/admin/ping` | 운영자 권한 확인 (`/admin/**`은 ADMIN만, 그 외 403) | AUTH-04 |
+
+인증 경로(`/auth/signup`, `/auth/login`, `/auth/demo`, `/auth/refresh`, `/auth/logout`)와 `/health`, `/system/info`만 로그인 없이 호출할 수 있다. 상태를 바꾸는 요청(POST·PUT·PATCH·DELETE)은 `Origin`이 `APP_FRONTEND_ORIGIN`과 다르면 403이다.
 
 ## 5. 데이터 모델
 
 | 테이블 | 주요 컬럼 | 관계와 제약 |
 |--------|-----------|-------------|
-| `users` | id, email, password_hash, name, role, job_role, years, deleted_at | email 유일 |
+| `users` | id, email, password_hash, name, role, is_demo, job_role, years, created_at, deleted_at | email 유일(소문자 정규화) |
+| `refresh_tokens` | id, user_id, family_id, token_hash, created_at, expires_at, replaced_at, revoked_at | token_hash 유일, 원문은 저장 안 함 |
 | `credit_wallets` | user_id, balance | 사용자당 1행, 차감 시 잠금 대상 |
 | `credit_ledger` | id, user_id, type, amount, interview_id, idempotency_key, created_at | idempotency_key 유일, 추가만 가능 |
 | `job_postings` | id, user_id, raw_text, created_at | |
@@ -235,6 +240,7 @@
 
 - 브라우저는 항상 같은 출처(`https://<vercel 도메인>/api/**`)로 요청하고, Next.js의 `rewrites`가 Heroku 백엔드로 전달한다.
 - 백엔드는 JWT를 `HttpOnly; Secure; SameSite=Lax` 쿠키로 내려준다. 자바스크립트는 토큰에 접근하지 않는다.
+- 액세스 토큰(15분, `Path=/`)과 리프레시 토큰(14일, `Path=/api/auth`) 두 쿠키를 쓴다. `src/lib/auth-fetch.ts`가 401을 받으면 `/api/auth/refresh`를 한 번만 호출하고 원래 요청을 다시 보낸다(동시 401도 갱신 1회). 갱신이 실패하면 화면이 `/login`으로 보낸다. ([ADR-003](06-decisions.md#adr-003-같은-출처-프록시와-httponly-쿠키로-인증한다))
 - SSE가 Vercel 프록시를 거칠 때 스트리밍이 끊기지 않는지는 **배포 첫날 확인**한다. 문제가 있으면 [ADR-003](06-decisions.md#adr-003-같은-출처-프록시와-httponly-쿠키로-인증한다)의 대안(짧은 수명의 SSE 전용 토큰으로 백엔드에 직접 연결)을 쓴다.
 
 ## 7. 배포
@@ -264,7 +270,10 @@
 | 이름 | 위치 | 설명 |
 |------|------|------|
 | `DATABASE_URL` | Heroku (자동) | Postgres 접속 정보 |
-| `JWT_SECRET` | Heroku | JWT 서명 키 |
+| `JWT_SECRET` | Heroku | JWT 서명 키 (32자 이상, **필수** — 없으면 앱이 시작되지 않음) |
+| `ADMIN_EMAILS` | Heroku | 운영자(ADMIN) 이메일, 쉼표 구분 |
+| `ACCESS_TOKEN_TTL` | (선택) | 액세스 토큰 만료, 기본 `15m` (E2E는 `5s`) |
+| `APP_AUTH_COOKIE_SECURE` | (선택) | 쿠키 Secure 속성, 기본 `true` (로컬 http 개발만 `false`) |
 | `LLM_PROVIDER` | Heroku | `fake` 또는 `real` |
 | `ANTHROPIC_API_KEY` | Heroku | Claude API 키 (`real`일 때만). `real`인데 없으면 시작 실패 |
 | `LLM_FAKE_SCENARIO` | 로컬·E2E | 가짜 LLM 시작 시나리오 (기본 `default`) |

@@ -30,7 +30,7 @@ AI 모의면접 플랫폼. 채용 공고와 이력서로 맞춤 질문을 만들
 | 프론트 테스트 | `cd frontend && npm test` |
 | 프론트 lint·타입 | `cd frontend && npm run lint && npm run typecheck` |
 | API를 바꾼 뒤 | `cd backend && ./gradlew integrationTest` → `node scripts/openapi.mjs --update` → `cd frontend && npm run gen:api` → 셋 다 커밋 |
-| E2E | `scripts/e2e.sh` (로그: `e2e/.logs/`) |
+| E2E | `scripts/e2e.sh` (로그: `e2e/.logs/`, 포트 충돌 시 `E2E_FRONTEND_PORT=3100 E2E_BACKEND_PORT=8180`) |
 | 로컬 DB만 띄우기 | `docker compose up -d --wait db` (포트 5433) |
 | CI 실패 로그 | `gh run view <run-id> --log-failed` |
 
