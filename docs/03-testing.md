@@ -73,7 +73,7 @@ test('[S1] 가입부터 리포트 확인까지', ...)
 | 백엔드 통합 | Testcontainers PostgreSQL 컨테이너 1개를 공유하고, **각 테스트 전에 모든 테이블을 비운다**. 동시성 테스트는 트랜잭션 롤백 방식으로 격리할 수 없기 때문이다 |
 | 테스트 데이터 생성 | 모듈별 픽스처 빌더(`aUser()`, `anInterview().inProgress()`)로 테스트마다 필요한 데이터만 만든다. 공유 시드 데이터에 의존하지 않는다 |
 | 시간 | `MutableClock`으로 고정하고 테스트 안에서 이동시킨다 |
-| LLM | `FakeLlmClient` 시나리오: `default`, `timeout`, `server-error`, `malformed-json`, `out-of-range-score`, `all-perfect-score`, `prompt-leak` |
+| LLM | `FakeLlmClient` 시나리오: `default`, `timeout`, `server-error`, `malformed-json`, `out-of-range-score`, `all-perfect-score`, `prompt-leak`. 바꾸는 방법: 단위 테스트는 `FakeLlmClient`를 직접 생성, 통합 테스트는 빈을 주입받아 `fake.useScenario(FakeLlmScenario.TIMEOUT, times = 1)`·`fake.reset()`(`@AfterEach`), E2E는 `PUT /api/test-support/llm/scenario` `{"scenario":"server-error","times":1}` / `DELETE`로 되돌림(`scripts/e2e.sh`가 `LLM_FAKE_CONTROL_ENABLED=true`로 띄움), 실행 전체는 `LLM_FAKE_SCENARIO`. 가짜 LLM이 받은 요청은 `fake.receivedRequests()`로 확인한다 (마스킹 우회 검증) |
 | 공격·정상 문장 세트 | `backend/src/test/resources/injection/attacks.txt`, `benign.txt` — 문장을 추가하면 자동으로 테스트가 늘어난다 |
 | 개인정보 샘플 | 실제 개인정보는 사용하지 않는다. 형식만 맞춘 가짜 값만 쓴다 |
 | 프론트 | MSW 핸들러를 테스트마다 덮어써서 오류 응답을 재현한다 |

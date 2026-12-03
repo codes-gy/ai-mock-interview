@@ -21,4 +21,4 @@ enum class ErrorCode(val status: HttpStatus, val title: String) {
 }
 
 /** 비즈니스 규칙 위반. GlobalExceptionHandler가 Problem Details로 바꾼다. */
-class BusinessException(val code: ErrorCode, override val message: String = code.title) : RuntimeException(message)
+open class BusinessException(val code: ErrorCode, override val message: String = code.title) : RuntimeException(message)
