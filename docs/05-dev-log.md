@@ -25,6 +25,15 @@
 - docker compose가 폴더 이름 `공모전`에서 프로젝트 이름을 만들지 못함(`project name must not be empty`) → `docker-compose.yml`에 `name:` 지정
 - Windows 콘솔에서 Gradle 테스트 실패 메시지의 한글이 깨짐 → 에이전트가 실패 로그를 읽을 수 있도록 `gradle.properties`에 UTF-8 출력 설정
 
+### 사례 4: [실제 결함] 백엔드 변경이 없는 PR에서 계약 검사가 실패함
+- Issue: #26 / 발견 PR: #25 (CI run 47193012571)
+- 발견: Python 스크립트만 추가한 PR #25에서 `contract` 검사가 `Artifact not found for name: openapi`로 실패하고, 브랜치 보호 규칙이 병합을 막음
+- 분석: 백엔드 입력이 바뀌지 않아 `integrationTest`가 빌드 캐시에서 복원(`FROM-CACHE`)됐다. API 문서는 테스트가 실행 중에 쓰는 부수 파일이라 Gradle 산출물로 선언되지 않아 복원되지 않았다. 업로드 단계는 파일이 없어도 경고만 내서 원인이 다음 잡에서야 드러났다
+- 재현: 로컬에서 `integrationTest` → `clean` → `integrationTest` 실행 시 `FROM-CACHE`인데 `build/openapi/openapi.json`이 없음을 확인
+- 수정: `integrationTest`에 `outputs.file("openapi/openapi.json")` 선언, 업로드 단계 `if-no-files-found: error`
+- 재검증: 같은 재현 절차에서 파일이 복원되고 `node scripts/openapi.mjs --check` 통과 → CI 재실행
+- 배운 점: 캐시를 켠 빌드에서는 테스트가 만든 파일도 산출물로 선언해야 한다. "첫 PR은 통과, 두 번째 PR에서 실패"처럼 캐시 상태에 따라 달라지는 결함은 첫 실행만으로는 드러나지 않는다
+
 ### 확인: 아키텍처 규칙이 실제로 위반을 잡는가
 - 일부러 `domain` 패키지에 `@Component`와 `Instant.now()`를 쓰는 클래스를 넣고 `./gradlew test` 실행
 - 결과: `ArchitectureTest`의 두 규칙(Spring 의존 금지, `now()` 직접 호출 금지)이 실패 → 클래스 제거 후 다시 통과
