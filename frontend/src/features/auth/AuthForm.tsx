@@ -16,7 +16,7 @@ const COPY = {
 
 export const AFTER_LOGIN_PATH = "/dashboard";
 
-/** 가입·로그인 폼. 입력 검증(사용자 경험용) → 서버 요청 → 성공하면 대시보드로 이동. */
+/** 가입, 로그인 폼. 입력 검증(사용자 경험용), 서버 요청, 성공하면 대시보드로 이동. */
 export function AuthForm({ mode }: { mode: Mode }) {
   const router = useRouter();
   const copy = COPY[mode];

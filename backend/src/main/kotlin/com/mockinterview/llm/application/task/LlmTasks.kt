@@ -7,7 +7,7 @@ import com.mockinterview.llm.domain.OutputSchema.Str
 import tools.jackson.databind.JsonNode
 
 /*
- * 작업별 입력·출력 타입과 정의. 다른 모듈은 이 타입으로 LlmGateway를 호출한다.
+ * 작업별 입력, 출력 타입과 정의. 다른 모듈은 이 타입으로 LlmGateway를 호출한다.
  *   gateway.execute(CompetencyExtractionTask, CompetencyExtractionInput(...), context)
  */
 

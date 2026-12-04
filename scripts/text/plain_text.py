@@ -2,6 +2,7 @@
 
     python scripts/text/plain_text.py check <파일...>     # 위반 위치 출력, 위반이 있으면 exit 1
     python scripts/text/plain_text.py fix <파일...>       # 기계적으로 고칠 수 있는 것은 고친다
+    python scripts/text/plain_text.py repo                # 저장소 전체 검사 (CI와 scripts/verify.sh가 사용)
 
 규칙
 - 가운뎃점, 긴 대시, 화살표, 이모지를 쓰지 않는다
@@ -51,7 +52,8 @@ INNER_TRANSITION = re.compile(r"`([^`\s]+)[ \t]*" + ARROW + r"[ \t]*([^`\s]+)`")
 FORBIDDEN = [(MIDDLE_DOT, "가운뎃점"), (EM_DASH, "긴 대시"), (ARROW, "화살표")]
 
 
-def fix_text(text: str, strip_bold: bool = False) -> str:
+def fix_text(text: str, strip_bold: bool = False, markdown: bool = True) -> str:
+    """markdown=False(코드 파일)이면 빈 줄과 공백 정리는 하지 않는다."""
     text = SIGNATURE.sub("", text)
     for k, v in MARKERS.items():
         text = text.replace(k, v)
@@ -69,9 +71,10 @@ def fix_text(text: str, strip_bold: bool = False) -> str:
     text = re.sub(rf"[ \t]*{re.escape(MIDDLE_DOT)}[ \t]*", ", ", text)
     # 기호를 바꾼 뒤 남은 공백만 정리한다. 줄바꿈은 건드리지 않는다
     text = re.sub(r"\[(정상|실패|경계)\][ \t]{2,}", r"[\1] ", text)
-    text = re.sub(r"^(#+|[-*]|\d+\.)[ \t]{2,}", r"\1 ", text, flags=re.MULTILINE)
-    text = re.sub(r"[ \t]+\n", "\n", text)
-    text = re.sub(r"\n{3,}", "\n\n", text)
+    if markdown:
+        text = re.sub(r"^(#+|[-*]|\d+\.)[ \t]{2,}", r"\1 ", text, flags=re.MULTILINE)
+        text = re.sub(r"[ \t]+\n", "\n", text)
+        text = re.sub(r"\n{3,}", "\n\n", text)
     if strip_bold:
         text = BOLD.sub(r"\1", text)
     return text
@@ -90,7 +93,29 @@ def violations(text: str):
             yield lineno, "서명 줄", line.strip()
 
 
+# 저장소 전체 검사에서 빼는 파일
+# - 생성된 파일(API 문서, 프론트 타입, 잠금 파일), 바이너리
+# - Next.js가 자동으로 다시 쓰는 frontend/AGENTS.md
+# - 이미 적용된 DB 마이그레이션: 주석만 바꿔도 Flyway 체크섬이 달라져 기존 DB가 시작되지 않는다
+# - 공격 문장처럼 원문을 그대로 담아야 하는 테스트 데이터
+# - 이 스크립트 자신
+REPO_EXCLUDE = re.compile(
+    r"(^frontend/AGENTS\.md$|package-lock\.json$|\.(pdf|png|jpg|ico|jar|svg)$|gradlew(\.bat)?$"
+    r"|^openapi/openapi\.json$|schema\.d\.ts$|/db/migration/|/resources/injection/|^scripts/text/plain_text\.py$)"
+)
+
+
+def repo_files() -> list[str]:
+    import subprocess
+
+    out = subprocess.run(["git", "ls-files"], capture_output=True, text=True, encoding="utf-8", check=True).stdout
+    return [f for f in out.splitlines() if f and not REPO_EXCLUDE.search(f)]
+
+
 def main(argv: list[str]) -> int:
+    if argv[:1] == ["repo"]:
+        # 저장소에서 추적하는 파일 전체 검사 (CI, scripts/verify.sh)
+        argv = ["check", *repo_files()]
     if len(argv) < 2 or argv[0] not in ("check", "fix"):
         print(__doc__)
         return 2
@@ -100,9 +125,10 @@ def main(argv: list[str]) -> int:
         p = Path(f)
         text = p.read_text(encoding="utf-8")
         if mode == "fix":
-            new = fix_text(text)
+            new = fix_text(text, markdown=p.suffix.lower() == ".md")
             if new != text:
-                p.write_text(new, encoding="utf-8")
+                # Windows에서도 줄바꿈을 LF로 쓴다 (셸 스크립트가 CRLF가 되면 실행이 깨진다)
+                p.write_text(new, encoding="utf-8", newline="\n")
                 print(f"고침: {f}")
         else:
             for lineno, name, line in violations(text):

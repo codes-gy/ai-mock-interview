@@ -37,10 +37,10 @@ trap cleanup EXIT
 wait_for() { # url, name, seconds
   local url=$1 name=$2 timeout=${3:-120} start=$SECONDS
   until curl -fsS "$url" >/dev/null 2>&1; do
-    if (( SECONDS - start > timeout )); then echo "✗ $name 가 ${timeout}초 안에 준비되지 않았습니다: $url"; return 1; fi
+    if (( SECONDS - start > timeout )); then echo " $name 가 ${timeout}초 안에 준비되지 않았습니다: $url"; return 1; fi
     sleep 2
   done
-  echo "✓ $name 준비됨"
+  echo " $name 준비됨"
 }
 
 # 이미 다른 서버가 포트를 쓰고 있으면 그 서버를 대상으로 테스트하게 되므로 바로 멈춘다.
@@ -48,7 +48,7 @@ ensure_port_free() { # port, name, env-name
   local code=0
   curl -s -o /dev/null --max-time 3 "http://localhost:$1" || code=$?
   if [[ $code -ne 7 ]]; then
-    echo "✗ $2 포트 $1 을(를) 이미 다른 프로세스가 쓰고 있습니다. 종료하거나 E2E_${3}_PORT로 다른 포트를 지정하세요."
+    echo " $2 포트 $1 을(를) 이미 다른 프로세스가 쓰고 있습니다. 종료하거나 E2E_${3}_PORT로 다른 포트를 지정하세요."
     exit 1
   fi
 }
@@ -60,7 +60,7 @@ DB_STARTED=1
 docker compose -f "$ROOT/docker-compose.yml" down -v >/dev/null 2>&1 || true
 docker compose -f "$ROOT/docker-compose.yml" up -d --wait db
 
-echo "▶ 백엔드 빌드·실행"
+echo "▶ 백엔드 빌드, 실행"
 (cd "$ROOT/backend" && ./gradlew --no-daemon -q bootJar)
 # 인증: 로컬 http이므로 Secure 쿠키를 끄고, 토큰 자동 갱신을 검증하도록 액세스 토큰 만료를 짧게(기본 5초) 둔다.
 # ADMIN_EMAILS는 운영자 권한 E2E용 가짜 주소다.
@@ -73,7 +73,7 @@ LLM_PROVIDER=fake LLM_FAKE_CONTROL_ENABLED=true PORT=$BACKEND_PORT \
 BACKEND_PID=$!
 wait_for "http://localhost:$BACKEND_PORT/api/health" "백엔드" 180
 
-echo "▶ 프론트엔드 빌드·실행"
+echo "▶ 프론트엔드 빌드, 실행"
 (cd "$ROOT/frontend" && BACKEND_URL="http://localhost:$BACKEND_PORT" npm run build >"$LOGS/frontend-build.log" 2>&1) \
   || { tail -n 60 "$LOGS/frontend-build.log"; exit 1; }
 # exec: 기록한 PID가 서브셸이 아니라 node 자신이 되도록 한다 (정리할 때 node가 남지 않게)

@@ -26,7 +26,7 @@ interface LlmTask<I : Any, O : Any> {
     val outputSchema: OutputSchema
 
     /**
-     * 사용자가 쓴 텍스트(공고, 이력서, 답변 등). 게이트웨이의 입력 필터(마스킹 → 인젝션 방어)를 거친 뒤
+     * 사용자가 쓴 텍스트(공고, 이력서, 답변 등). 게이트웨이의 입력 필터(마스킹, 인젝션 방어)를 거친 뒤
      * 구분자로 감싼 데이터 영역에만 들어간다 (REQ-PII-01, REQ-INJ-01).
      */
     fun userData(input: I): List<LlmDataSegment>

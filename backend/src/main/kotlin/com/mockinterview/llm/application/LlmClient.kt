@@ -6,7 +6,7 @@ import com.mockinterview.llm.domain.LlmErrorType
 /**
  * LLM 공급자 추상화 (REQ-LLM-01). 구현은 가짜(`FakeLlmClient`)와 실제(`ClaudeLlmClient`) 두 가지다.
  *
- * **`LlmGateway` 밖에서 직접 호출하지 않는다** (ADR-004). 마스킹·인젝션 방어·스키마 검증·기록을 건너뛰게 된다.
+ * **`LlmGateway` 밖에서 직접 호출하지 않는다** (ADR-004). 마스킹, 인젝션 방어, 스키마 검증, 기록을 건너뛰게 된다.
  * 구현은 재시도하지 않는다. 재시도는 게이트웨이가 한 곳에서 담당한다 (이중 재시도 방지).
  */
 interface LlmClient {

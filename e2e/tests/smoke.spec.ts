@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-test.describe("스모크: 프론트 → 백엔드 → DB 연결", () => {
+test.describe("스모크: 프론트, 백엔드, DB 연결", () => {
   test("[TECH] 첫 화면에서 서버 연결 상태와 데모 모드를 보여 준다", async ({ page }) => {
     await page.goto("/");
 

@@ -21,7 +21,7 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
 
 /**
- * 리소스 모듈(면접·이력서·리포트)이 쓸 소유권 검사(`ownedBy`)를 실제 요청 경로에서 검증한다.
+ * 리소스 모듈(면접, 이력서, 리포트)이 쓸 소유권 검사(`ownedBy`)를 실제 요청 경로에서 검증한다.
  * 테스트 전용 컨트롤러는 이 테스트 클래스 안에만 있어 운영 API 문서에 나타나지 않는다.
  */
 @Import(OwnershipIntegrationTest.Config::class)

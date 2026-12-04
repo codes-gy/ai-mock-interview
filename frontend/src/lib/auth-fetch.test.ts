@@ -24,7 +24,7 @@ function expiredSession(options: { refreshOk?: boolean; refreshDelayMs?: number 
   return calls;
 }
 
-describe("401 → 토큰 갱신 → 재시도", () => {
+describe("401, 토큰 갱신, 재시도", () => {
   it("[REQ-AUTH-02] 401을 받으면 토큰을 갱신하고 원래 요청을 다시 보내 성공한다", async () => {
     const calls = expiredSession();
 

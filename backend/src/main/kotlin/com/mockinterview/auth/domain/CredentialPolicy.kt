@@ -25,7 +25,7 @@ object PasswordPolicy {
 object EmailPolicy {
     const val MAX_LENGTH = 254
 
-    /** 로컬부@도메인.최상위 — 공백과 @ 중복은 허용하지 않는다. */
+    /** 로컬부@도메인.최상위: 공백과 @ 중복은 허용하지 않는다. */
     const val PATTERN = "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$"
     const val MESSAGE = "올바른 이메일 형식이 아닙니다"
 

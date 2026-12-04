@@ -14,7 +14,7 @@ const LLM_LABEL: Record<string, string> = {
   real: "실제 AI",
 };
 
-/** 백엔드 연결 상태와 LLM 동작 방식을 보여 준다. 화면 상태: 확인 중 → 연결됨 / 연결 실패(다시 시도). */
+/** 백엔드 연결 상태와 LLM 동작 방식을 보여 준다. 화면 상태는 확인 중에서 연결됨 또는 연결 실패(다시 시도)로 바뀐다. */
 export function ServerStatus() {
   const [state, setState] = useState<State>({ kind: "loading" });
 
@@ -48,8 +48,8 @@ export function ServerStatus() {
       {state.kind === "ok" && (
         <p>
           <span className="font-semibold text-emerald-600">서버 연결됨</span>
-          {" · "}v{state.info.version}
-          {" · "}
+          {", "}v{state.info.version}
+          {", "}
           {LLM_LABEL[state.info.llmProvider] ?? state.info.llmProvider}
         </p>
       )}

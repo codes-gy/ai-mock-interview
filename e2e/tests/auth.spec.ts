@@ -1,7 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 
 /**
- * S1 앞부분: 가입·로그인·데모 로그인. scripts/e2e.sh가 액세스 토큰 만료를 짧게(기본 5초) 설정한다.
+ * S1 앞부분: 가입, 로그인, 데모 로그인. scripts/e2e.sh가 액세스 토큰 만료를 짧게(기본 5초) 설정한다.
  * 개인정보는 형식만 맞춘 가짜 값이다.
  */
 const PASSWORD = "e2e-password-1234";

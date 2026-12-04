@@ -11,7 +11,7 @@ import java.time.Duration
 /**
  * 인증 쿠키. 모두 `HttpOnly; Secure; SameSite=Lax`이며 자바스크립트는 토큰에 접근하지 않는다. (ADR-003)
  * - 액세스 토큰: Path=/ (모든 API 요청에 전송)
- * - 리프레시 토큰: Path=/api/auth (갱신·로그아웃 요청에만 전송)
+ * - 리프레시 토큰: Path=/api/auth (갱신, 로그아웃 요청에만 전송)
  */
 @Component
 class AuthCookies(private val props: AuthProperties) {

@@ -26,7 +26,7 @@ import java.time.Duration
 import java.time.OffsetDateTime
 
 /**
- * 스프링 설정 그대로(LLM_PROVIDER=fake)에서 게이트웨이 → 가짜 LLM → llm_call_logs 경로를 확인한다.
+ * 스프링 설정 그대로(LLM_PROVIDER=fake)에서 게이트웨이, 가짜 LLM, llm_call_logs 경로를 확인한다.
  * 시나리오는 가짜 LLM 빈을 주입받아 바꾼다.
  */
 class LlmGatewayIntegrationTest : IntegrationTest() {

@@ -24,7 +24,7 @@ data class IssuedTokens(val accessToken: String, val refreshToken: String)
 data class AuthResult(val user: User, val tokens: IssuedTokens)
 
 /**
- * 액세스 토큰(JWT, 15분)과 리프레시 토큰(불투명 값, 14일) 발급·교체·폐기. (ADR-003)
+ * 액세스 토큰(JWT, 15분)과 리프레시 토큰(불투명 값, 14일) 발급, 교체, 폐기. (ADR-003)
  */
 @Service
 class TokenService(
@@ -42,7 +42,7 @@ class TokenService(
 
     /**
      * 리프레시 토큰을 새 토큰으로 교체한다.
-     * 이미 교체·폐기된 토큰이면 탈취로 보고 같은 계열을 모두 폐기한 뒤 401을 던진다.
+     * 이미 교체, 폐기된 토큰이면 탈취로 보고 같은 계열을 모두 폐기한 뒤 401을 던진다.
      * 폐기는 예외와 함께 커밋되어야 하므로 BusinessException으로는 롤백하지 않는다.
      */
     @Transactional(noRollbackFor = [BusinessException::class])

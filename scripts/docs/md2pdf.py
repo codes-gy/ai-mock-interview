@@ -5,7 +5,7 @@
     python scripts/docs/md2pdf.py docs/01-spec.md docs/기획서.pdf [docs/02-architecture.md docs/아키텍처설계서.pdf ...]
 
 동작:
-    1. Markdown → HTML (표, 코드 블록, 목차 앵커)
+    1. Markdown을 HTML로 변환 (표, 코드 블록, 목차 앵커)
     2. 문서에서 참조한 로컬 SVG 이미지(![...](images/x.svg))는 HTML 안에 직접 넣는다
     3. Microsoft Edge 또는 Chrome 헤드리스 모드로 A4 PDF 출력
 """
@@ -99,16 +99,26 @@ def find_browser() -> str:
 
 
 def html_to_pdf(html: str, out: Path, browser: str) -> None:
+    # 예전 PDF가 남아 있으면 브라우저가 실패해도 성공처럼 보이므로 먼저 지운다
+    out.unlink(missing_ok=True)
     with tempfile.TemporaryDirectory() as tmp:
         html_path = Path(tmp) / "doc.html"
         html_path.write_text(html, encoding="utf-8")
+        # 다른 앱(에디터, 에이전트 앱) 안에서 실행하면 Windows 호환성 설정 __COMPAT_LAYER가 물려 온다.
+        # 이 값이 있으면 헤드리스 브라우저가 아무 메시지 없이 PDF를 만들지 않는다(이분 탐색으로 확인).
+        # 같은 이유로 Chromium 계열 앱의 CHROME_*, ELECTRON_* 변수도 빼고, 임시 폴더는 실제 Windows 경로로 넘긴다
+        env = {
+            k: v for k, v in os.environ.items()
+            if k.upper() != "__COMPAT_LAYER" and not k.upper().startswith(("CHROME_", "ELECTRON_"))
+        }
+        env.update({"TMP": tmp, "TEMP": tmp})
         subprocess.run(
             [browser, "--headless=new", "--disable-gpu", "--no-pdf-header-footer",
              f"--user-data-dir={Path(tmp) / 'profile'}",
              f"--print-to-pdf={out.resolve()}", html_path.as_uri()],
-            check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env,
         )
-    if not out.exists():
+    if not out.exists() or out.stat().st_size == 0:
         sys.exit(f"PDF 생성 실패: {out}")
 
 

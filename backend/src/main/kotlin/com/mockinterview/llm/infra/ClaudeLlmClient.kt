@@ -20,15 +20,15 @@ import java.io.InterruptedIOException
 import java.time.Duration
 
 /**
- * 실제 LLM — Claude API (`LLM_PROVIDER=real`). 공식 Java SDK(`com.anthropic:anthropic-java`)를 쓴다.
+ * 실제 LLM: Claude API (`LLM_PROVIDER=real`). 공식 Java SDK(`com.anthropic:anthropic-java`)를 쓴다.
  *
  * - 모델: `app.llm.model` (기본 `claude-opus-5-5`)
- * - 사고: `thinking`을 보내지 않는다 (이 모델은 기본이 adaptive이고, `disabled`·`budget_tokens`는 400).
+ * - 사고: `thinking`을 보내지 않는다 (이 모델은 기본이 adaptive이고, `disabled`, `budget_tokens`는 400).
  *   깊이는 작업별 `output_config.effort`로 **명시적으로** 정한다 (이 모델의 기본값은 medium).
  * - 출력: 구조화된 출력(`output_config.format` JSON 스키마). 받은 뒤에도 게이트웨이가 우리 스키마로 다시 검증한다.
  *   강제 `tool_choice`(any/tool)는 이 모델에서 400이므로 쓰지 않는다.
  * - 거절: 서버 측 폴백(`fallbacks: "default"`, beta `server-side-fallback-2026-07-01`)을 켠다.
- *   폴백까지 거절하면 `stop_reason: refusal` → [LlmErrorType.REFUSAL] (재시도 안 함).
+ *   폴백까지 거절하면 `stop_reason: refusal`, [LlmErrorType.REFUSAL] (재시도 안 함).
  * - `max_tokens`로 잘린 응답은 [LlmErrorType.TRUNCATED] (재시도 안 함).
  * - 재시도: SDK 재시도는 0으로 끈다. 게이트웨이가 REQ-LLM-02 규칙으로 재시도한다 (이중 재시도 방지).
  *

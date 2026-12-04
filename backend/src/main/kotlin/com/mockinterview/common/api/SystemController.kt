@@ -8,7 +8,7 @@ import org.springframework.web.bind.annotation.RestController
 data class SystemInfoResponse(
     /** 애플리케이션 버전 */
     val version: String,
-    /** LLM 동작 방식: fake(가짜 LLM, 데모·테스트) 또는 real */
+    /** LLM 동작 방식: fake(가짜 LLM, 데모, 테스트) 또는 real */
     val llmProvider: String,
 )
 

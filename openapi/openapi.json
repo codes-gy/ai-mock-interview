@@ -481,7 +481,7 @@
             "description": "No Content"
           }
         },
-        "summary": "리프레시 토큰으로 액세스·리프레시 토큰을 새로 발급 (교체)",
+        "summary": "리프레시 토큰으로 액세스 토큰과 리프레시 토큰을 새로 발급 (교체)",
         "tags": [
           "auth-controller"
         ]

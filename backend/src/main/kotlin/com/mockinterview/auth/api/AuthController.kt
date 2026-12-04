@@ -82,7 +82,7 @@ class AuthController(
     @PostMapping("/demo")
     fun demo(response: HttpServletResponse): MeResponse = respond(demo.login(), response)
 
-    @Operation(summary = "리프레시 토큰으로 액세스·리프레시 토큰을 새로 발급 (교체)")
+    @Operation(summary = "리프레시 토큰으로 액세스 토큰과 리프레시 토큰을 새로 발급 (교체)")
     @PostMapping("/refresh")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun refresh(
