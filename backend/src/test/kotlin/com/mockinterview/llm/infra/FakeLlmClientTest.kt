@@ -133,7 +133,7 @@ class FakeLlmClientTest {
     @Test
     fun `TECH 시나리오 이름은 테스트 전략 5장의 7가지이고 모르는 이름은 거부한다`() {
         FakeLlmScenario.entries.map { it.key } shouldBe listOf(
-            "default", "timeout", "server-error", "malformed-json", "out-of-range-score", "all-perfect-score", "prompt-leak",
+            "default", "timeout", "server-error", "malformed-json", "out-of-range-score", "all-perfect-score", "prompt-leak", "empty-experiences",
         )
         FakeLlmScenario.of(" Server-Error ") shouldBe FakeLlmScenario.SERVER_ERROR
         shouldThrow<IllegalArgumentException> { FakeLlmScenario.of("nope") }

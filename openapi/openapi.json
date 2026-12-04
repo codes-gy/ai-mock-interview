@@ -177,6 +177,30 @@
         ],
         "type": "object"
       },
+      "CompetencyEvidenceView": {
+        "properties": {
+          "competencyId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "competencyName": {
+            "type": "string"
+          },
+          "evidence": {
+            "type": "string"
+          },
+          "hasEvidence": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "competencyId",
+          "competencyName",
+          "evidence",
+          "hasEvidence"
+        ],
+        "type": "object"
+      },
       "CompetencyScoreView": {
         "properties": {
           "competencyName": {
@@ -275,6 +299,9 @@
             "format": "int32",
             "type": "integer"
           },
+          "source": {
+            "type": "string"
+          },
           "text": {
             "type": "string"
           },
@@ -291,8 +318,29 @@
           "id",
           "remainingMillis",
           "seq",
+          "source",
           "text",
           "timeLimitSeconds"
+        ],
+        "type": "object"
+      },
+      "ExperienceView": {
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "description",
+          "id",
+          "title"
         ],
         "type": "object"
       },
@@ -324,6 +372,65 @@
         "required": [
           "question",
           "skipped"
+        ],
+        "type": "object"
+      },
+      "GapAnalysisRequest": {
+        "properties": {
+          "jobPostingId": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "jobPostingId"
+        ],
+        "type": "object"
+      },
+      "GapAnalysisView": {
+        "properties": {
+          "analyzedAt": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "competencies": {
+            "items": {
+              "$ref": "#/components/schemas/CompetencyEvidenceView"
+            },
+            "type": "array"
+          },
+          "gapCompetencies": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "jobPostingId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "resumeId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "PENDING",
+              "DONE",
+              "FAILED"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "competencies",
+          "gapCompetencies",
+          "jobPostingId",
+          "resumeId",
+          "status"
         ],
         "type": "object"
       },
@@ -1066,6 +1173,179 @@
         ],
         "type": "object"
       },
+      "ResumeAccepted": {
+        "properties": {
+          "analysisStatus": {
+            "enum": [
+              "PENDING",
+              "DONE",
+              "FAILED"
+            ],
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "injectionWarning": {
+            "$ref": "#/components/schemas/ResumeInjectionWarning"
+          }
+        },
+        "required": [
+          "analysisStatus",
+          "id",
+          "injectionWarning"
+        ],
+        "type": "object"
+      },
+      "ResumeDetail": {
+        "properties": {
+          "analysisStatus": {
+            "enum": [
+              "PENDING",
+              "DONE",
+              "FAILED"
+            ],
+            "type": "string"
+          },
+          "analyzedAt": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "experiences": {
+            "items": {
+              "$ref": "#/components/schemas/ExperienceView"
+            },
+            "type": "array"
+          },
+          "fileName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "injectionWarning": {
+            "$ref": "#/components/schemas/ResumeInjectionWarning"
+          },
+          "maskedText": {
+            "type": "string"
+          },
+          "sourceType": {
+            "enum": [
+              "PDF",
+              "TEXT"
+            ],
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "analysisStatus",
+          "createdAt",
+          "experiences",
+          "id",
+          "injectionWarning",
+          "maskedText",
+          "sourceType",
+          "title"
+        ],
+        "type": "object"
+      },
+      "ResumeInjectionWarning": {
+        "properties": {
+          "blockedCount": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "blockedCount"
+        ],
+        "type": "object"
+      },
+      "ResumeSummary": {
+        "properties": {
+          "analysisStatus": {
+            "enum": [
+              "PENDING",
+              "DONE",
+              "FAILED"
+            ],
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "experienceCount": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "sourceType": {
+            "enum": [
+              "PDF",
+              "TEXT"
+            ],
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "analysisStatus",
+          "createdAt",
+          "experienceCount",
+          "id",
+          "sourceType",
+          "title"
+        ],
+        "type": "object"
+      },
+      "ResumeUploadForm": {
+        "properties": {
+          "file": {
+            "description": "이력서 PDF (5MB 이하)",
+            "format": "binary",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "text": {
+            "description": "붙여 넣은 이력서 텍스트 (20,000자 이하)",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "description": "제목 (선택). 없으면 파일 이름이나 본문 첫 줄",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "SignupRequest": {
         "properties": {
           "email": {
@@ -1107,6 +1387,14 @@
             "format": "int32",
             "maximum": 10,
             "minimum": 3,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "resumeId": {
+            "description": "면접에 쓸 이력서 (선택, 경험 추출이 끝난 내 이력서). 있으면 질문의 40% 이상(올림)이 이력서 경험 기반이고 부족 역량 질문이 1개 이상이다",
+            "format": "int64",
             "type": [
               "integer",
               "null"
@@ -1399,7 +1687,7 @@
     },
     "/api/interviews": {
       "get": {
-        "operationId": "list_1",
+        "operationId": "list_2",
         "responses": {
           "200": {
             "content": {
@@ -1453,7 +1741,7 @@
     },
     "/api/interviews/{id}": {
       "get": {
-        "operationId": "get_1",
+        "operationId": "get_2",
         "parameters": [
           {
             "in": "path",
@@ -1634,7 +1922,7 @@
     },
     "/api/job-postings": {
       "get": {
-        "operationId": "list",
+        "operationId": "list_1",
         "responses": {
           "200": {
             "content": {
@@ -1687,7 +1975,7 @@
     },
     "/api/job-postings/{id}": {
       "delete": {
-        "operationId": "delete",
+        "operationId": "delete_1",
         "parameters": [
           {
             "in": "path",
@@ -1710,7 +1998,7 @@
         ]
       },
       "get": {
-        "operationId": "get",
+        "operationId": "get_1",
         "parameters": [
           {
             "in": "path",
@@ -1742,7 +2030,7 @@
     },
     "/api/job-postings/{id}/analysis": {
       "post": {
-        "operationId": "restartAnalysis",
+        "operationId": "restartAnalysis_1",
         "parameters": [
           {
             "in": "path",
@@ -1790,6 +2078,230 @@
         "summary": "내 정보 (REQ-AUTH-02)",
         "tags": [
           "me-controller"
+        ]
+      }
+    },
+    "/api/resumes": {
+      "get": {
+        "operationId": "list",
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ResumeSummary"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "내 이력서 목록 (최신순)",
+        "tags": [
+          "resume-controller"
+        ]
+      },
+      "post": {
+        "description": "PDF 5MB 초과, 텍스트 20,000자 초과, 텍스트를 추출할 수 없는 PDF(이미지 스캔본), 파일과 텍스트를 함께 보내거나 둘 다 없으면 400",
+        "operationId": "upload",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/ResumeUploadForm"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResumeAccepted"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "이력서 업로드 (REQ-RES-01). PDF 또는 텍스트. 202로 바로 응답하고 경험 추출은 비동기로 진행한다 (상태 변화는 /api/events)",
+        "tags": [
+          "resume-controller"
+        ]
+      }
+    },
+    "/api/resumes/{id}": {
+      "delete": {
+        "operationId": "delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "summary": "이력서 삭제",
+        "tags": [
+          "resume-controller"
+        ]
+      },
+      "get": {
+        "operationId": "get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResumeDetail"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "이력서 상세: 마스킹된 본문, 추출한 경험, 인젝션 경고 (REQ-RES-01, 02)",
+        "tags": [
+          "resume-controller"
+        ]
+      }
+    },
+    "/api/resumes/{id}/analysis": {
+      "post": {
+        "operationId": "restartAnalysis",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResumeAccepted"
+                }
+              }
+            },
+            "description": "Accepted"
+          }
+        },
+        "summary": "경험 추출에 실패한 이력서를 다시 분석 (202). 대기 중이거나 완료된 이력서는 409",
+        "tags": [
+          "resume-controller"
+        ]
+      }
+    },
+    "/api/resumes/{id}/gap-analyses": {
+      "post": {
+        "description": "남의 공고나 이력서는 404, 역량 분석이나 경험 추출이 끝나지 않았으면 409",
+        "operationId": "requestGapAnalysis",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GapAnalysisRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/GapAnalysisView"
+                }
+              }
+            },
+            "description": "Accepted"
+          }
+        },
+        "summary": "공고와 비교해 부족 역량 분석 요청 (REQ-RES-03, 202). 이미 분석 중이거나 끝났으면 그 결과를 돌려준다",
+        "tags": [
+          "resume-controller"
+        ]
+      }
+    },
+    "/api/resumes/{id}/gap-analyses/{jobPostingId}": {
+      "get": {
+        "operationId": "gapAnalysis",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "jobPostingId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/GapAnalysisView"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "부족 역량 분석 결과 (REQ-RES-03). 공고 역량마다 근거 유무와 부족 역량 목록. 요청한 적 없으면 404",
+        "tags": [
+          "resume-controller"
         ]
       }
     },

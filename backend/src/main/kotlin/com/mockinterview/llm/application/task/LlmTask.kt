@@ -9,6 +9,8 @@ enum class LlmTaskType(val key: String) {
     QUESTION_GENERATION("question-generation"),
     FOLLOW_UP_QUESTION("follow-up-question"),
     ANSWER_SCORING("answer-scoring"),
+    EXPERIENCE_EXTRACTION("experience-extraction"),
+    GAP_ANALYSIS("gap-analysis"),
 }
 
 /**

@@ -8,6 +8,7 @@ import org.springframework.http.converter.HttpMessageNotReadableException
 import org.springframework.web.bind.MethodArgumentNotValidException
 import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.RestControllerAdvice
+import org.springframework.web.multipart.MaxUploadSizeExceededException
 import org.springframework.web.servlet.resource.NoResourceFoundException
 import java.net.URI
 
@@ -33,6 +34,11 @@ class GlobalExceptionHandler {
     @ExceptionHandler(HttpMessageNotReadableException::class)
     fun handleUnreadable(e: HttpMessageNotReadableException, request: HttpServletRequest) =
         problem(ErrorCode.VALIDATION_FAILED, "요청 본문을 읽을 수 없습니다", request)
+
+    /** 업로드 한도(spring.servlet.multipart.max-file-size)를 넘은 파일. 이력서 크기 규칙(5MB)은 서비스가 따로 검사한다 */
+    @ExceptionHandler(MaxUploadSizeExceededException::class)
+    fun handleTooLarge(e: MaxUploadSizeExceededException, request: HttpServletRequest) =
+        problem(ErrorCode.VALIDATION_FAILED, "파일이 너무 큽니다. PDF는 5MB 이하여야 합니다", request)
 
     @ExceptionHandler(NoResourceFoundException::class)
     fun handleNotFound(e: NoResourceFoundException, request: HttpServletRequest) =

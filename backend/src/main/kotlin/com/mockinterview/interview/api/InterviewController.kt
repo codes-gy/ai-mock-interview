@@ -29,6 +29,8 @@ data class StartInterviewRequest(
     val jobPostingId: Long,
     @field:Schema(description = "본 질문 수 (선택, 기본 5)", minimum = "3", maximum = "10")
     val questionCount: Int? = null,
+    @field:Schema(description = "면접에 쓸 이력서 (선택, 경험 추출이 끝난 내 이력서). 있으면 질문의 40% 이상(올림)이 이력서 경험 기반이고 부족 역량 질문이 1개 이상이다")
+    val resumeId: Long? = null,
 )
 
 data class SubmitAnswerRequest(
@@ -48,7 +50,7 @@ class InterviewController(private val service: InterviewService) {
     )
     @PostMapping
     fun start(@AuthenticationPrincipal user: CurrentUser, @RequestBody request: StartInterviewRequest): ResponseEntity<InterviewAccepted> {
-        val accepted = service.start(user, StartInterviewCommand(request.jobPostingId, request.questionCount))
+        val accepted = service.start(user, StartInterviewCommand(request.jobPostingId, request.questionCount, request.resumeId))
         return ResponseEntity.accepted().location(URI.create("/api/interviews/${accepted.id}")).body(accepted)
     }
 

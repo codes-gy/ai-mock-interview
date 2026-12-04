@@ -11,6 +11,11 @@ spring:
       ddl-auto: validate
   flyway:
     locations: classpath:db/migration
+  # 이력서 PDF는 5MB까지(REQ-RES-01, 서비스가 검사). 그보다 큰 요청도 Problem Details 400으로 답하도록 한도는 넉넉히 둔다
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 11MB
 
 server:
   port: ${PORT:8080}
@@ -57,6 +62,8 @@ app:
       question-generation:   { effort: medium, max-tokens: 8000 }
       follow-up-question:    { effort: low,    max-tokens: 4000 }
       answer-scoring:        { effort: medium, max-tokens: 16000 }
+      experience-extraction: { effort: low,    max-tokens: 8000 }
+      gap-analysis:          { effort: medium, max-tokens: 8000 }
     fake:
       scenario: ${LLM_FAKE_SCENARIO:default}
       control-enabled: ${LLM_FAKE_CONTROL_ENABLED:false}   # E2E에서만 true
