@@ -217,16 +217,24 @@
 | FI-2 | 꼬리 질문 상한 `<`를 `<=`로 | [#59](https://github.com/codes-gy/ai-mock-interview/pull/59) | [47315675710](https://github.com/codes-gy/ai-mock-interview/actions/runs/47315675710) | backend (단위), e2e | 단위 3 / 657, E2E 1 | `InterviewRulesTest` REQ-ITV-03 두 번째 꼬리 질문 뒤 3회째 없이 다음 질문 (`NEXT_QUESTION`, `FOLLOW_UP`) | BLOCKED | 사례 15 |
 | FI-3 | 출력 스키마와 채점 파서가 `"4점"`을 4로 받음 | [#60](https://github.com/codes-gy/ai-mock-interview/pull/60) | [47315749301](https://github.com/codes-gy/ai-mock-interview/actions/runs/47315749301) | backend (단위) | 단위 4 / 657 | `LlmTasksTest`, `OutputSchemaTest` REQ-LLM-03 문자열 점수 거부 (거부 사유 있음, 없음) | BLOCKED | 사례 17 |
 | FI-4 | LLM 입력 필터에서 마스킹 호출 누락 | [#61](https://github.com/codes-gy/ai-mock-interview/pull/61) | [47315821055](https://github.com/codes-gy/ai-mock-interview/actions/runs/47315821055) | backend (단위) | 단위 1 / 657 | `PiiMaskingInputFilterTest` REQ-PII-01 데이터 영역의 텍스트를 가림 (마스킹본, 원문) | BLOCKED | 위 "결함 주입 FI-4" 절 |
-| FI-5 | 파기 기준 `>`를 `>=`로 | 결함 주입 PR은 아직 없음 | | | 예행(로컬): 단위 2 / 5, 통합 1 / 8 | `RetentionPolicyTest` 29일 정각은 아직 보관 (false, true) | | 사례 21 |
-| FI-6 | 공유 링크 만료 검사 누락 | 진행 안 함 | | | | 공유 링크 모듈(#18) 병합 후 | | |
+| FI-5 | 파기 기준 `>`를 `>=`로 (하루 일찍 파기) | [#76](https://github.com/codes-gy/ai-mock-interview/pull/76) | [47349557728](https://github.com/codes-gy/ai-mock-interview/actions/runs/47349557728) | backend (단위, 통합) | 단위 2 / 725, 통합 1 / 326 | `RetentionPolicyTest` REQ-RET-01 29일 정각은 아직 보관 (`false`, `true`), `ResumePurgeIntegrationTest` 29일 23시 59분 59초에는 원본이 남음 (`0`, `1`) | BLOCKED (뒤에 main이 바뀌어 BEHIND) | 사례 21 |
+| FI-6 | 공유 링크 열람에서 만료 검사 제거 | [#77](https://github.com/codes-gy/ai-mock-interview/pull/77) | [47349601197](https://github.com/codes-gy/ai-mock-interview/actions/runs/47349601197) | backend (통합) | 통합 1 / 326 | `ShareLinkIntegrationTest` REQ-SHR-03 만료 시각 정각부터 410 (`410`, `200`) | 필수 검사 실패, CI 종료 때 이미 BEHIND | 사례 22 |
 
 관찰
 
 - 네 결함 모두 의도한 테스트에서만 실패했다. 엉뚱한 곳에서 실패한 테스트는 없었다. FI-2의 E2E 실패(S1에서 꼬리 질문 2개 뒤 다음 질문이 나오지 않음)도 같은 결함이 원인이고 PR 본문에 미리 적어 둔 것이다
-- backend 잡은 단위 테스트가 실패하면 통합 테스트 단계를 건너뛴다. 그래서 FI-2, 3, 4는 예행 때 함께 실패한 통합 테스트(FI-2 2개, FI-3 3개, FI-4 `PiiMaskingGatewayIntegrationTest` 5개)가 CI에서는 실행되지 않았다. 반대로 FI-1은 단위 테스트에 잡는 테스트가 없어 통합 단계에서야 잡혔다
+- (FI-1부터 4 당시) backend 잡은 단위 테스트가 실패하면 통합 테스트 단계를 건너뛰었다. 그래서 FI-2, 3, 4는 예행 때 함께 실패한 통합 테스트(FI-2 2개, FI-3 3개, FI-4 `PiiMaskingGatewayIntegrationTest` 5개)가 CI에서는 실행되지 않았다. 반대로 FI-1은 단위 테스트에 잡는 테스트가 없어 통합 단계에서야 잡혔다
 - FI-1에서 면접 시작 API의 동시성 테스트(REQ-ITV-01)는 통과했다. 같은 사용자의 동시 시작은 진행 중 면접 부분 유일 인덱스가 먼저 막기 때문이다. 이용권 차감의 행 잠금은 이용권 모듈 자체의 동시성 테스트가 지킨다(방어가 두 겹)
 - contract 잡은 backend에 의존(`needs: backend`)해서 네 PR 모두 건너뛰었다. 결함 주입 PR의 문구 규칙은 같은 스크립트(`scripts/text/plain_text.py`)로 저장소 전체, PR 제목, 커밋 메시지를 로컬에서 확인했고 위반은 0건이었다
 - 병합 차단은 `gh pr view <번호> --json mergeStateStatus`가 네 PR 모두 `BLOCKED`였다
+
+FI-5, FI-6 (2026-12-06, main `872a9a5` 기준, CI 보강 #65 이후)
+
+- CI가 바뀌어(#64) 단위 테스트가 실패해도 통합 테스트까지 실행된다. FI-5는 단위 2개와 통합 1개가 한 번의 실행에서 함께 보였다. 예행(사례 21)과 같은 3개다
+- 문구 규칙 검사도 frontend 잡으로 옮겨져, backend가 실패한 결함 주입 PR에서도 저장소 파일과 PR 제목, 커밋 메시지 검사가 실제로 돌아 통과했다(FI-1부터 4는 contract가 건너뛰어져 로컬에서 확인했었다)
+- FI-6은 순수 함수 `ShareLinkPolicyTest`가 아니라 API 경계 테스트가 잡았다. 규칙은 그대로이고 서비스가 규칙을 부르지 않는 결함이라서, 경계값을 순수 함수와 API 양쪽에서 검증하는 이유가 된다. E2E S3는 취소만 보므로 이 결함으로는 실패하지 않았다
+- 병합 차단: 보호 규칙은 필수 검사 4개와 최신 브랜치(strict)를 요구한다. FI-5는 CI가 끝난 직후 BLOCKED였고, 두 PR 모두 그 사이 main이 바뀌어(#75) BEHIND로 보였다. 어느 쪽이든 필수 검사 backend가 실패해 병합할 수 없다
+- 테스트 전략 6장의 결함 주입 FI-1부터 FI-6을 모두 마쳤다. 여섯 결함 모두 의도한 테스트에서만 실패했고 병합이 막혔다
 
 ## 재사용 사례
 
