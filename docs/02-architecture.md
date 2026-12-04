@@ -311,8 +311,9 @@ PDF 추출 라이브러리로 PDFBox 3.0.8을 고른 이유: 순수 자바라 �
 | POST | `/interviews/{id}/report/retry` | 재평가 (202, EVAL_FAILED에서만 최대 2회, 그 외 409) | EVAL-05 |
 | GET | `/credits/ledger` | 이용권 내역 | CRD-05 |
 | POST | `/credits/purchases` | 모의 결제 충전 (`Idempotency-Key`) | CRD-02 |
-| POST, DELETE | `/interviews/{id}/share-links`, `/share-links/{id}` | 공유 링크 생성, 취소 | SHR-01, 03 |
-| GET | `/public/reports/{token}` | 공유 리포트 열람 (비로그인) | SHR-02, 04 |
+| POST, GET | `/interviews/{id}/share-links` | 공유 링크 생성(201, 토큰은 이 응답에서만), 목록(상태, 열람 횟수, 마지막 열람 시각) | SHR-01, 04 |
+| DELETE | `/share-links/{id}` | 공유 링크 취소 (남의 링크 404) | SHR-03 |
+| GET | `/public/reports/{token}` | 공유 리포트 열람 (비로그인, 마스킹된 리포트만). 없는 토큰 404, 만료(정각부터)나 취소 410 | SHR-02, 03, 04 |
 | GET | `/growth` | 점수 추이, 약한 역량 | GRW-01, 02 |
 | GET | `/admin/metrics?from&to` | 운영 지표 | ADM-01–04 |
 | GET | `/admin/ping` | 운영자 권한 확인 (`/admin/**`은 ADMIN만, 그 외 403) | AUTH-04 |
@@ -342,7 +343,7 @@ PDF 추출 라이브러리로 PDFBox 3.0.8을 고른 이유: 순수 자바라 �
 | `competency_scores` | evaluation_id, seq, competency_id, competency_name, weight, score(역량 평균), question_count | score 1–5 CHECK 제약 |
 | `evaluation_questions` | evaluation_id, seq, question_id, competency_name, skipped, score, rationale, feedback, improved_answer | (evaluation_id, seq) 유일, score 1–5, 텍스트는 마스킹본 |
 | `evaluation_strengths`, `evaluation_weaknesses` | evaluation_id, seq, text | 각 최대 3개, 마스킹본 |
-| `share_links` | id, evaluation_id, token_hash, expires_at, revoked_at, view_count, last_viewed_at | 토큰은 해시로만 저장 |
+| `share_links` | id, interview_id, user_id, token_hash, created_at, expires_at, revoked_at, view_count, last_viewed_at | 토큰(256비트, base64url 43자)은 SHA-256 해시로만 저장, token_hash 유일. 면접이나 회원을 지우면 함께 지워진다(ON DELETE CASCADE). 지우지 않고 무효로 만드는 경로는 `ShareLinkService.revokeAllForInterview`, `revokeAllForUser` |
 | `llm_call_logs` | id, task, prompt_version, input_tokens, output_tokens, latency_ms, success, error_type, created_at | 본문 저장 안 함 |
 | `injection_events` | id, user_id, source, pattern_id, created_at | |
 | `purge_runs` | id, trigger(SCHEDULED, MANUAL), started_at, finished_at, target_count, deleted_count | 파기 작업 실행마다 한 행 |

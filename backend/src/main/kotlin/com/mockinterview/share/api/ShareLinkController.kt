@@ -18,7 +18,7 @@ import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
 
 data class CreateShareLinkRequest(
-    @field:Schema(description = "공유 기간 (1, 7, 30일 중 하나, 기본 7일)", allowableValues = ["1", "7", "30"])
+    @field:Schema(description = "공유 기간 일수. 1, 7, 30 중 하나이고 기본 7. 그 외는 400", example = "7")
     val expiresInDays: Int? = null,
 )
 

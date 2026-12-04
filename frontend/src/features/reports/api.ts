@@ -21,3 +21,27 @@ export function getReport(id: number) {
 export function retryReport(id: number) {
   return unwrap(api.POST("/api/interviews/{id}/report/retry", { params: { path: { id } } }));
 }
+
+export type ShareLink = Schemas["ShareLinkView"];
+export type CreatedShareLink = Schemas["CreatedShareLink"];
+export type PublicReport = Schemas["PublicReportView"];
+
+/** 공유 기간 (기획서 7장: 1, 7, 30일, 기본 7일) */
+export const SHARE_PERIODS = [1, 7, 30] as const;
+export const DEFAULT_SHARE_DAYS = 7;
+
+export function listShareLinks(interviewId: number) {
+  return unwrap(api.GET("/api/interviews/{id}/share-links", { params: { path: { id: interviewId } } }));
+}
+
+export function createShareLink(interviewId: number, expiresInDays: number) {
+  return unwrap(api.POST("/api/interviews/{id}/share-links", { params: { path: { id: interviewId } }, body: { expiresInDays } }));
+}
+
+export function revokeShareLink(linkId: number) {
+  return unwrap(api.DELETE("/api/share-links/{linkId}", { params: { path: { linkId } } }));
+}
+
+export function getPublicReport(token: string) {
+  return unwrap(api.GET("/api/public/reports/{token}", { params: { path: { token } } }));
+}

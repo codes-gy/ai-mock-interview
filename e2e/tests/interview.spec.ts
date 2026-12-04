@@ -193,4 +193,46 @@ test.describe("면접", () => {
     await expect(page.getByLabel("등급")).toHaveText("D");
     await expect(page.getByLabel("총점")).toContainText("26.47 / 100");
   });
+
+  test("[S3][REQ-SHR-01][REQ-SHR-02][REQ-SHR-03][REQ-SHR-04] 리포트 공유 링크를 만들어 로그인 없이 열고, 취소하면 열리지 않는다", async ({ page, browser }) => {
+    await signupWithPosting(page, "share");
+    await page.goto("/interviews/new");
+    await page.getByLabel("질문 수").fill("3");
+    await page.getByRole("button", { name: "면접 시작" }).click();
+    for (const n of [1, 2, 3]) {
+      await expect(page.getByText(new RegExp(`질문 ${n} / 3`))).toBeVisible();
+      await page.getByRole("button", { name: "건너뛰기" }).click();
+    }
+    await page.getByRole("link", { name: "리포트 보기" }).click();
+    await expect(page.getByLabel("등급")).toHaveText("D");
+
+    // 링크 만들기 (기본 7일). 토큰은 이때만 보인다
+    await page.getByRole("button", { name: "공유 링크 만들기" }).click();
+    const url = await page.getByLabel("새 공유 링크").inputValue();
+    expect(url).toMatch(/\/share\/[A-Za-z0-9_-]{43}$/);
+
+    // 로그인하지 않은 브라우저에서 연다
+    const guest = await browser.newContext();
+    const guestPage = await guest.newPage();
+    await guestPage.goto(url);
+    await expect(guestPage.getByRole("heading", { name: "공유된 면접 리포트" })).toBeVisible();
+    await expect(guestPage.getByLabel("등급")).toHaveText("D");
+    await expect(guestPage.getByText(/까지 볼 수 있습니다/)).toBeVisible();
+
+    // 작성자 화면에 열람 1회가 보인다
+    await page.reload();
+    await expect(page.getByRole("list", { name: "공유 링크 목록" })).toContainText("열람 1회");
+
+    // 취소하면 410 안내
+    page.once("dialog", (d) => d.accept());
+    await page.getByRole("list", { name: "공유 링크 목록" }).getByRole("button", { name: "취소" }).click();
+    await expect(page.getByRole("list", { name: "공유 링크 목록" })).toContainText("취소함");
+    await guestPage.reload();
+    await expect(guestPage.getByText("만료되었거나 취소된 링크입니다.", { exact: false })).toBeVisible();
+
+    // 없는 링크는 404 안내
+    await guestPage.goto(url.replace(/[A-Za-z0-9_-]{43}$/, "A".repeat(43)));
+    await expect(guestPage.getByText("링크를 찾을 수 없습니다.", { exact: false })).toBeVisible();
+    await guest.close();
+  });
 });
