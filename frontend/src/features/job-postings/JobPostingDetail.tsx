@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
 import { RequireAuth } from "@/features/auth/RequireAuth";
+import { InjectionWarning } from "@/features/injection/InjectionWarning";
 import { toUserMessage } from "@/lib/errors";
 import { deleteJobPosting, type JobPostingDetail as Detail, restartAnalysis } from "./api";
 import { StatusBadge } from "./StatusBadge";
@@ -98,6 +99,8 @@ function DetailContent({ id }: { id: number }) {
           {posting.yearsOfExperience != null && <span>{posting.yearsOfExperience}년차</span>}
         </p>
       </header>
+
+      <InjectionWarning source="공고" warning={posting.injectionWarning} />
 
       <section aria-label="분석 상태" role="status" aria-live="polite">
         {posting.analysisStatus === "PENDING" && (
