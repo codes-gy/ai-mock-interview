@@ -1,6 +1,149 @@
 {
   "components": {
     "schemas": {
+      "AdminAdjustmentView": {
+        "properties": {
+          "action": {
+            "enum": [
+              "GRANT",
+              "REVOKE"
+            ],
+            "type": "string"
+          },
+          "adminId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "amount": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "userId": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "action",
+          "adminId",
+          "amount",
+          "createdAt",
+          "id",
+          "reason"
+        ],
+        "type": "object"
+      },
+      "AdminCreditAdjustmentRequest": {
+        "properties": {
+          "action": {
+            "description": "GRANT(부여) 또는 REVOKE(회수)",
+            "enum": [
+              "GRANT",
+              "REVOKE"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "amount": {
+            "description": "수량 (1–100, app.credit.admin-adjust-max)",
+            "format": "int32",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reason": {
+            "description": "사유 (필수, 200자 이하). 개인정보는 가려서 저장한다",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "AdminCreditAdjustmentResponse": {
+        "properties": {
+          "action": {
+            "enum": [
+              "GRANT",
+              "REVOKE"
+            ],
+            "type": "string"
+          },
+          "amount": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "balance": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "ledgerEntryId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "replayed": {
+            "type": "boolean"
+          },
+          "userId": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "action",
+          "amount",
+          "balance",
+          "ledgerEntryId",
+          "replayed",
+          "userId"
+        ],
+        "type": "object"
+      },
+      "AdminCreditUserView": {
+        "properties": {
+          "balance": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "demo": {
+            "type": "boolean"
+          },
+          "userId": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "balance",
+          "demo",
+          "userId"
+        ],
+        "type": "object"
+      },
       "AdminMetricsView": {
         "properties": {
           "days": {
@@ -1150,6 +1293,12 @@
               "null"
             ]
           },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "reason": {
             "enum": [
               "SYSTEM_FAILURE",
@@ -1166,7 +1315,9 @@
               "GRANT",
               "PURCHASE",
               "USE",
-              "REFUND"
+              "REFUND",
+              "ADMIN_GRANT",
+              "ADMIN_REVOKE"
             ],
             "type": "string"
           }
@@ -2064,6 +2215,114 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/admin/credits/adjustments": {
+      "get": {
+        "operationId": "recent_1",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AdminAdjustmentView"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "운영자 부여, 회수 최근 내역 (최신순). 사용자는 번호로만 보이고 탈퇴했으면 비어 있다",
+        "tags": [
+          "admin-credit-controller"
+        ]
+      },
+      "post": {
+        "description": "운영자만(403). 없는 이메일 404, 수량이 1–100이 아니거나 사유, 멱등 키가 없으면 400, 잔액보다 많이 회수하면 409 INVALID_STATE(원장 변화 없음). 같은 Idempotency-Key로 다시 보내면 다시 반영하지 않고(replayed), 같은 키를 다른 내용에 쓰면 409 DUPLICATE",
+        "operationId": "adjust",
+        "parameters": [
+          {
+            "description": "재전송을 구별하는 키 (1–60자 권장). 같은 처리를 다시 보낼 때는 같은 값을 쓴다",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminCreditAdjustmentRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminCreditAdjustmentResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "이용권 부여, 회수 (REQ-CRD-06, 07). 원장에 운영자 지급(ADMIN_GRANT) 또는 회수(ADMIN_REVOKE)를 추가한다",
+        "tags": [
+          "admin-credit-controller"
+        ]
+      }
+    },
+    "/api/admin/credits/users": {
+      "get": {
+        "operationId": "lookup",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "email",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminCreditUserView"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "이메일로 사용자의 이용권 잔액 조회 (Issue #83). 운영자만, 없는 이메일 404",
+        "tags": [
+          "admin-credit-controller"
+        ]
+      }
+    },
     "/api/admin/metrics": {
       "get": {
         "description": "날짜는 한국 시간 기준이고 시작과 끝을 포함한다. 생략하면 오늘까지 7일, 최대 92일. 개인 식별 정보는 넣지 않는다",

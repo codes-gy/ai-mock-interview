@@ -14,6 +14,8 @@ const TYPE_LABELS: Record<Entry["type"], string> = {
   PURCHASE: "충전",
   USE: "면접 사용",
   REFUND: "환불",
+  ADMIN_GRANT: "운영자 지급",
+  ADMIN_REVOKE: "운영자 회수",
 };
 
 const REASON_LABELS: Record<NonNullable<Entry["reason"]>, string> = {
@@ -139,6 +141,7 @@ function CreditLedgerPanel() {
                 <td className="py-2">
                   {TYPE_LABELS[entry.type]}
                   {entry.reason && <span className="ml-2 text-zinc-500">({REASON_LABELS[entry.reason]})</span>}
+                  {entry.note && <span className="ml-2 text-zinc-500">({entry.note})</span>}
                 </td>
                 <td className={`py-2 text-right font-semibold ${entry.amount < 0 ? "text-red-600" : "text-emerald-700"}`}>
                   {entry.amount > 0 ? `+${entry.amount}` : entry.amount}

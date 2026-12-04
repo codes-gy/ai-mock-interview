@@ -28,3 +28,54 @@ test("[REQ-CRD-05] 로그인하지 않고 이용권 화면에 오면 로그인 �
   await page.goto("/credits");
   await expect(page).toHaveURL(/\/login$/);
 });
+
+test("[REQ-CRD-06][REQ-CRD-07] 운영자가 부여하면 사용자 잔액이 늘고, 회수하면 줄어들며 내역에 운영자 지급과 회수가 보인다", async ({ page, browser }) => {
+  const email = `e2e+admin-credit-${crypto.randomUUID()}@example.test`;
+  await page.goto("/signup");
+  await page.getByLabel("이메일").fill(email);
+  await page.getByLabel("비밀번호").fill(PASSWORD);
+  await page.getByRole("button", { name: "가입하기", exact: true }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+
+  // 운영자: scripts/e2e.sh의 ADMIN_EMAILS 계정 (다른 E2E와 같은 고정 계정)
+  const admin = await browser.newContext();
+  const adminPage = await admin.newPage();
+  const signup = await adminPage.request.post("/api/auth/signup", { data: { email: "e2e-admin@example.test", password: PASSWORD } });
+  if (signup.status() === 409) {
+    expect((await adminPage.request.post("/api/auth/login", { data: { email: "e2e-admin@example.test", password: PASSWORD } })).ok()).toBe(true);
+  }
+  await adminPage.goto("/admin");
+  const panel = adminPage.getByRole("region", { name: "이용권 관리" });
+  await panel.getByLabel("사용자 이메일").fill(email);
+  await panel.getByRole("button", { name: "찾기" }).click();
+  await expect(panel.getByRole("region", { name: "찾은 사용자" })).toContainText("현재 잔액 3개");
+
+  await panel.getByLabel("수량", { exact: true }).fill("5");
+  await panel.getByLabel("사유", { exact: true }).fill("이벤트 보상");
+  await panel.getByRole("button", { name: "부여하기" }).click();
+  await expect(panel.getByRole("status")).toContainText("현재 잔액 8개");
+
+  await page.goto("/credits");
+  await expect(page.getByLabel("이용권 잔액")).toContainText("8개");
+  const rows = page.getByRole("table", { name: "이용권 내역" }).getByRole("row");
+  await expect(rows.nth(2)).toContainText("운영자 지급");
+  await expect(rows.nth(2)).toContainText("이벤트 보상");
+  await expect(rows.nth(2)).toContainText("+5");
+
+  await panel.getByLabel("처리", { exact: true }).selectOption("REVOKE");
+  await panel.getByLabel("수량", { exact: true }).fill("2");
+  await panel.getByLabel("사유", { exact: true }).fill("잘못 지급");
+  await panel.getByRole("button", { name: "회수하기" }).click();
+  await expect(panel.getByRole("status")).toContainText("현재 잔액 6개");
+  // 잔액보다 많이 회수하면 거부되고 잔액은 그대로다
+  await panel.getByLabel("수량", { exact: true }).fill("7");
+  await panel.getByLabel("사유", { exact: true }).fill("확인");
+  await panel.getByRole("button", { name: "회수하기" }).click();
+  await expect(panel.getByRole("alert")).toContainText("잔액(6개)보다 많이 회수할 수 없습니다");
+  await admin.close();
+
+  await page.reload();
+  await expect(page.getByLabel("이용권 잔액")).toContainText("6개");
+  await expect(rows.nth(3)).toContainText("운영자 회수");
+  await expect(rows.nth(3)).toContainText("-2");
+});

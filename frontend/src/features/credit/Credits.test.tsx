@@ -43,6 +43,30 @@ describe("이용권 화면", () => {
     expect(rows[2]).toHaveTextContent("시스템 오류");
   });
 
+  it("[REQ-CRD-06][REQ-CRD-07] 운영자 지급과 회수는 다른 유형과 구분해 사유와 함께 보여 준다", async () => {
+    server.use(
+      http.get("*/api/credits/ledger", () =>
+        HttpResponse.json({
+          balance: 4,
+          entries: [
+            { id: 1, type: "GRANT", amount: 3, createdAt: "2026-12-05T00:00:00Z", note: null },
+            { id: 2, type: "ADMIN_GRANT", amount: 2, createdAt: "2026-12-05T00:10:00Z", note: "이벤트 보상" },
+            { id: 3, type: "ADMIN_REVOKE", amount: -1, createdAt: "2026-12-05T00:20:00Z", note: "잘못 지급" },
+          ],
+        }),
+      ),
+    );
+    render(<CreditsView />);
+
+    const rows = within(await screen.findByRole("table", { name: "이용권 내역" })).getAllByRole("row").slice(1);
+    expect(rows[1]).toHaveTextContent("운영자 지급");
+    expect(rows[1]).toHaveTextContent("이벤트 보상");
+    expect(rows[1]).toHaveTextContent("+2");
+    expect(rows[2]).toHaveTextContent("운영자 회수");
+    expect(rows[2]).toHaveTextContent("잘못 지급");
+    expect(rows[2]).toHaveTextContent("-1");
+  });
+
   it("[REQ-CRD-05] 내역이 없으면 빈 상태 안내를 보여 준다", async () => {
     server.use(http.get("*/api/credits/ledger", () => HttpResponse.json({ balance: 0, entries: [] })));
     render(<CreditsView />);

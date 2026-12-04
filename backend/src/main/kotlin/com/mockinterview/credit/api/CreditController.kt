@@ -20,17 +20,19 @@ import java.time.Instant
 data class LedgerEntryResponse(
     val id: Long,
     val type: LedgerType,
-    /** 증감량. 사용(USE)은 음수 */
+    /** 증감량. 사용(USE)과 운영자 회수(ADMIN_REVOKE)는 음수 */
     val amount: Int,
     val interviewId: Long?,
     /** 환불 사유 (REFUND만) */
     val reason: RefundReason?,
     val createdAt: Instant,
+    /** 운영자 지급(ADMIN_GRANT), 회수(ADMIN_REVOKE)의 사유. 그 밖에는 null */
+    val note: String?,
 ) {
     companion object {
         fun of(entry: LedgerEntryView) = LedgerEntryResponse(
             id = entry.id, type = entry.type, amount = entry.amount,
-            interviewId = entry.interviewId, reason = entry.reason, createdAt = entry.createdAt,
+            interviewId = entry.interviewId, reason = entry.reason, createdAt = entry.createdAt, note = entry.note,
         )
     }
 }

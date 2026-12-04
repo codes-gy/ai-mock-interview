@@ -298,8 +298,8 @@ PDF 추출 라이브러리로 PDFBox 3.0.8을 고른 이유: 순수 자바라 �
 
 | 대상 | 방법 | 관련 요구사항 |
 |------|------|---------------|
-| 이용권 차감 | 사용자별 지갑 행을 `SELECT … FOR UPDATE`로 잠근 뒤 잔액 확인과 원장 기록을 한 트랜잭션에서 처리 | REQ-CRD-03 |
-| 충전, 환불 중복 | 원장의 `idempotency_key` 유일 제약 | REQ-CRD-02, 04 |
+| 이용권 차감, 운영자 회수 | 사용자별 지갑 행을 `SELECT … FOR UPDATE`로 잠근 뒤 잔액 확인과 원장 기록을 한 트랜잭션에서 처리. 운영자 회수도 같은 잠금으로 줄을 서서 면접 시작 차감과 동시에 와도 잔액이 음수가 되지 않는다 | REQ-CRD-03, 07 |
+| 충전, 환불, 운영자 처리 중복 | 원장의 `idempotency_key` 유일 제약 (운영자 처리는 `admin:<운영자 번호>:<Idempotency-Key>`) | REQ-CRD-02, 04, 06 |
 
 이용권 모듈이 다른 모듈에 제공하는 API (`credit.application.CreditService`, Issue #7)
 
@@ -339,6 +339,9 @@ PDF 추출 라이브러리로 PDFBox 3.0.8을 고른 이유: 순수 자바라 �
 | GET | `/me` | 내 정보(`id`, `email`, `role`, `isDemo`), 이용권 잔액 | AUTH-02, CRD-05 |
 | DELETE | `/me` | 회원 탈퇴 (데모 계정은 403) | RET-02 |
 | DELETE | `/me/data` | 내 데이터(이력서, 공고, 면접 기록) 모두 삭제. 계정과 이용권은 남음. 진행 중인 면접이 있으면 409 | RET-03 |
+| GET | `/admin/credits/users?email=` | 이메일로 사용자 번호, 데모 여부, 잔액 조회 (ADMIN, 없는 이메일 404) | CRD-06 |
+| POST | `/admin/credits/adjustments` | 이용권 부여, 회수 (ADMIN, `Idempotency-Key` 필수, 수량 1–100, 사유 필수, 잔액보다 많이 회수하면 409) | CRD-06, 07 |
+| GET | `/admin/credits/adjustments` | 운영자 부여, 회수 최근 내역 (사용자 번호, 운영자 번호만) | CRD-06 |
 | POST, GET | `/admin/purge-runs` | 이력서 원본 파기 작업 수동 실행과 실행 기록 (ADMIN) | RET-04 |
 | POST, GET | `/job-postings` | 공고 등록(202, 역량 추출은 비동기)과 목록 | JD-01, 02 |
 | GET, DELETE | `/job-postings/{id}` | 공고 상세, 삭제 | JD-02 |
@@ -374,7 +377,7 @@ PDF 추출 라이브러리로 PDFBox 3.0.8을 고른 이유: 순수 자바라 �
 | `users` | id, email, password_hash, name, role, is_demo, job_role, years, created_at, deleted_at | email 유일(소문자 정규화) |
 | `refresh_tokens` | id, user_id, family_id, token_hash, created_at, expires_at, replaced_at, revoked_at | token_hash 유일, 원문은 저장 안 함 |
 | `credit_wallets` | user_id, balance, updated_at | 사용자당 1행, 차감, 환불, 지급 시 잠금 대상, `balance >= 0` |
-| `credit_ledger` | id, user_id, type, amount, interview_id, reason, idempotency_key, created_at | idempotency_key 유일(`signup-grant:<userId>`, `interview-use:<interviewId>`, `interview-refund:<interviewId>`), 추가만 가능, USE는 음수. user_id는 탈퇴 시 NULL(익명화) |
+| `credit_ledger` | id, user_id, type, amount, interview_id, reason, idempotency_key, created_at, actor_id, note | idempotency_key 유일(`signup-grant:<userId>`, `interview-use:<interviewId>`, `interview-refund:<interviewId>`, `purchase:<id>`, `admin:<운영자 번호>:<키>`), 추가만 가능, USE와 ADMIN_REVOKE는 음수. user_id는 탈퇴 시 NULL(익명화). 운영자 부여, 회수(ADMIN_GRANT, ADMIN_REVOKE)는 처리한 운영자 번호(actor_id, 외래 키 없음)와 개인정보를 가린 사유(note)가 필수 (Issue #83) |
 | `job_postings` | id, user_id, raw_text, job_role, years_of_experience, analysis_status, analysis_requested_at, analyzed_at, created_at, deleted_at | analysis_status는 PENDING, DONE, FAILED. PENDING만 담는 부분 인덱스(복구용) |
 | `competencies` | id, job_posting_id, seq, name, description, weight | (job_posting_id, seq) 유일, weight 0에서 100 CHECK, 공고 삭제 시 함께 삭제 |
 | `resumes` | id, user_id, title, source_type, file_name, masked_text, analysis_status, created_at, purged_at | 마스킹본. 원본을 파기하면 purged_at |
