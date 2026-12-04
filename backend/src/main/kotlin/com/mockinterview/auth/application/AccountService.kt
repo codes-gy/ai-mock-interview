@@ -2,6 +2,7 @@ package com.mockinterview.auth.application
 
 import com.mockinterview.auth.infra.UserRepository
 import com.mockinterview.common.error.BusinessException
+import com.mockinterview.common.events.UserEventHub
 import com.mockinterview.common.error.ErrorCode
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -17,7 +18,7 @@ fun interface ActiveUserChecker {
  * 사용자 열만 NULL이 되어(ON DELETE SET NULL) 식별 정보 없이 남는다.
  */
 @Service
-class AccountService(private val users: UserRepository) {
+class AccountService(private val users: UserRepository, private val events: UserEventHub) {
 
     @Transactional
     fun withdraw(user: CurrentUser) {
@@ -25,5 +26,6 @@ class AccountService(private val users: UserRepository) {
             throw BusinessException(ErrorCode.FORBIDDEN, "데모 계정은 여러 사람이 함께 쓰는 공용 계정이라 탈퇴할 수 없습니다")
         }
         users.deleteHard(user.id)
+        events.disconnect(user.id) // 열린 SSE 연결도 끊는다 (Issue #67)
     }
 }

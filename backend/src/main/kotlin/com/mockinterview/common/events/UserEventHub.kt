@@ -84,6 +84,11 @@ class UserEventHub(
 
     fun connectionCount(userId: Long): Int = connections[userId]?.size ?: 0
 
+    /** 한 사용자의 연결을 모두 닫는다 (탈퇴, REQ-RET-02). 이후 이벤트는 그 사용자에게 가지 않는다 */
+    fun disconnect(userId: Long) {
+        connections.remove(userId)?.forEach { runCatching { it.complete() } }
+    }
+
     /** 모든 연결을 닫는다. 종료 시와 테스트 정리에 쓴다. */
     fun closeAll() {
         connections.values.flatten().forEach { runCatching { it.complete() } }

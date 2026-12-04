@@ -26,6 +26,37 @@ interface InterviewRepository : JpaRepository<Interview, Long> {
 
     fun existsByJobPostingId(jobPostingId: Long): Boolean
 
+    /**
+     * 지우기 전에 시작 기록을 남긴다 (Issue #67). 하루 시작 상한(REQ-LLM-06)이 세는 면접만(시스템 실패 FAILED 제외) 남긴다.
+     * 사용자와 시작 시각만 남기고 내용은 남기지 않는다.
+     */
+    @org.springframework.data.jpa.repository.Modifying
+    @Query(
+        value = """
+            INSERT INTO deleted_interview_starts (user_id, started_at)
+            SELECT user_id, started_at FROM interviews WHERE id = :id AND status <> 'FAILED'
+        """,
+        nativeQuery = true,
+    )
+    fun keepStartRecord(@Param("id") id: Long): Int
+
+    @org.springframework.data.jpa.repository.Modifying
+    @Query(
+        value = """
+            INSERT INTO deleted_interview_starts (user_id, started_at)
+            SELECT user_id, started_at FROM interviews WHERE user_id = :userId AND status <> 'FAILED'
+        """,
+        nativeQuery = true,
+    )
+    fun keepStartRecordsOfUser(@Param("userId") userId: Long): Int
+
+    /** 지운 면접 중 구간 안에 시작한 것 (하루 시작 상한에 함께 센다) */
+    @Query(
+        value = "SELECT COUNT(*) FROM deleted_interview_starts WHERE user_id = :userId AND started_at >= :from AND started_at < :to",
+        nativeQuery = true,
+    )
+    fun countDeletedStartsBetween(@Param("userId") userId: Long, @Param("from") from: Instant, @Param("to") to: Instant): Long
+
     /** 면접 기록 삭제 (REQ-RET-03). 질문, 답변, 답변 지표, 평가는 외래 키로 함께 지워진다 */
     @org.springframework.data.jpa.repository.Modifying
     @Query(value = "DELETE FROM interviews WHERE id = :id", nativeQuery = true)
