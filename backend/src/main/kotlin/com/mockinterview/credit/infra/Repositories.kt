@@ -13,7 +13,6 @@ import java.time.Instant
 
 interface CreditWalletRepository : JpaRepository<CreditWallet, Long> {
     /** 지갑 행을 `SELECT … FOR UPDATE`로 잠근다 (ADR-006). 같은 사용자의 차감, 환불, 지급은 여기서 줄을 선다. */
-    @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT w FROM CreditWallet w WHERE w.userId = :userId")
     fun findByUserIdForUpdate(@Param("userId") userId: Long): CreditWallet?
 
