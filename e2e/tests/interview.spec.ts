@@ -3,6 +3,7 @@ import { expect, type Page, test } from "@playwright/test";
 /**
  * S1 면접 부분: 공고 등록 후 면접을 시작해 질문과 꼬리 질문에 답하고 완료까지 (가짜 LLM).
  * S2: 질문 생성이 끝내 실패하면 실패 안내를 보여 주고 이용권은 원래대로 돌아온다.
+ * 실시간 표시(REQ-RT): 브라우저가 같은 출처 프록시를 거쳐 면접 스트림의 조각과 완성본을 받는다.
  * 개인정보는 형식만 맞춘 가짜 값이다.
  */
 const PASSWORD = "e2e-password-1234";
@@ -40,6 +41,41 @@ async function creditBalance(page: Page): Promise<number> {
   }
   expect(me.status()).toBe(200);
   return (await me.json()).creditBalance as number;
+}
+
+interface StreamEvent {
+  name: string;
+  data: Record<string, unknown>;
+}
+
+/**
+ * 브라우저에서 면접 스트림(/api/interviews/{id}/stream)에 따로 연결해 받은 이벤트를 모은다. 같은 출처 프록시를 거친다.
+ * 연결 직후의 완성본까지 받도록 연결이 열릴 때까지 기다린다. E2E 액세스 토큰은 5초라 먼저 갱신한다.
+ */
+async function openStream(page: Page, interviewId: string) {
+  await page.evaluate(() => fetch("/api/auth/refresh", { method: "POST", credentials: "include" }));
+  const key = `stream-${crypto.randomUUID()}`;
+  await page.evaluate(
+    ({ id, key }) =>
+      new Promise<void>((resolve, reject) => {
+        const events: { name: string; data: unknown }[] = [];
+        (window as unknown as Record<string, unknown>)[key] = events;
+        const source = new EventSource(`/api/interviews/${id}/stream`, { withCredentials: true });
+        for (const name of ["question-chunk", "question-snapshot", "feedback-chunk", "feedback-snapshot"]) {
+          source.addEventListener(name, (e) => events.push({ name, data: JSON.parse((e as MessageEvent<string>).data) }));
+        }
+        source.onopen = () => resolve();
+        source.onerror = () => reject(new Error("면접 스트림 연결 실패"));
+      }),
+    { id: interviewId, key },
+  );
+  return () => page.evaluate((key) => (window as unknown as Record<string, StreamEvent[]>)[key], key);
+}
+
+/** 한 키(질문 ID 또는 본 질문 번호)의 조각을 순서대로 이은 텍스트와 순서 번호 */
+function joined(events: StreamEvent[], name: string, keyName: string, key: unknown) {
+  const chunks = events.filter((e) => e.name === name && e.data[keyName] === key).sort((a, b) => Number(a.data.index) - Number(b.data.index));
+  return { text: chunks.map((c) => String(c.data.text)).join(""), indexes: chunks.map((c) => Number(c.data.index)), total: Number(chunks[0]?.data.total) };
 }
 
 test.describe("면접", () => {
@@ -234,5 +270,55 @@ test.describe("면접", () => {
     await guestPage.goto(url.replace(/[A-Za-z0-9_-]{43}$/, "A".repeat(43)));
     await expect(guestPage.getByText("링크를 찾을 수 없습니다.", { exact: false })).toBeVisible();
     await guest.close();
+  });
+
+  test("[REQ-RT-01][REQ-RT-02] 저장된 꼬리 질문과 피드백을 조각으로 받아 보여 주고, 다시 접속하면 완성본을 한 번만 보여 준다", async ({ page }) => {
+    await signupWithPosting(page, "rt");
+    await page.goto("/interviews/new");
+    await page.getByLabel("질문 수").fill("3");
+    await page.getByRole("button", { name: "면접 시작" }).click();
+    await expect(page.getByText(/질문 1 \/ 3/)).toBeVisible();
+    const interviewId = page.url().match(/\/interviews\/(\d+)$/)![1];
+
+    // 연결하자마자 지금 질문(1번)의 완성본을 받는다
+    const events = await openStream(page, interviewId);
+    const first = (await events())[0];
+    expect(first.name).toBe("question-snapshot");
+    await expect(page.getByRole("heading", { level: 2, name: String(first.data.text) })).toBeVisible();
+
+    // 답하면 꼬리 질문이 저장된 뒤 번호 붙은 여러 조각으로 온다
+    await page.getByLabel("답변").fill(ANSWER);
+    await page.getByRole("button", { name: "답변 제출" }).click();
+    await expect(page.getByText("꼬리 질문 1")).toBeVisible();
+    await expect.poll(async () => (await events()).filter((e) => e.name === "question-chunk").length).toBeGreaterThan(1);
+    const followUpId = (await events()).find((e) => e.name === "question-chunk")!.data.questionId;
+    await expect.poll(async () => joined(await events(), "question-chunk", "questionId", followUpId).indexes.length).toBe(
+      joined(await events(), "question-chunk", "questionId", followUpId).total,
+    );
+    const followUp = joined(await events(), "question-chunk", "questionId", followUpId);
+    expect(followUp.indexes).toEqual([...Array(followUp.total).keys()]);
+    const heading = page.getByRole("heading", { level: 2, name: followUp.text });
+    await expect(heading).toBeVisible();
+    await expect(heading).toHaveAttribute("aria-busy", "false");
+
+    // 다시 접속하면 완성본을 받아 꼬리 질문을 한 번만 보여 준다 (REQ-RT-02)
+    await page.reload();
+    await expect(page.getByRole("heading", { level: 2, name: followUp.text })).toBeVisible();
+    await expect(page.getByText(followUp.text, { exact: true })).toHaveCount(1);
+    const again = await openStream(page, interviewId);
+    expect((await again())[0]).toEqual({ name: "question-snapshot", data: { questionId: followUpId, text: followUp.text } });
+
+    // 면접을 끝내고 리포트를 보면, 평가가 끝난 면접의 스트림은 질문별 피드백 완성본을 준다
+    await page.getByRole("button", { name: "건너뛰기" }).click();
+    await expect(page.getByText(/질문 2 \/ 3/)).toBeVisible();
+    await page.getByRole("button", { name: "건너뛰기" }).click();
+    await expect(page.getByText(/질문 3 \/ 3/)).toBeVisible();
+    await page.getByRole("button", { name: "건너뛰기" }).click();
+    await page.getByRole("link", { name: "리포트 보기" }).click();
+    await expect(page.getByLabel("등급")).toHaveText("D");
+    const feedback = (await (await openStream(page, interviewId))()).filter((e) => e.name === "feedback-snapshot");
+    expect(feedback.map((e) => e.data.seq)).toEqual([1, 2, 3]);
+    await expect(page.getByLabel("피드백", { exact: true }).first()).toHaveText(String(feedback[0].data.text));
+    await expect(page.getByLabel("피드백", { exact: true }).first()).toHaveAttribute("aria-busy", "false");
   });
 });

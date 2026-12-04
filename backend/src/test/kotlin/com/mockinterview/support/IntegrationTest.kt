@@ -27,6 +27,8 @@ import org.testcontainers.postgresql.PostgreSQLContainer
         "app.auth.jwt-secret=integration-test-secret-integration-test-secret",
         "app.auth.admin-emails=admin@example.com",
         "app.demo.enabled=true",
+        // 질문 조각 사이 간격 (Issue #16). 테스트는 기다리지 않는다
+        "app.realtime.chunk-interval=0ms",
         // 주기 작업(heartbeat, 오래 멈춘 작업 복구)은 테스트가 직접 호출한다 (ADR-012)
         "app.async.scheduling-enabled=false",
     ],

@@ -4,9 +4,11 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useLayoutEffect, useState } from "react";
 import { RequireAuth } from "@/features/auth/RequireAuth";
+import type { ShownText } from "@/lib/chunked-text";
 import { toUserMessage } from "@/lib/errors";
 import { type AnswerMetrics, type MetricsSummary, type QuestionFeedback, type Report, retryReport } from "./api";
 import { ShareLinks } from "./ShareLinks";
+import { useFeedbackStream } from "./useFeedbackStream";
 import { useReport } from "./useReport";
 
 export const REPORT_MESSAGES = {
@@ -40,6 +42,14 @@ export function ReportPage({ id }: { id: number }) {
 
 function ReportContent({ id }: { id: number }) {
   const { state, reload } = useReport(id);
+  // 채점 중인 리포트를 본 화면만 피드백 스트림을 연다. 평가가 끝난 뒤에도 남은 조각을 받도록 화면을 떠날 때까지 연결해 둔다 (REQ-RT-01)
+  const status = state.kind === "ok" ? state.report.status : null;
+  const [watching, setWatching] = useState(false);
+  if (!watching && (status === "PENDING" || status === "PREPARING")) setWatching(true);
+  // 평가 결과를 처음 조회했을 때 아직 받은 조각이 없으면 피드백이 이미 다 보인 것이다. 늦게 온 조각으로 글자가 줄어들지 않게 한다
+  const [allShown, setAllShown] = useState<boolean | null>(null);
+  const feedback = useFeedbackStream(id, watching, allShown === true);
+  if (allShown === null && status === "EVALUATED") setAllShown(!feedback.received);
 
   if (state.kind === "loading") return <p className="p-8 text-zinc-500">리포트를 불러오고 있습니다…</p>;
   if (state.kind === "error") {
@@ -75,12 +85,17 @@ function ReportContent({ id }: { id: number }) {
           <p className="rounded-lg bg-amber-50 p-4 text-amber-900 dark:bg-amber-950 dark:text-amber-200">{REPORT_MESSAGES.pending}</p>
         )}
         {report.status === "EVAL_FAILED" && <Failed id={id} report={report} onRetried={reload} />}
+        {report.status !== "EVALUATED" && feedback.streaming && (
+          <p aria-label="받고 있는 피드백" className="text-sm">
+            질문 {feedback.streaming.key} 피드백: {feedback.streaming.text}
+          </p>
+        )}
       </section>
 
       {report.status === "EVALUATED" && (
         <>
           <ShareLinks interviewId={id} />
-          <ReportBody report={report} />
+          <ReportBody report={report} feedbackOf={feedback.display} />
         </>
       )}
     </main>
@@ -133,8 +148,14 @@ function Failed({ id, report, onRetried }: { id: number; report: Report; onRetri
 /** 리포트 본문에 필요한 값. 작성자 리포트와 공유 리포트(#18)가 같은 모양이다 */
 export type ReportBodyData = Pick<Report, "grade" | "totalScore" | "competencyScores" | "strengths" | "weaknesses" | "questions" | "answerMetrics">;
 
-/** 총점, 등급, 역량별 점수, 강점과 약점, 질문별 피드백, 답변 분석 (공유 화면도 쓴다) */
-export function ReportBody({ report }: { report: ReportBodyData }) {
+/** 조회한 피드백을 그대로 보인다 (공유 화면처럼 스트림이 없을 때) */
+const fullFeedback = (_seq: number, full: string): ShownText => ({ text: full, streaming: false });
+
+/**
+ * 총점, 등급, 역량별 점수, 강점과 약점, 질문별 피드백, 답변 분석 (공유 화면도 쓴다).
+ * [feedbackOf]는 질문별로 지금 보일 피드백을 준다. 작성자 화면은 실시간 표시(REQ-RT-01)에 쓴다
+ */
+export function ReportBody({ report, feedbackOf = fullFeedback }: { report: ReportBodyData; feedbackOf?: (seq: number, full: string) => ShownText }) {
   return (
     <>
       <section aria-label="총점" className="flex items-end gap-4 rounded-xl border border-zinc-200 p-6 dark:border-zinc-800">
@@ -173,7 +194,7 @@ export function ReportBody({ report }: { report: ReportBodyData }) {
         </h2>
         <ol aria-label="질문별 피드백" className="flex flex-col gap-3">
           {report.questions.map((q) => (
-            <QuestionItem key={q.seq} q={q} />
+            <QuestionItem key={q.seq} q={q} feedback={feedbackOf(q.seq, q.feedback)} />
           ))}
         </ol>
       </section>
@@ -200,7 +221,8 @@ function Highlights({ title, items }: { title: string; items: string[] }) {
   );
 }
 
-function QuestionItem({ q }: { q: QuestionFeedback }) {
+/** [feedback]은 화면에 보일 피드백이다. 조각을 받는 중이면 앞부분이다 (REQ-RT-01) */
+function QuestionItem({ q, feedback }: { q: QuestionFeedback; feedback: ShownText }) {
   return (
     <li className="flex flex-col gap-2 rounded-xl border border-zinc-200 p-4 dark:border-zinc-800">
       <p className="flex items-center justify-between gap-2 text-sm text-zinc-500">
@@ -232,7 +254,9 @@ function QuestionItem({ q }: { q: QuestionFeedback }) {
         {q.feedback && (
           <>
             <dt className="font-semibold">피드백</dt>
-            <dd>{q.feedback}</dd>
+            <dd aria-label="피드백" aria-busy={feedback.streaming}>
+              {feedback.text}
+            </dd>
           </>
         )}
         {q.improvedAnswer && (

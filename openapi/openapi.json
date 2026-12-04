@@ -1908,7 +1908,7 @@
     },
     "/api/events": {
       "get": {
-        "operationId": "stream",
+        "operationId": "stream_1",
         "responses": {
           "200": {
             "content": {
@@ -2257,6 +2257,39 @@
         "summary": "리포트 공유 링크 만들기 (REQ-SHR-01). 토큰은 이 응답에서만 볼 수 있다",
         "tags": [
           "share-link-controller"
+        ]
+      }
+    },
+    "/api/interviews/{id}/stream": {
+      "get": {
+        "description": "검사를 통과해 저장된 질문만 보낸다. 15초마다 heartbeat 주석. 남의 면접은 404",
+        "operationId": "stream",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/SseEmitter"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "질문 실시간 표시 스트림 (SSE, REQ-RT-01–03). 연결하면 지금 질문의 완성본(question-snapshot), 새 질문이 정해지면 조각(question-chunk)",
+        "tags": [
+          "interview-controller"
         ]
       }
     },

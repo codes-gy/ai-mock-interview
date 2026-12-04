@@ -6,6 +6,9 @@ import com.mockinterview.auth.application.ownedBy
 import com.mockinterview.common.async.BackgroundJobs
 import com.mockinterview.common.error.BusinessException
 import com.mockinterview.common.error.ErrorCode
+import com.mockinterview.common.events.ChunkedTextSender
+import com.mockinterview.common.events.NamedEvent
+import com.mockinterview.common.events.StreamSnapshotSource
 import com.mockinterview.credit.application.CreditService
 import com.mockinterview.credit.domain.LedgerType
 import com.mockinterview.interview.domain.Answer
@@ -28,6 +31,7 @@ import org.springframework.stereotype.Component
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.transaction.support.TransactionTemplate
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter
 import java.time.Clock
 import java.time.Instant
 
@@ -130,6 +134,8 @@ class InterviewService(
     private val lifecycle: InterviewLifecycle,
     private val questionGenerator: InterviewQuestionGenerator,
     private val followUpGenerator: FollowUpQuestionGenerator,
+    private val streamSender: ChunkedTextSender,
+    private val snapshotSources: List<StreamSnapshotSource>,
     private val jobs: BackgroundJobs,
     private val rules: InterviewRules,
     private val transactions: TransactionTemplate,
@@ -166,6 +172,16 @@ class InterviewService(
         val requestedAt = draft.questionGenerationRequestedAt
         jobs.submitAfterCommit("interview-questions:$id") { questionGenerator.generate(id, requestedAt, user) }
         return InterviewAccepted(id, draft.status, draft.questionGenerationStatus)
+    }
+
+    /** 질문 실시간 표시 스트림 (REQ-RT-01, 02). 내 면접만(404). 지금 질문이 있으면 완성본을 먼저 보낸다 */
+    fun openStream(user: CurrentUser, id: Long): SseEmitter {
+        val snapshots = transactions.execute {
+            val interview = interviews.findById(id).orElse(null).ownedBy(user) { it.userId }
+            val question = interview.currentQuestion?.let { NamedEvent(QuestionStreamer.SNAPSHOT_EVENT, QuestionSnapshot(it.id, it.text)) }
+            listOfNotNull(question) + snapshotSources.flatMap { it.snapshots(id) }
+        }!!
+        return streamSender.subscribe(id, snapshots)
     }
 
     /** 이어하기 (REQ-ITV-06): 상태, 현재 질문, 남은 시간. 24시간이 지났으면 먼저 `EXPIRED`로 바꾼다 */

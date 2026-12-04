@@ -39,9 +39,11 @@ class InterviewLifecycle(
     private val events: UserEventHub,
     private val applicationEvents: ApplicationEventPublisher,
     private val rules: InterviewRules,
+    private val questions: QuestionStreamer,
 ) {
     fun publish(interview: Interview) {
         events.publish(interview.userId, UserEvent.statusChanged(INTERVIEW_RESOURCE, interview.id, interview.status.name))
+        questions.announce(interview) // 새 지금 질문이 있으면 커밋 뒤에 조각으로 보낸다 (REQ-RT-01)
     }
 
     /** 질문 생성 최종 실패: `FAILED`와 이용권 환불을 같은 트랜잭션에서 (REQ-LLM-04, REQ-CRD-04). 환불은 멱등이다 */

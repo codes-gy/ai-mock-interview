@@ -7,6 +7,7 @@ import { RequireAuth } from "@/features/auth/RequireAuth";
 import { toUserMessage } from "@/lib/errors";
 import { abandonInterview, ANSWER_MAX_LENGTH, countChars, type CurrentQuestion, type InterviewView, submitAnswer } from "./api";
 import { useInterview } from "./useInterview";
+import { useQuestionStream } from "./useQuestionStream";
 
 /** 질문 출처 표시 (REQ-RES-04). 공고 기반(JD)은 따로 표시하지 않는다 */
 const SOURCE_LABEL: Record<string, string | undefined> = { RESUME: "이력서 경험", GAP: "부족 역량" };
@@ -46,6 +47,9 @@ export function InterviewSession({ id }: { id: number }) {
 
 function SessionContent({ id }: { id: number }) {
   const { state, setInterview } = useInterview(id);
+  const live = state.kind === "ok" && state.interview.status === "IN_PROGRESS";
+  const shownId = state.kind === "ok" ? (state.interview.currentQuestion?.id ?? null) : null;
+  const questionStream = useQuestionStream(id, live, shownId);
 
   if (state.kind === "loading") return <p className="p-8 text-zinc-500">면접을 불러오고 있습니다…</p>;
   if (state.kind === "error") {
@@ -74,6 +78,11 @@ function SessionContent({ id }: { id: number }) {
       <section role="status" aria-live="polite" aria-label="면접 상태">
         {interview.step === "GENERATING_QUESTIONS" && <Notice tone="info">{SESSION_MESSAGES.generatingQuestions}</Notice>}
         {interview.step === "GENERATING_FOLLOW_UP" && <Notice tone="info">{SESSION_MESSAGES.generatingFollowUp}</Notice>}
+        {interview.step !== "ANSWERING" && questionStream.streaming && (
+          <p aria-label="받고 있는 질문" className="text-lg font-semibold">
+            {questionStream.streaming.text}
+          </p>
+        )}
         {interview.step === "ENDED" && <Ended interview={interview} />}
       </section>
 
@@ -84,6 +93,7 @@ function SessionContent({ id }: { id: number }) {
           question={interview.currentQuestion}
           questionCount={interview.questionCount}
           onAccepted={setInterview}
+          display={questionStream.display(interview.currentQuestion.id, interview.currentQuestion.text)}
         />
       )}
 
@@ -171,11 +181,14 @@ function QuestionCard({
   question,
   questionCount,
   onAccepted,
+  display,
 }: {
   interviewId: number;
   question: CurrentQuestion;
   questionCount: number;
   onAccepted: (interview: InterviewView) => void;
+  /** 화면에 보일 질문 텍스트. 조각을 받는 중이면 앞부분이다 (REQ-RT-01) */
+  display: { text: string; streaming: boolean };
 }) {
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -226,8 +239,8 @@ function QuestionCard({
           남은 시간 {formatSeconds(remaining)}
         </p>
       </div>
-      <h2 id={ids.title} className="text-lg font-semibold">
-        {question.text}
+      <h2 id={ids.title} aria-busy={display.streaming} className="text-lg font-semibold">
+        {display.text}
       </h2>
       {timeOver && (
         <p role="alert" className="text-sm text-red-600">

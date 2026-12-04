@@ -40,9 +40,10 @@ export class FakeEventSource extends EventTarget {
     this.closed = true;
   }
 
-  static latest(): FakeEventSource {
-    const source = FakeEventSource.instances.at(-1);
-    if (!source) throw new Error("열린 EventSource가 없습니다");
+  /** 가장 최근에 연 [url]의 EventSource. 기본은 사용자 이벤트 스트림이다(면접 화면은 질문 스트림도 함께 연다) */
+  static latest(url = "/api/events"): FakeEventSource {
+    const source = FakeEventSource.instances.filter((s) => s.url === url).at(-1);
+    if (!source) throw new Error(`열린 EventSource가 없습니다: ${url}`);
     return source;
   }
 
