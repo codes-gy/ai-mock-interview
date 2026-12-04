@@ -19,6 +19,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer
  * - 운영과 같은 PostgreSQL을 Testcontainers로 띄운다 (ADR-011). 컨테이너는 모든 테스트가 공유한다.
  * - 각 테스트 전에 Flyway 이력을 제외한 모든 테이블을 비운다 (테스트 데이터 독립).
  * - 현재 시각은 MutableClock으로 고정한다 (ADR-007).
+ * - LLM 작업 실행기는 호출 스레드에서 바로 실행하는 [ManualJobExecutor]로 바꾼다 (ADR-012).
  */
 @Tag("integration")
 @SpringBootTest(
@@ -26,6 +27,8 @@ import org.testcontainers.postgresql.PostgreSQLContainer
         "app.auth.jwt-secret=integration-test-secret-integration-test-secret",
         "app.auth.admin-emails=admin@example.com",
         "app.demo.enabled=true",
+        // 주기 작업(heartbeat, 오래 멈춘 작업 복구)은 테스트가 직접 호출한다 (ADR-012)
+        "app.async.scheduling-enabled=false",
     ],
 )
 @AutoConfigureMockMvc
@@ -35,10 +38,12 @@ abstract class IntegrationTest {
     @Autowired protected lateinit var mockMvc: MockMvc
     @Autowired protected lateinit var jdbc: JdbcTemplate
     @Autowired protected lateinit var clock: MutableClock
+    @Autowired protected lateinit var jobExecutor: ManualJobExecutor
 
     @BeforeEach
     fun resetState() {
         clock.setTo(DEFAULT_NOW)
+        jobExecutor.reset()
         val tables = jdbc.queryForList(
             """
             SELECT tablename FROM pg_tables
@@ -61,6 +66,11 @@ abstract class IntegrationTest {
         @Bean
         @Primary
         fun mutableClock(): MutableClock = MutableClock(DEFAULT_NOW)
+
+        /** LLM 작업 실행기를 호출 스레드에서 바로 실행하는 구현으로 바꾼다 (ADR-012). `jobExecutor.hold()`로 PENDING을 관찰할 수 있다. */
+        @Bean
+        @Primary
+        fun manualJobExecutor(): ManualJobExecutor = ManualJobExecutor()
     }
 
     companion object {

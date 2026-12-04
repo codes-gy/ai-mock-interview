@@ -131,6 +131,49 @@
 
 통합 테스트는 작업 실행기를 호출 스레드에서 바로 실행하는 구현으로 바꿔 결정적으로 검증한다.
 
+구현 위치와 사용법 (Issue #8, 공고 분석이 첫 사용자. 다음 모듈은 아래 순서를 그대로 따른다)
+
+| 구성 요소 | 위치 | 역할 |
+|-----------|------|------|
+| `BackgroundJobs` | `common.async` | 작업 제출 입구. `submitAfterCommit(name) { ... }`는 트랜잭션 안이면 커밋된 뒤에, 밖이면 바로 실행기에 넘긴다. 롤백되면 제출하지 않는다. 작업이 던진 예외는 잡아서 기록한다 |
+| `JobExecutor` | `common.async` | 실행기 인터페이스. 운영은 `ThreadPoolJobExecutor`(스레드 이름 `llm-job-`), 통합 테스트는 `ManualJobExecutor`(test 소스, `@Primary`) |
+| `UserEventHub` | `common.events` | 사용자별 SSE 연결 관리. `publish(userId, UserEvent.statusChanged(resourceType, id, status))`는 트랜잭션 안이면 커밋 뒤에 보낸다. 한 사용자의 연결이 여럿이면 모두에게 보낸다 |
+| `EventStreamController` | `common.api` | `GET /api/events` (로그인 필요). 연결 직후 `CONNECTED`, 그 뒤 `STATUS_CHANGED` 이벤트와 15초마다 heartbeat 주석 |
+| `StaleJobHandler` | `common.async` | 오래 멈춘 작업 복구에 참여하는 모듈이 구현하는 인터페이스. 빈으로 등록하면 자동으로 불린다 |
+| `StaleJobRecovery` | `common.async` | 등록된 모든 `StaleJobHandler`에 `현재 시각 - app.async.stale-after(5분)`를 넘긴다. 시작 시와 1분마다 실행(`AsyncSchedules`) |
+| `AsyncProperties` | `common.async` | `app.async.*` 정책 값: 스레드 수, 큐 크기, 5분 기준, 검사 주기, heartbeat 15초, SSE 최대 유지 30분, 주기 작업 켜기 |
+
+이벤트 형식 (SSE `event:` 이름이 `type`과 같다)
+
+```
+event:STATUS_CHANGED
+data:{"type":"STATUS_CHANGED","resourceType":"JOB_POSTING","resourceId":12,"status":"DONE"}
+```
+
+이벤트에는 결과 본문을 싣지 않는다. 화면은 이벤트를 받으면 조회 API를 다시 부른다. `resourceType` 값은 모듈이 정한다(공고 `JOB_POSTING`, 면접은 #9에서 `INTERVIEW` 등).
+
+새 모듈이 비동기 LLM 작업을 붙이는 순서 (`jobposting.application.JobPostingService`, `JobPostingAnalyzer` 참고)
+
+1. 엔티티에 작업 상태(`PENDING`/`DONE`/`FAILED`)와 요청 시각(예: `analysis_requested_at`) 컬럼을 둔다. 시각은 DB 정밀도(마이크로초)로 잘라 저장한다
+2. 요청 처리(트랜잭션 안): 엔티티를 `PENDING`으로 저장하고 `backgroundJobs.submitAfterCommit(...)`으로 작업을 제출한 뒤 202를 돌려준다. 작업 스레드에는 로그인 정보가 없으므로 `LlmCallContext(user.id, forceFake = user.isDemo)`와 요청 시각을 미리 람다에 담는다
+3. 작업: 짧은 읽기 트랜잭션으로 입력을 꺼내고, 트랜잭션 밖에서 `LlmGateway`를 부른다(DB 연결을 잡은 채 LLM을 기다리지 않는다). 결과는 행을 잠그고(`SELECT ... FOR UPDATE`) 아직 같은 요청 시각의 `PENDING`일 때만 `DONE`이나 `FAILED`로 바꾼다. 실패의 보상(환불 등)도 같은 트랜잭션에서 한다
+4. 상태를 바꿨으면 같은 트랜잭션 안에서 `userEventHub.publish(...)`를 부른다(커밋 뒤 전송)
+5. `StaleJobHandler`를 구현한 빈을 만든다: `WHERE status = 'PENDING' AND requested_at < :staleBefore` 조건부 UPDATE로 `FAILED`로 바꾸고(멱등, 정확히 5분은 유지), 보상은 멱등 키로 중복을 막고, 바뀐 행마다 이벤트를 보낸다
+
+주의
+
+- 작업은 제출한 스레드에서 돌리면 안 된다. 제출이 일어나는 afterCommit 시점의 스레드에는 끝난 트랜잭션이 아직 묶여 있어서, 작업의 `TransactionTemplate`이 거기에 참여하면 변경이 커밋되지 않는다(개발 기록 사례 7). 그래서 실행기가 가득 차도 `CallerRunsPolicy`를 쓰지 않고 거부한다. 거부된 작업은 PENDING으로 남았다가 복구가 `FAILED`로 바꾼다
+- SSE 연결은 dyno 메모리에만 있다. dyno가 여러 개가 되면 공유 브로커가 필요하다
+- Spring Security는 비동기 응답이 끝날 때의 재디스패치(`DispatcherType.ASYNC`)를 허용한다. 첫 요청에서 이미 인증을 통과했다
+
+테스트에서 쓰는 법
+
+- 통합 테스트(`IntegrationTest`)는 `ManualJobExecutor`를 쓴다. 기본은 새 스레드에서 실행하고 끝날 때까지 기다리므로 요청이 끝나면 작업도 끝나 있다. `jobExecutor.hold()` 후 요청하면 `PENDING`을 관찰할 수 있고, `jobExecutor.runQueued()`로 실행한다
+- 주기 작업은 `app.async.scheduling-enabled=false`로 꺼져 있다. `StaleJobRecovery.recoverStaleJobs()`와 `UserEventHub.sendHeartbeats()`를 직접 부르고, 시간은 `MutableClock`으로 옮긴다
+- SSE는 MockMvc로 `GET /api/events`를 열어 두고(`asyncStarted`) `response.contentAsString`에 쌓인 이벤트를 확인한다. 테스트가 끝나면 `userEventHub.closeAll()`
+- 프론트는 `src/lib/events.ts`의 `subscribeUserEvents`로 구독하고, 테스트에서는 `src/test/fake-event-source.ts`의 `FakeEventSource.install()`로 EventSource를 대신한다(REST는 MSW). 연결 실패 시 조회 API 주기 호출로 대체하는 예는 `features/job-postings/useJobPosting.ts`
+- 배포 환경 확인 필요: SSE가 Vercel 프록시를 거쳐도 끊기지 않는지는 배포(#11) 후 확인한다(ADR-003). 로컬 Next.js rewrites를 거치는 연결은 E2E에서 확인했다
+
 ### 3.4 동시성과 정합성
 
 | 대상 | 방법 | 관련 요구사항 |
@@ -174,8 +217,10 @@
 | POST | `/auth/demo` | 데모 계정 바로 로그인 (`DEMO_ACCOUNT_ENABLED`가 아니면 404) | AUTH-05 |
 | GET | `/me` | 내 정보(`id`, `email`, `role`, `isDemo`), 이용권 잔액 | AUTH-02, CRD-05 |
 | DELETE | `/me` | 회원 탈퇴 | RET-02 |
-| POST · GET | `/job-postings` | 공고 등록(역량 추출) · 목록 | JD-01, 02 |
+| POST, GET | `/job-postings` | 공고 등록(202, 역량 추출은 비동기)과 목록 | JD-01, 02 |
 | GET · DELETE | `/job-postings/{id}` | 공고 상세 · 삭제 | JD-02 |
+| POST | `/job-postings/{id}/analysis` | 분석에 실패한 공고 다시 분석 (202, 그 외 상태는 409) | JD-02 |
+| GET | `/events` | 내 작업 상태 변화 스트림 (SSE, 15초 heartbeat) | ADR-012 |
 | POST · GET | `/resumes` | 이력서 업로드 · 목록 | RES-01, 02 |
 | GET · DELETE | `/resumes/{id}` | 이력서 상세(마스킹본) · 삭제 | RES-03, RET-03 |
 | POST | `/interviews` | 면접 시작 (이용권 차감, 질문 생성) | ITV-01, CRD-03 |
@@ -203,8 +248,8 @@
 | `refresh_tokens` | id, user_id, family_id, token_hash, created_at, expires_at, replaced_at, revoked_at | token_hash 유일, 원문은 저장 안 함 |
 | `credit_wallets` | user_id, balance, updated_at | 사용자당 1행, 차감, 환불, 지급 시 잠금 대상, `balance >= 0` |
 | `credit_ledger` | id, user_id, type, amount, interview_id, reason, idempotency_key, created_at | idempotency_key 유일(`signup-grant:<userId>`, `interview-use:<interviewId>`, `interview-refund:<interviewId>`), 추가만 가능, USE는 음수. user_id는 탈퇴 시 NULL(익명화) |
-| `job_postings` | id, user_id, raw_text, created_at | |
-| `competencies` | id, job_posting_id, name, description, weight | |
+| `job_postings` | id, user_id, raw_text, job_role, years_of_experience, analysis_status, analysis_requested_at, analyzed_at, created_at | analysis_status는 PENDING, DONE, FAILED. PENDING만 담는 부분 인덱스(복구용) |
+| `competencies` | id, job_posting_id, seq, name, description, weight | (job_posting_id, seq) 유일, weight 0에서 100 CHECK, 공고 삭제 시 함께 삭제 |
 | `resumes` | id, user_id, original_file(bytea), original_text, masked_text, uploaded_at, purged_at | 원본 컬럼은 파기 시 NULL |
 | `resume_experiences` | id, resume_id, title, summary, competency_ids | |
 | `interviews` | id, user_id, job_posting_id, resume_id, status, question_count, started_at, last_activity_at, version | `(user_id) WHERE status='IN_PROGRESS'` 부분 유일 인덱스 |
@@ -295,6 +340,8 @@
 | `HEROKU_API_KEY` | GitHub Secrets | 배포용 |
 
 LLM 정책 값(모델, 타임아웃, 재시도, 백오프, 스키마 재요청, 작업별 effort·max_tokens)은 `application.yml`의 `app.llm.*` 한 곳에 있다.
+
+비동기 실행 정책 값(작업 스레드 수, 오래 멈춘 작업 기준 5분, SSE heartbeat 15초)은 `app.async.*` 한 곳에 있다.
 
 저장소에는 `backend/.env.example`, `frontend/.env.example`만 둔다.
 

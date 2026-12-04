@@ -60,6 +60,15 @@ app:
     fake:
       scenario: ${LLM_FAKE_SCENARIO:default}
       control-enabled: ${LLM_FAKE_CONTROL_ENABLED:false}   # E2E에서만 true
+  # LLM 작업 비동기 실행과 SSE (ADR-012, 아키텍처 설계서 3.3.1절)
+  async:
+    worker-threads: 4
+    queue-capacity: 100
+    stale-after: 5m                         # 이보다 오래 PENDING이면 FAILED + 보상
+    stale-check-interval: 1m
+    sse-heartbeat: 15s                      # Heroku 55초 무응답 제한보다 짧게
+    sse-timeout: 30m                        # 끝나면 EventSource가 자동 재연결
+    scheduling-enabled: true
   frontend-origin: ${APP_FRONTEND_ORIGIN:http://localhost:3000}
   # 인증 (ADR-003). JWT_SECRET은 필수 — 없으면 앱이 시작되지 않는다 (로컬은 local 프로필이 채워 줌)
   auth:
