@@ -30,9 +30,14 @@ jobs:
           distribution: temurin
           java-version: "17"
       - uses: gradle/actions/setup-gradle@v6
+      - name: 컴파일 (운영 코드와 테스트 코드)
+        id: compile
+        run: ./gradlew testClasses
       - name: 단위 + 아키텍처 테스트
         run: ./gradlew test
+      # 단위 테스트가 실패해도 통합 테스트까지 돌려 실패를 한 번에 본다. 컴파일이 실패했으면 의미가 없으므로 건너뛴다
       - name: 통합 테스트 (Testcontainers PostgreSQL)
+        if: ${{ !cancelled() && steps.compile.outcome == 'success' }}
         run: ./gradlew integrationTest
       - name: 커버리지 요약
         if: always()
@@ -75,6 +80,25 @@ jobs:
         working-directory: frontend
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # 커밋 메시지 문구 검사에 PR의 모든 커밋이 필요하다
+      # 문구 검사는 다른 잡에 의존하지 않는 이 잡에서 한다. 백엔드가 실패해도 돈다 (Issue #64)
+      - name: 문구 규칙 (저장소 파일)
+        working-directory: .
+        run: python3 scripts/text/plain_text.py repo
+      - name: 문구 규칙 (PR 제목과 커밋 메시지)
+        if: github.event_name == 'pull_request'
+        working-directory: .
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          {
+            echo "$PR_TITLE"
+            git log --no-merges --format=%B "$BASE_SHA..$HEAD_SHA"
+          } > "$RUNNER_TEMP/messages.txt"
+          python3 scripts/text/plain_text.py check "$RUNNER_TEMP/messages.txt"
       - uses: actions/setup-node@v7
         with:
           node-version: "24"
@@ -117,22 +141,6 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-      - name: 문구 규칙 (저장소 파일)
-        run: python3 scripts/text/plain_text.py repo
-      - name: 문구 규칙 (PR 제목과 커밋 메시지)
-        if: github.event_name == 'pull_request'
-        env:
-          PR_TITLE: ${{ github.event.pull_request.title }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: |
-          {
-            echo "$PR_TITLE"
-            git log --no-merges --format=%B "$BASE_SHA..$HEAD_SHA"
-          } > "$RUNNER_TEMP/messages.txt"
-          python3 scripts/text/plain_text.py check "$RUNNER_TEMP/messages.txt"
       - uses: actions/setup-node@v7
         with:
           node-version: "24"
