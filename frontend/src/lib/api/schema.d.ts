@@ -4,6 +4,26 @@
  */
 
 export interface paths {
+    "/api/admin/metrics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 운영 지표 (REQ-ADM-01~03). 운영자만, 그 외 403 (REQ-ADM-04)
+         * @description 날짜는 한국 시간 기준이고 시작과 끝을 포함한다. 생략하면 오늘까지 7일, 최대 92일. 개인 식별 정보는 넣지 않는다
+         */
+        get: operations["metrics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/ping": {
         parameters: {
             query?: never;
@@ -593,8 +613,36 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        AdminMetricsView: {
+            days: components["schemas"]["DailyMetrics"][];
+            /** Format: date */
+            from: string;
+            injectionBySource: components["schemas"]["SourceCount"][];
+            llmByModel: components["schemas"]["ModelUsage"][];
+            pricing: components["schemas"]["PricingView"][];
+            /** Format: date */
+            pricingCheckedOn?: string | null;
+            pricingSource: string;
+            promptVersionScores: components["schemas"]["PromptVersionScore"][];
+            purgeRuns: components["schemas"]["AdminPurgeRun"][];
+            timeZone: string;
+            /** Format: date */
+            to: string;
+            totals: components["schemas"]["DailyMetrics"];
+        };
         AdminPingResponse: {
             status: string;
+        };
+        AdminPurgeRun: {
+            /** Format: int32 */
+            deletedCount: number;
+            /** Format: date-time */
+            finishedAt: string;
+            /** Format: date-time */
+            startedAt: string;
+            /** Format: int32 */
+            targetCount: number;
+            trigger: string;
         };
         AnswerAccepted: {
             /** Format: int64 */
@@ -716,6 +764,31 @@ export interface components {
             text: string;
             /** Format: int64 */
             timeLimitSeconds: number;
+        };
+        DailyMetrics: {
+            averageLatencyMs: number;
+            /** Format: date */
+            date: string;
+            estimatedCostUsd: number;
+            /** Format: int64 */
+            injectionDetections: number;
+            /** Format: int64 */
+            inputTokens: number;
+            /** Format: int64 */
+            interviewsCompleted: number;
+            /** Format: int64 */
+            interviewsFailed: number;
+            /** Format: int64 */
+            interviewsStarted: number;
+            /** Format: int64 */
+            llmCalls: number;
+            llmErrorRatePercent: number;
+            /** Format: int64 */
+            llmFailures: number;
+            /** Format: int64 */
+            outputTokens: number;
+            /** Format: int64 */
+            signups: number;
         };
         ExperienceView: {
             description: string;
@@ -891,6 +964,28 @@ export interface components {
             isDemo: boolean;
             /** @enum {string} */
             role: "USER" | "ADMIN";
+        };
+        ModelUsage: {
+            /** Format: int64 */
+            calls: number;
+            estimatedCostUsd: number;
+            /** Format: int64 */
+            inputTokens: number;
+            model: string;
+            /** Format: int64 */
+            outputTokens: number;
+            priced: boolean;
+        };
+        PricingView: {
+            inputPerMillionUsd: number;
+            model: string;
+            outputPerMillionUsd: number;
+        };
+        PromptVersionScore: {
+            averageTotalScore: number;
+            /** Format: int64 */
+            evaluations: number;
+            promptVersion: string;
         };
         PublicReportView: {
             answerMetrics?: components["schemas"]["AnswerMetricsSummaryView"] | null;
@@ -1068,6 +1163,11 @@ export interface components {
             email: string;
             password: string;
         };
+        SourceCount: {
+            /** Format: int64 */
+            count: number;
+            source: string;
+        };
         SseEmitter: {
             /** Format: int64 */
             timeout?: number;
@@ -1122,6 +1222,31 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    metrics: {
+        parameters: {
+            query?: {
+                /** @description 시작 날짜 (yyyy-MM-dd) */
+                from?: string;
+                /** @description 끝 날짜 (yyyy-MM-dd) */
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AdminMetricsView"];
+                };
+            };
+        };
+    };
     ping: {
         parameters: {
             query?: never;
