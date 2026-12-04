@@ -140,6 +140,81 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/interviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 내 면접 목록 (최신순) */
+        get: operations["list_1"];
+        put?: never;
+        /**
+         * 면접 시작 (REQ-ITV-01). 이용권 1개를 차감하고 202로 응답한다. 질문은 비동기로 만든다 (상태 변화는 /api/events)
+         * @description 이용권 부족 402, 진행 중 면접이 있으면 409, 하루 시작 상한(10회)을 넘으면 429
+         */
+        post: operations["start"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/interviews/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 면접 상태와 현재 질문, 남은 시간 (REQ-ITV-06 이어하기) */
+        get: operations["get_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/interviews/{id}/abandon": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 면접 포기 (REQ-ITV-07). 답변 0개면 이용권을 돌려준다. 진행 중이 아니면 409 */
+        post: operations["abandon"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/interviews/{id}/answers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 답변 제출 (REQ-ITV-02~05). 202로 응답하고 꼬리 질문은 비동기로 만든다
+         * @description 같은 Idempotency-Key로 다시 보내면 처음 결과를 돌려준다. 이미 답한 질문에 다른 키로 보내면 409 DUPLICATE, 진행 중이 아니면 409 INVALID_STATE
+         */
+        post: operations["submitAnswer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/job-postings": {
         parameters: {
             query?: never;
@@ -233,6 +308,17 @@ export interface components {
         AdminPingResponse: {
             status: string;
         };
+        AnswerAccepted: {
+            /** Format: int64 */
+            answerId: number;
+            interview: components["schemas"]["InterviewView"];
+            /** Format: int64 */
+            questionId: number;
+            skipped: boolean;
+            /** Format: date-time */
+            submittedAt: string;
+            timedOut: boolean;
+        };
         CompetencyView: {
             description: string;
             /** Format: int64 */
@@ -246,9 +332,85 @@ export interface components {
             balance: number;
             entries: components["schemas"]["LedgerEntryResponse"][];
         };
+        CurrentQuestionView: {
+            /** Format: date-time */
+            askedAt: string;
+            competencyName: string;
+            /** Format: date-time */
+            deadline: string;
+            /** Format: int32 */
+            followUpIndex: number;
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            remainingMillis: number;
+            /** Format: int32 */
+            seq: number;
+            text: string;
+            /** Format: int64 */
+            timeLimitSeconds: number;
+        };
         InjectionWarningView: {
             /** Format: int32 */
             blockedCount: number;
+        };
+        InterviewAccepted: {
+            /** Format: int64 */
+            id: number;
+            /** @enum {string} */
+            questionGenerationStatus: "PENDING" | "DONE" | "FAILED";
+            /** @enum {string} */
+            status: "READY" | "IN_PROGRESS" | "COMPLETED" | "ABANDONED" | "EXPIRED" | "FAILED" | "EVALUATED" | "EVAL_FAILED";
+        };
+        InterviewJobPostingView: {
+            deleted: boolean;
+            /** Format: int64 */
+            id: number;
+            jobRole?: string | null;
+            rawText: string;
+            /** Format: int32 */
+            yearsOfExperience?: number | null;
+        };
+        InterviewSummary: {
+            /** Format: date-time */
+            endedAt?: string | null;
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            jobPostingId: number;
+            /** Format: int32 */
+            questionCount: number;
+            /** Format: date-time */
+            startedAt: string;
+            /** @enum {string} */
+            status: "READY" | "IN_PROGRESS" | "COMPLETED" | "ABANDONED" | "EXPIRED" | "FAILED" | "EVALUATED" | "EVAL_FAILED";
+        };
+        InterviewView: {
+            /** Format: int32 */
+            answerCount: number;
+            currentQuestion?: components["schemas"]["CurrentQuestionView"] | null;
+            /** Format: date-time */
+            endedAt?: string | null;
+            /** Format: date-time */
+            expiresAt?: string | null;
+            /** Format: int64 */
+            id: number;
+            jobPosting?: components["schemas"]["InterviewJobPostingView"] | null;
+            /** Format: date-time */
+            lastActivityAt: string;
+            /** Format: int32 */
+            questionCount: number;
+            /** @enum {string} */
+            questionGenerationStatus: "PENDING" | "DONE" | "FAILED";
+            refunded: boolean;
+            /** Format: date-time */
+            serverTime: string;
+            /** Format: date-time */
+            startedAt: string;
+            /** @enum {string} */
+            status: "READY" | "IN_PROGRESS" | "COMPLETED" | "ABANDONED" | "EXPIRED" | "FAILED" | "EVALUATED" | "EVAL_FAILED";
+            /** @enum {string} */
+            step: "GENERATING_QUESTIONS" | "ANSWERING" | "GENERATING_FOLLOW_UP" | "ENDED";
         };
         JobPostingAccepted: {
             /** @enum {string} */
@@ -333,6 +495,27 @@ export interface components {
         SseEmitter: {
             /** Format: int64 */
             timeout?: number;
+        };
+        StartInterviewRequest: {
+            /**
+             * Format: int64
+             * @description 면접에 쓸 공고 (역량 분석이 끝난 내 공고)
+             */
+            jobPostingId: number;
+            /**
+             * Format: int32
+             * @description 본 질문 수 (선택, 기본 5)
+             */
+            questionCount?: number | null;
+        };
+        SubmitAnswerRequest: {
+            /**
+             * Format: int64
+             * @description 답하는 질문 (현재 질문)
+             */
+            questionId: number;
+            /** @description 답변. 비어 있으면 건너뛰기로 저장한다 */
+            text: string;
         };
         SystemInfoResponse: {
             llmProvider: string;
@@ -511,6 +694,123 @@ export interface operations {
                 };
                 content: {
                     "text/event-stream": components["schemas"]["SseEmitter"];
+                };
+            };
+        };
+    };
+    list_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["InterviewSummary"][];
+                };
+            };
+        };
+    };
+    start: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartInterviewRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["InterviewAccepted"];
+                };
+            };
+        };
+    };
+    get_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["InterviewView"];
+                };
+            };
+        };
+    };
+    abandon: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["InterviewView"];
+                };
+            };
+        };
+    };
+    submitAnswer: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 재전송을 구별하는 키 (1–100자). 같은 답변을 다시 보낼 때는 같은 값을 쓴다 */
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubmitAnswerRequest"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AnswerAccepted"];
                 };
             };
         };

@@ -151,7 +151,7 @@ event:STATUS_CHANGED
 data:{"type":"STATUS_CHANGED","resourceType":"JOB_POSTING","resourceId":12,"status":"DONE"}
 ```
 
-이벤트에는 결과 본문을 싣지 않는다. 화면은 이벤트를 받으면 조회 API를 다시 부른다. `resourceType` 값은 모듈이 정한다(공고 `JOB_POSTING`, 면접은 #9에서 `INTERVIEW` 등).
+이벤트에는 결과 본문을 싣지 않는다. 화면은 이벤트를 받으면 조회 API를 다시 부른다. `resourceType` 값은 모듈이 정한다(공고 `JOB_POSTING`, 면접 `INTERVIEW`). 면접 이벤트의 `status`는 면접 상태이며, 질문이나 꼬리 질문이 준비되어도 `IN_PROGRESS`로 온다(화면은 조회 API로 단계를 다시 읽는다).
 
 새 모듈이 비동기 LLM 작업을 붙이는 순서 (`jobposting.application.JobPostingService`, `JobPostingAnalyzer` 참고)
 
@@ -174,6 +174,26 @@ data:{"type":"STATUS_CHANGED","resourceType":"JOB_POSTING","resourceId":12,"stat
 - SSE는 MockMvc로 `GET /api/events`를 열어 두고(`asyncStarted`) `response.contentAsString`에 쌓인 이벤트를 확인한다. 테스트가 끝나면 `userEventHub.closeAll()`
 - 프론트는 `src/lib/events.ts`의 `subscribeUserEvents`로 구독하고, 테스트에서는 `src/test/fake-event-source.ts`의 `FakeEventSource.install()`로 EventSource를 대신한다(REST는 MSW). 연결 실패 시 조회 API 주기 호출로 대체하는 예는 `features/job-postings/useJobPosting.ts`
 - 배포 환경 확인 필요: SSE가 Vercel 프록시를 거쳐도 끊기지 않는지는 배포(#11) 후 확인한다(ADR-003). 로컬 Next.js rewrites를 거치는 연결은 E2E에서 확인했다
+
+### 3.3.2 면접 세션 (Issue #9)
+
+| 구성 요소 | 위치 | 역할 |
+|-----------|------|------|
+| `InterviewStateMachine` | `interview.domain` | 기획서 8장 표. 표에 없는 전이는 `InvalidTransitionException`, 서비스가 409 `INVALID_STATE`로 바꾼다 |
+| `InterviewRules` | `interview.domain` | 꼬리 질문 상한, 제한 시간, 답변 길이, 만료, 하루 시작 상한의 순수 판단. 값은 `app.interview.*` |
+| `InterviewService` | `interview.application` | 시작, 조회(이어하기), 답변 제출, 포기 |
+| `InterviewQuestionGenerator`, `FollowUpQuestionGenerator` | `interview.application` | 질문 세트(`QuestionSetService`)와 꼬리 질문(`FollowUpQuestionTask`)을 작업 실행기에서 만든다 |
+| `InterviewStaleJobHandler`, `InterviewExpiryHandler` | `interview.application` | 5분 넘게 멈춘 질문 생성(`FAILED`와 환불), 꼬리 질문(다음 질문으로), 24시간 만료(`EXPIRED`, 답변 0개면 환불) |
+| `InterviewCompleted` | `interview.application` | `COMPLETED`가 될 때 같은 트랜잭션에서 발행하는 이벤트. 평가 모듈(#10)이 `@TransactionalEventListener(AFTER_COMMIT)`로 받아 채점을 시작한다 |
+
+- 진행 위치는 `interviews.position_seq`, `position_follow_up`이다. 꼬리 질문 생성 중(`follow_up_status = PENDING`)에는 방금 답한 질문을 가리킨다
+- 답변 뒤 단계: 건너뛰지 않았고 꼬리 질문 차수가 상한(2)보다 작으면 꼬리 질문, 아니면 다음 본 질문, 마지막이면 `COMPLETED`
+- 꼬리 질문 생성이 최종 실패하면 면접을 실패시키지 않고 꼬리 질문 없이 다음 질문으로 간다(환불 없음). 질문 세트 생성 실패만 `FAILED`와 환불이다
+- 제한 시간과 만료는 정책 값 정각까지 허용한다(180초 정각 제출은 정상, 24시간 정각은 유지). 제한 시간을 넘긴 답변은 거부하지 않고 `timed_out`으로 저장한다
+- 하루 시작 상한은 한국 시간(`app.interview.daily-limit-zone`) 자정 기준이다. 시스템 실패(`FAILED`)한 면접은 세지 않고 포기, 만료는 센다
+- 포기, 만료 환불의 "답변 0개"는 건너뛰기 답변도 답변으로 센다
+- 조회, 답변, 포기 요청은 먼저 별도 트랜잭션에서 만료를 판단한다. 뒤의 요청이 409로 롤백되어도 만료와 환불은 남는다
+- 공고 삭제: 공고 모듈의 포트 `JobPostingUsage`를 면접 모듈이 구현한다. 면접에 쓴 공고는 `deleted_at`만 채워 목록, 상세, 새 면접 선택에서 숨기고, 면접 화면은 `JobPostingService.findForInterview`로 내용을 계속 보여 준다
 
 ### 3.4 동시성과 정합성
 
@@ -224,7 +244,7 @@ data:{"type":"STATUS_CHANGED","resourceType":"JOB_POSTING","resourceId":12,"stat
 | GET | `/events` | 내 작업 상태 변화 스트림 (SSE, 15초 heartbeat) | ADR-012 |
 | POST, GET | `/resumes` | 이력서 업로드, 목록 | RES-01, 02 |
 | GET, DELETE | `/resumes/{id}` | 이력서 상세(마스킹본), 삭제 | RES-03, RET-03 |
-| POST | `/interviews` | 면접 시작 (이용권 차감, 질문 생성) | ITV-01, CRD-03 |
+| POST, GET | `/interviews` | 면접 시작(202, 이용권 차감, 질문은 비동기 생성. 402, 409, 429)과 내 면접 목록 | ITV-01, CRD-03, LLM-06 |
 | GET | `/interviews/{id}` | 면접 상태와 현재 질문 (이어하기) | ITV-06 |
 | POST | `/interviews/{id}/answers` | 답변 제출 (`Idempotency-Key` 헤더) | ITV-02–05 |
 | POST | `/interviews/{id}/abandon` | 면접 포기 | ITV-07, CRD-04 |
@@ -249,13 +269,13 @@ data:{"type":"STATUS_CHANGED","resourceType":"JOB_POSTING","resourceId":12,"stat
 | `refresh_tokens` | id, user_id, family_id, token_hash, created_at, expires_at, replaced_at, revoked_at | token_hash 유일, 원문은 저장 안 함 |
 | `credit_wallets` | user_id, balance, updated_at | 사용자당 1행, 차감, 환불, 지급 시 잠금 대상, `balance >= 0` |
 | `credit_ledger` | id, user_id, type, amount, interview_id, reason, idempotency_key, created_at | idempotency_key 유일(`signup-grant:<userId>`, `interview-use:<interviewId>`, `interview-refund:<interviewId>`), 추가만 가능, USE는 음수. user_id는 탈퇴 시 NULL(익명화) |
-| `job_postings` | id, user_id, raw_text, job_role, years_of_experience, analysis_status, analysis_requested_at, analyzed_at, created_at | analysis_status는 PENDING, DONE, FAILED. PENDING만 담는 부분 인덱스(복구용) |
+| `job_postings` | id, user_id, raw_text, job_role, years_of_experience, analysis_status, analysis_requested_at, analyzed_at, created_at, deleted_at | analysis_status는 PENDING, DONE, FAILED. PENDING만 담는 부분 인덱스(복구용) |
 | `competencies` | id, job_posting_id, seq, name, description, weight | (job_posting_id, seq) 유일, weight 0에서 100 CHECK, 공고 삭제 시 함께 삭제 |
 | `resumes` | id, user_id, original_file(bytea), original_text, masked_text, uploaded_at, purged_at | 원본 컬럼은 파기 시 NULL |
 | `resume_experiences` | id, resume_id, title, summary, competency_ids | |
-| `interviews` | id, user_id, job_posting_id, resume_id, status, question_count, started_at, last_activity_at, version | `(user_id) WHERE status='IN_PROGRESS'` 부분 유일 인덱스 |
-| `questions` | id, interview_id, seq, competency_id, parent_id, text, source(JD/RESUME/GAP/WEAKNESS), asked_at | parent_id는 꼬리 질문 |
-| `answers` | id, question_id, text_masked, submitted_at, timed_out, skipped, idempotency_key | question_id 유일 |
+| `interviews` | id, user_id, job_posting_id, resume_id, status, question_count, question_generation_status, question_generation_requested_at, follow_up_status, follow_up_requested_at, position_seq, position_follow_up, started_at, last_activity_at, ended_at, version | `(user_id) WHERE status='IN_PROGRESS'` 부분 유일 인덱스 |
+| `questions` | id, interview_id, seq, follow_up_index, competency_id, competency_name, parent_id, text, source(JD/RESUME/GAP/WEAKNESS), asked_at, created_at | (interview_id, seq, follow_up_index) 유일, parent_id는 꼬리 질문의 본 질문 |
+| `answers` | id, interview_id, question_id, text_masked, submitted_at, timed_out, skipped, idempotency_key | question_id 유일, (interview_id, idempotency_key) 유일 |
 | `answer_metrics` | answer_id, char_count, sentence_count, filler_counts(jsonb), star(jsonb), numeric_count | |
 | `evaluations` | id, interview_id, status, total_score, grade, retry_count, feedback(jsonb) | interview_id 유일 |
 | `competency_scores` | evaluation_id, competency_id, score, rationale | score 1–5 CHECK 제약 |
@@ -347,6 +367,8 @@ data:{"type":"STATUS_CHANGED","resourceType":"JOB_POSTING","resourceId":12,"stat
 LLM 정책 값(모델, 타임아웃, 재시도, 백오프, 스키마 재요청, 작업별 effort, max_tokens)은 `application.yml`의 `app.llm.*` 한 곳에 있다.
 
 비동기 실행 정책 값(작업 스레드 수, 오래 멈춘 작업 기준 5분, SSE heartbeat 15초)은 `app.async.*` 한 곳에 있다.
+
+면접 정책 값(꼬리 질문 2회, 제한 시간 180초, 답변 3,000자, 만료 24시간, 하루 시작 10회와 날짜 기준 시간대)은 `app.interview.*` 한 곳에 있다.
 
 저장소에는 `backend/.env.example`, `frontend/.env.example`만 둔다.
 

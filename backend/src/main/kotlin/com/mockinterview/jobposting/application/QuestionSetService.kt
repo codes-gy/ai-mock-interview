@@ -47,6 +47,12 @@ class QuestionSetService(
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
 
+    /** 질문 수 범위(3–10)를 벗어나면 이유, 아니면 null. 면접 시작이 이용권을 차감하기 전에 확인한다 */
+    fun countViolation(questionCount: Int): String? = QuestionSetPolicy.countViolation(questionCount)
+
+    /** 질문 수를 정하지 않았을 때의 기본값 (기획서 7장) */
+    val defaultQuestionCount: Int get() = QuestionSetPolicy.DEFAULT_COUNT
+
     private data class CompetencySnapshot(val id: Long, val name: String, val description: String)
     private data class PostingSnapshot(val text: String, val jobRole: String?, val years: Int?, val competencies: List<CompetencySnapshot>)
 
