@@ -108,8 +108,10 @@ REPO_EXCLUDE = re.compile(
 def repo_files() -> list[str]:
     import subprocess
 
-    out = subprocess.run(["git", "ls-files"], capture_output=True, text=True, encoding="utf-8", check=True).stdout
-    return [f for f in out.splitlines() if f and not REPO_EXCLUDE.search(f)]
+    # -z: 한글 같은 비ASCII 파일 이름을 따옴표와 8진수 이스케이프 없이 그대로 받는다
+    # (기본 설정의 git은 "docs/\352\270..." 형태로 출력해서 제외 규칙과 파일 열기가 모두 어긋난다)
+    out = subprocess.run(["git", "ls-files", "-z"], capture_output=True, text=True, encoding="utf-8", check=True).stdout
+    return [f for f in out.split("\0") if f and not REPO_EXCLUDE.search(f)]
 
 
 def main(argv: list[str]) -> int:
