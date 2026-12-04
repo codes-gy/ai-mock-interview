@@ -74,7 +74,7 @@ class CreditLedgerPropertyIntegrationTest : IntegrationTest() {
     )
 
     @Test
-    fun `REQ-CRD-01 REQ-CRD-02 REQ-CRD-06 REQ-CRD-07 임의의 지급, 차감, 환불, 충전, 운영자 부여와 회수 순서에서 잔액은 원장 합계와 같고 음수가 되지 않는다`() = runBlocking {
+    fun `REQ-CRD-01 REQ-CRD-02 REQ-CRD-06 REQ-CRD-07 임의의 이용권 변동 순서에서 잔액은 원장 합계와 같고 음수가 아니다`() = runBlocking {
         var run = 0
         checkAll(PropTestConfig(iterations = 40, seed = null), Arb.list(ops, 0..25)) { sequence ->
             run++

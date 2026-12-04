@@ -207,6 +207,13 @@
 - 수정: 시스템 실패(FAILED)가 아닌 면접을 지울 때 사용자와 시작 시각만 `deleted_interview_starts`에 남기고, 상한은 남은 면접과 이 기록을 합쳐 센다. 내용(질문, 답변)은 남기지 않고 탈퇴하면 함께 지워진다. 함께 탈퇴한 사용자의 열린 SSE 연결을 끊었다
 - 배운 점: 데이터를 지울 수 있게 하는 기능을 더할 때는 그 데이터를 세는 규칙(상한, 통계)이 무엇인지 함께 찾는다
 
+### 사례 24: [환경 결함] 한글 테스트 이름이 길어 Linux CI에서만 컴파일이 실패함
+- Issue: #83 / PR: #85
+- 발견: 로컬(Windows)에서는 `scripts/verify.sh --e2e`가 통과했는데 CI의 backend 잡이 `compileTestKotlin`에서 `error while writing ...CreditLedgerPropertyIntegrationTest$REQ-CRD-01 ... $1$1$invokeSuspend$$inlined$groupingBy$1.class (Permission denied)`로 실패했다
+- 분석: 속성 기반 테스트 이름에 REQ-ID 두 개와 설명을 더하자, Kotlin이 테스트 함수 안의 람다마다 만드는 클래스 파일 이름이 255바이트를 넘었다. 한글은 UTF-8로 글자당 3바이트다. Linux 파일 시스템은 파일 이름 255바이트 제한이 있고 Windows(NTFS)는 255글자라 로컬에서는 드러나지 않았다
+- 수정: 테스트 이름을 줄였다(생성된 가장 긴 클래스 파일 이름 219바이트). 단언은 그대로다
+- 배운 점: 람다를 품은 테스트(속성 기반, 동시성)의 한글 이름은 짧게 쓴다. 로컬이 Windows여도 CI(Linux)의 제한이 기준이다
+
 ## 결함 주입 실험 결과 (Issue #22)
 
 테스트 전략 6장의 결함을 하나씩 넣은 PR을 main 기준으로 만들고, CI가 실패해 브랜치 보호 규칙이 병합을 막는지 확인했다. 결함 주입 PR은 결과를 코멘트로 남기고 병합하지 않고 닫았다. 브랜치(`fault/fi-<번호>`)는 기록을 위해 남겼다. 2026-12-06, main `82e4ce1` 기준.
