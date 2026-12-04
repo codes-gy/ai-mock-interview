@@ -120,3 +120,29 @@ class QuestionSetPolicyTest {
         QuestionSetPolicy.duplicates(listOf("질문 하나", "질문 둘")) shouldBe emptyList()
     }
 }
+
+/** 약한 역량 질문 배분 (REQ-GRW-02와 REQ-RES-04의 우선순위) */
+class WeaknessAllocationTest {
+    @org.junit.jupiter.api.Test
+    fun `REQ-GRW-02 이력서가 없으면 질문 수만큼 약한 역량을 넣을 수 있다`() {
+        QuestionSetPolicy.weaknessSlots(count = 5, minResume = 0, minGap = 0) shouldBe 5
+    }
+
+    @org.junit.jupiter.api.Test
+    fun `REQ-GRW-02 REQ-RES-04 이력서 배분(경험 40% 이상, 부족 역량 1개 이상)을 먼저 채우고 남은 자리에 약한 역량을 넣는다`() {
+        // 5개: 경험 2(40% 올림), 부족 역량 1, 남은 2
+        QuestionSetPolicy.weaknessSlots(5, QuestionSetPolicy.minResumeQuestions(5), 1) shouldBe 2
+        // 3개: 경험 2, 부족 역량 1, 남은 0 (약한 역량 질문 없음)
+        QuestionSetPolicy.weaknessSlots(3, QuestionSetPolicy.minResumeQuestions(3), 1) shouldBe 0
+    }
+
+    @org.junit.jupiter.api.Test
+    fun `REQ-GRW-02 넣을 약한 역량은 지금 공고에 있는 것만, 약한 순서대로, 남은 자리만큼이다`() {
+        val weakest = listOf("문제 해결", "없는 역량", "협업과  소통", "기술 깊이")
+        val posting = listOf("기술 깊이", "협업과 소통", "문제 해결", "주도성")
+
+        QuestionSetPolicy.pickWeakCompetencies(weakest, posting, 2) shouldBe listOf("문제 해결", "협업과 소통")
+        QuestionSetPolicy.pickWeakCompetencies(weakest, posting, 0) shouldBe emptyList<String>()
+        QuestionSetPolicy.pickWeakCompetencies(weakest, posting, 10) shouldBe listOf("문제 해결", "협업과 소통", "기술 깊이")
+    }
+}

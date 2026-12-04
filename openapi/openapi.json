@@ -201,6 +201,21 @@
         ],
         "type": "object"
       },
+      "CompetencyPoint": {
+        "properties": {
+          "competencyName": {
+            "type": "string"
+          },
+          "score": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "competencyName",
+          "score"
+        ],
+        "type": "object"
+      },
       "CompetencyScoreView": {
         "properties": {
           "competencyName": {
@@ -223,6 +238,24 @@
           "questionCount",
           "score",
           "weight"
+        ],
+        "type": "object"
+      },
+      "CompetencyTrend": {
+        "properties": {
+          "competencyName": {
+            "type": "string"
+          },
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/TrendPoint"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "competencyName",
+          "points"
         ],
         "type": "object"
       },
@@ -464,6 +497,87 @@
           "jobPostingId",
           "resumeId",
           "status"
+        ],
+        "type": "object"
+      },
+      "GrowthSession": {
+        "properties": {
+          "competencyScores": {
+            "items": {
+              "$ref": "#/components/schemas/CompetencyPoint"
+            },
+            "type": "array"
+          },
+          "completedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "grade": {
+            "enum": [
+              "S",
+              "A",
+              "B",
+              "C",
+              "D"
+            ],
+            "type": "string"
+          },
+          "interviewId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "round": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "totalScore": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "competencyScores",
+          "completedAt",
+          "grade",
+          "interviewId",
+          "round",
+          "totalScore"
+        ],
+        "type": "object"
+      },
+      "GrowthView": {
+        "properties": {
+          "competencyTrends": {
+            "items": {
+              "$ref": "#/components/schemas/CompetencyTrend"
+            },
+            "type": "array"
+          },
+          "sessions": {
+            "items": {
+              "$ref": "#/components/schemas/GrowthSession"
+            },
+            "type": "array"
+          },
+          "weakCompetencies": {
+            "items": {
+              "$ref": "#/components/schemas/WeakCompetencyView"
+            },
+            "type": "array"
+          },
+          "weakThreshold": {
+            "type": "number"
+          },
+          "window": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "competencyTrends",
+          "sessions",
+          "weakCompetencies",
+          "weakThreshold",
+          "window"
         ],
         "type": "object"
       },
@@ -1638,6 +1752,42 @@
           "version"
         ],
         "type": "object"
+      },
+      "TrendPoint": {
+        "properties": {
+          "round": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "score": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "round",
+          "score"
+        ],
+        "type": "object"
+      },
+      "WeakCompetencyView": {
+        "properties": {
+          "average": {
+            "type": "number"
+          },
+          "competencyName": {
+            "type": "string"
+          },
+          "sampleCount": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "average",
+          "competencyName",
+          "sampleCount"
+        ],
+        "type": "object"
       }
     }
   },
@@ -1924,6 +2074,27 @@
         "summary": "내 작업 상태 변화 스트림 (SSE). 15초마다 heartbeat 주석을 보낸다",
         "tags": [
           "event-stream-controller"
+        ]
+      }
+    },
+    "/api/growth": {
+      "get": {
+        "operationId": "growth",
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/GrowthView"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "성장 추적 (REQ-GRW-01, 02). 평가가 끝난 면접의 회차별 총점, 역량별 점수 추이, 약한 역량",
+        "tags": [
+          "growth-controller"
         ]
       }
     },

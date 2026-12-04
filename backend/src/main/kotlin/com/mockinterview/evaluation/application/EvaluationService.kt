@@ -77,6 +77,16 @@ data class ReportView(
     val evaluatedAt: Instant?,
 )
 
+/** 평가가 끝난 면접 한 회차의 점수 (성장 추적 #20) */
+data class EvaluatedInterviewScores(
+    val interviewId: Long,
+    /** 면접이 끝나 평가가 시작된 시각 (회차 순서의 기준) */
+    val completedAt: Instant,
+    val totalScore: BigDecimal,
+    val grade: Grade,
+    val competencyScores: List<CompetencyScoreView>,
+)
+
 /** 재평가 요청 응답 (202 Accepted) */
 data class ReportAccepted(val interviewId: Long, val status: EvaluationStatus, val retryCount: Int)
 
@@ -98,6 +108,19 @@ class EvaluationService(
             ?: return if (interview.isCompleted) preparing(interviewId) else throw notReady()
         return build(interviewId, evaluation)
     }
+
+    /** 성장 추적(#20)용: 내 평가 완료 면접의 점수, 회차 순서대로. 지운 면접은 평가도 함께 지워져 빠진다 */
+    @Transactional(readOnly = true)
+    fun evaluatedHistory(userId: Long): List<EvaluatedInterviewScores> =
+        evaluations.findByUserIdAndStatusOrderByCreatedAtAscIdAsc(userId, EvaluationStatus.EVALUATED).map {
+            EvaluatedInterviewScores(
+                interviewId = it.interviewId,
+                completedAt = it.createdAt,
+                totalScore = checkNotNull(it.totalScore),
+                grade = checkNotNull(it.grade),
+                competencyScores = it.competencies.map { c -> CompetencyScoreView(c.competencyName, c.weight, c.score, c.questionCount) },
+            )
+        }
 
     /**
      * 공유 링크(#18)용: 평가가 끝난 리포트만 돌려준다(아니면 null). 소유권 확인은 부르는 쪽(공유 토큰 확인)이 한다.

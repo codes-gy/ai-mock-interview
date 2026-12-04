@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { GrowthPanel } from "@/features/growth/GrowthPanel";
 import { LogoutButton } from "./LogoutButton";
 import { RequireAuth } from "./RequireAuth";
 
@@ -47,6 +48,7 @@ export function Dashboard() {
               면접 시작
             </Link>
           </nav>
+          <GrowthPanel />
         </main>
       )}
     </RequireAuth>

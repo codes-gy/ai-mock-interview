@@ -178,6 +178,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/growth": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 성장 추적 (REQ-GRW-01, 02). 평가가 끝난 면접의 회차별 총점, 역량별 점수 추이, 약한 역량 */
+        get: operations["growth"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/interviews": {
         parameters: {
             query?: never;
@@ -639,6 +656,10 @@ export interface components {
             evidence: string;
             hasEvidence: boolean;
         };
+        CompetencyPoint: {
+            competencyName: string;
+            score: number;
+        };
         CompetencyScoreView: {
             competencyName: string;
             /** Format: int32 */
@@ -646,6 +667,10 @@ export interface components {
             score: number;
             /** Format: int32 */
             weight: number;
+        };
+        CompetencyTrend: {
+            competencyName: string;
+            points: components["schemas"]["TrendPoint"][];
         };
         CompetencyView: {
             description: string;
@@ -719,6 +744,26 @@ export interface components {
             resumeId: number;
             /** @enum {string} */
             status: "PENDING" | "DONE" | "FAILED";
+        };
+        GrowthSession: {
+            competencyScores: components["schemas"]["CompetencyPoint"][];
+            /** Format: date-time */
+            completedAt: string;
+            /** @enum {string} */
+            grade: "S" | "A" | "B" | "C" | "D";
+            /** Format: int64 */
+            interviewId: number;
+            /** Format: int32 */
+            round: number;
+            totalScore: number;
+        };
+        GrowthView: {
+            competencyTrends: components["schemas"]["CompetencyTrend"][];
+            sessions: components["schemas"]["GrowthSession"][];
+            weakCompetencies: components["schemas"]["WeakCompetencyView"][];
+            weakThreshold: number;
+            /** Format: int32 */
+            window: number;
         };
         InjectionWarningView: {
             /** Format: int32 */
@@ -1057,6 +1102,17 @@ export interface components {
             llmProvider: string;
             version: string;
         };
+        TrendPoint: {
+            /** Format: int32 */
+            round: number;
+            score: number;
+        };
+        WeakCompetencyView: {
+            average: number;
+            competencyName: string;
+            /** Format: int32 */
+            sampleCount: number;
+        };
     };
     responses: never;
     parameters: never;
@@ -1297,6 +1353,26 @@ export interface operations {
                 };
                 content: {
                     "text/event-stream": components["schemas"]["SseEmitter"];
+                };
+            };
+        };
+    };
+    growth: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["GrowthView"];
                 };
             };
         };

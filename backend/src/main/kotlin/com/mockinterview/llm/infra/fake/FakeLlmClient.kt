@@ -152,17 +152,26 @@ internal object FakeResponses {
                 val minResume = (request.parameters["minResumeQuestions"] as? Number)?.toInt() ?: 0
                 val minGap = (request.parameters["minGapQuestions"] as? Number)?.toInt() ?: 0
                 val gaps = (request.parameters["gapCompetencies"] as? List<*>)?.map { it.toString() }.orEmpty()
+                // 그다음 약한 역량마다 WEAKNESS 질문 하나 (REQ-GRW-02)
+                val weak = (request.parameters["weakCompetencies"] as? List<*>)?.map { it.toString() }.orEmpty()
+                val gapCount = if (gaps.isEmpty()) 0 else minGap
                 mapOf(
                     "questions" to (1..count).map { n ->
                         val source = when {
                             n <= minResume -> "RESUME"
-                            n <= minResume + minGap && gaps.isNotEmpty() -> "GAP"
+                            n <= minResume + gapCount -> "GAP"
+                            n <= minResume + gapCount + weak.size -> "WEAKNESS"
                             else -> "JD"
                         }
-                        val competency = if (source == "GAP") gaps[(n - minResume - 1) % gaps.size] else names[(n - 1) % names.size]
+                        val competency = when (source) {
+                            "GAP" -> gaps[(n - minResume - 1) % gaps.size]
+                            "WEAKNESS" -> weak[n - minResume - gapCount - 1]
+                            else -> names[(n - 1) % names.size]
+                        }
                         val text = when (source) {
                             "RESUME" -> "[$n] 이력서의 경험 중 '$competency' 역량을 가장 잘 보여 준 프로젝트를 설명해 주세요."
                             "GAP" -> "[$n] 이력서에서 '$competency' 경험이 보이지 않습니다. 비슷한 상황을 겪었다면 설명해 주세요."
+                            "WEAKNESS" -> "[$n] 지난 면접에서 아쉬웠던 '$competency' 역량을 다시 확인하겠습니다. 최근에 그 역량을 보여 준 경험을 말해 주세요."
                             else -> "[$n] '$competency' 역량을 보여 준 경험을 구체적인 상황과 결과로 설명해 주세요."
                         }
                         mapOf("competency" to competency, "text" to text + if (n == 1) leak else "", "source" to source)

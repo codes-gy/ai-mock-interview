@@ -274,6 +274,13 @@ PDF 추출 라이브러리로 PDFBox 3.0.8을 고른 이유: 순수 자바라 �
 - 면접 화면은 진행 중일 때, 리포트 화면은 채점 중인 리포트를 본 뒤부터 화면을 떠날 때까지 연결한다
 - 통합 테스트는 `app.realtime.chunk-interval=0ms`로 기다리지 않는다. SSE 본문은 브라우저처럼 UTF-8로 읽는다(MockMvc 기본값은 ISO-8859-1)
 
+### 3.3.4 성장 추적과 약점 재출제 (Issue #20)
+
+- `GET /api/growth`: 평가가 끝난(EVALUATED) 면접만 회차 순서(평가 생성 시각, 즉 면접 완료 순서)로 보여 준다. 지운 면접은 평가가 함께 지워져 빠지고 남은 면접으로 회차를 다시 센다
+- 약한 역량(`growth.domain.GrowthRules`): 역량별로 그 역량이 나온 최근 3회 점수(1–5, 역량 평균)를 평균해 소수 둘째 자리에서 반올림하고, 3.00 미만이면 약하다. 역량 이름은 공백, 대소문자 차이를 무시하고 맞춘다
+- 질문 배분(`jobposting.domain.QuestionSetPolicy.pickWeakCompetencies`): 이력서 배분(경험 기반 40% 이상 올림, 부족 역량 1개 이상, REQ-RES-04)을 먼저 채우고 남은 자리에 약한 역량마다 WEAKNESS 질문을 하나씩, 약한 순서대로 넣는다. 지금 공고에 없는 역량은 넣지 않는다. 예: 5문항에 이력서가 있으면 경험 2, 부족 역량 1, 약한 역량 최대 2. 3문항이면 약한 역량 자리가 없다
+- 면접 시작의 질문 생성 작업(`InterviewQuestionGenerator`)이 `GrowthService.weakCompetencyNames`로 약한 역량을 읽어 넘긴다. 출처는 `questions.source = 'WEAKNESS'`
+
 ### 3.4 동시성과 정합성
 
 | 대상 | 방법 | 관련 요구사항 |
@@ -341,7 +348,7 @@ PDF 추출 라이브러리로 PDFBox 3.0.8을 고른 이유: 순수 자바라 �
 | POST, GET | `/interviews/{id}/share-links` | 공유 링크 생성(201, 토큰은 이 응답에서만), 목록(상태, 열람 횟수, 마지막 열람 시각) | SHR-01, 04 |
 | DELETE | `/share-links/{id}` | 공유 링크 취소 (남의 링크 404) | SHR-03 |
 | GET | `/public/reports/{token}` | 공유 리포트 열람 (비로그인, 마스킹된 리포트만). 없는 토큰 404, 만료(정각부터)나 취소 410 | SHR-02, 03, 04 |
-| GET | `/growth` | 점수 추이, 약한 역량 | GRW-01, 02 |
+| GET | `/growth` | 회차별 총점과 등급, 역량별 점수 추이, 약한 역량(최근 3회 평균 3점 미만) | GRW-01, 02 |
 | GET | `/admin/metrics?from&to` | 운영 지표 | ADM-01–04 |
 | GET | `/admin/ping` | 운영자 권한 확인 (`/admin/**`은 ADMIN만, 그 외 403) | AUTH-04 |
 

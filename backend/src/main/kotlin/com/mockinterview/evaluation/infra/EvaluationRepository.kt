@@ -15,6 +15,9 @@ interface EvaluationRepository : JpaRepository<Evaluation, Long> {
 
     fun findByInterviewId(interviewId: Long): Evaluation?
 
+    /** 성장 추적(#20)용: 이 사용자의 평가 완료 면접, 완료 순서대로 */
+    fun findByUserIdAndStatusOrderByCreatedAtAscIdAsc(userId: Long, status: com.mockinterview.evaluation.domain.EvaluationStatus): List<Evaluation>
+
     /** 채점 결과 반영, 재평가, 복구가 같은 평가를 동시에 바꾸지 않게 잠근다 */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT e FROM Evaluation e WHERE e.interviewId = :interviewId")
