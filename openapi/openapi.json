@@ -667,6 +667,53 @@
         ],
         "type": "object"
       },
+      "PurchaseRequest": {
+        "properties": {
+          "bundle": {
+            "description": "충전 묶음 (5, 10, 30 중 하나, app.credit.purchase-bundles)",
+            "format": "int32",
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "PurchaseResponse": {
+        "properties": {
+          "balance": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "bundle": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "purchaseId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "replayed": {
+            "type": "boolean"
+          },
+          "status": {
+            "description": "결제 상태. 성공 응답은 항상 APPROVED",
+            "enum": [
+              "APPROVED"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "balance",
+          "bundle",
+          "purchaseId",
+          "replayed",
+          "status"
+        ],
+        "type": "object"
+      },
       "QuestionFeedbackView": {
         "properties": {
           "answer": {
@@ -1140,6 +1187,49 @@
           }
         },
         "summary": "이용권 잔액과 원장 내역 (REQ-CRD-05). 내역은 시간순",
+        "tags": [
+          "credit-controller"
+        ]
+      }
+    },
+    "/api/credits/purchases": {
+      "post": {
+        "description": "같은 Idempotency-Key로 다시 보내면 처음 결과를 돌려주고 다시 충전하지 않는다(시간 초과였던 요청만 다시 결제). 묶음이 5, 10, 30이 아니거나 키가 없으면 400, 거절 402 PAYMENT_DECLINED, 시간 초과 504 PAYMENT_TIMEOUT(원장 변화 없음), 같은 키를 다른 묶음에 쓰면 409 DUPLICATE",
+        "operationId": "purchase",
+        "parameters": [
+          {
+            "description": "재전송을 구별하는 키 (1–100자). 같은 결제를 다시 보낼 때는 같은 값을 쓴다",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PurchaseRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "모의 결제 충전 (REQ-CRD-02). 승인되면 이용권이 묶음만큼 늘고 원장에 PURCHASE가 남는다",
         "tags": [
           "credit-controller"
         ]

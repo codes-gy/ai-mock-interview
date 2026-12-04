@@ -227,6 +227,7 @@ data:{"type":"STATUS_CHANGED","resourceType":"JOB_POSTING","resourceId":12,"stat
 | `deductForInterview(userId, interviewId)` | 1개 차감(`app.credit.interview-cost`). 잔액 부족이면 `CREDIT_INSUFFICIENT`(402). 같은 면접으로 다시 부르면 `ALREADY_DEDUCTED`(차감 없음). 면접 생성과 같은 트랜잭션에서 부른다 |
 | `refundForInterview(userId, interviewId, reason)` | 그 면접으로 차감한 만큼 환불. 면접당 최대 1회, 멱등(`REFUNDED` / `ALREADY_REFUNDED` / `NOT_DEDUCTED`). 환불할지(시스템 실패는 환불, 포기와 만료는 답변 0개일 때만)는 면접 모듈이 판단한다 |
 | `balance(userId)`, `ledger(userId)` | 잔액(지갑 없으면 0), 시간순 원장 |
+| `purchase(userId, idempotencyKey, bundle)` | 모의 결제 충전 (Issue #13). 묶음은 `app.credit.purchase-bundles`(5, 10, 30)만. 지갑 행을 잠근 뒤 같은 사용자, 같은 멱등 키의 결제(`credit_purchases`)를 찾아 승인이면 처음 결과를, 거절이면 같은 거절을 돌려주고(결제 요청 없음) 시간 초과만 다시 결제한다. 승인되면 PURCHASE 원장(`purchase:<결제 ID>`), 잔액, 결제 상태를 한 트랜잭션에서 남긴다. 거절 `PAYMENT_DECLINED`(402), 시간 초과 `PAYMENT_TIMEOUT`(504)은 원장 변화 없이 결제 기록만 남는다 |
 
 가입 지급은 `auth`가 가입과 데모 계정 생성 트랜잭션에서 `UserRegistered` 이벤트를 발행하고 `credit`이 같은 트랜잭션에서 받아 처리한다(지급 실패 시 가입 롤백). `/api/me`의 잔액은 `auth`의 포트 `CreditBalanceReader`를 `credit`이 구현해 채운다(credit이 auth에 의존하고 그 반대는 없다).
 | 진행 중 면접 1개 제한 | 사용자당 `IN_PROGRESS` 면접에 대한 부분 유일 인덱스 | REQ-ITV-01 |
@@ -242,7 +243,7 @@ data:{"type":"STATUS_CHANGED","resourceType":"JOB_POSTING","resourceId":12,"stat
   "status": 402, "code": "CREDIT_INSUFFICIENT", "detail": "잔여 이용권 0개", "instance": "/api/interviews" }
 ```
 
-프론트엔드는 `code` 값으로 화면 메시지를 고른다. 주요 코드: `VALIDATION_FAILED`(400), `UNAUTHENTICATED`(401), `CREDIT_INSUFFICIENT`(402), `FORBIDDEN`(403), `NOT_FOUND`(404), `INVALID_STATE`(409), `DUPLICATE`(409), `SHARE_EXPIRED`(410), `RATE_LIMITED`(429), `LLM_UNAVAILABLE`(503).
+프론트엔드는 `code` 값으로 화면 메시지를 고른다. 주요 코드: `VALIDATION_FAILED`(400), `UNAUTHENTICATED`(401), `CREDIT_INSUFFICIENT`(402), `FORBIDDEN`(403), `NOT_FOUND`(404), `INVALID_STATE`(409), `DUPLICATE`(409), `SHARE_EXPIRED`(410), `RATE_LIMITED`(429), `LLM_UNAVAILABLE`(503), `PAYMENT_DECLINED`(402, 결제 거절), `PAYMENT_TIMEOUT`(504, 결제 응답 시간 초과).
 
 ## 4. API 개요
 
@@ -376,6 +377,7 @@ data:{"type":"STATUS_CHANGED","resourceType":"JOB_POSTING","resourceId":12,"stat
 | `LLM_PROVIDER` | Heroku | `fake` 또는 `real` |
 | `ANTHROPIC_API_KEY` | Heroku | Claude API 키 (`real`일 때만). `real`인데 없으면 시작 실패 |
 | `LLM_FAKE_SCENARIO` | 로컬, E2E | 가짜 LLM 시작 시나리오 (기본 `default`) |
+| `PAYMENT_FAKE_CONTROL_ENABLED` | E2E만 | `true`면 `/api/test-support/payment/scenario`로 가짜 결제 대행사의 결과(승인, 거절, 시간 초과)를 바꾼다. 운영에서는 켜지 않는다(항상 승인) |
 | `LLM_FAKE_CONTROL_ENABLED` | E2E만 | `true`면 `/api/test-support/llm/scenario`로 시나리오 전환. 운영에서는 켜지 않는다 |
 | `APP_FRONTEND_ORIGIN` | Heroku | 허용할 프론트 출처 (CORS, Origin 검사) |
 | `DEMO_ACCOUNT_ENABLED` | Heroku | 데모 로그인 허용 여부 |

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { RequireAuth } from "@/features/auth/RequireAuth";
 import { api, type Schemas } from "@/lib/api/client";
 import { toUserMessage } from "@/lib/errors";
@@ -32,6 +32,22 @@ async function fetchLedger(): Promise<Ledger> {
   return data;
 }
 
+/** 충전 묶음 (기획서 7장). 서버도 같은 값만 허용한다 */
+export const PURCHASE_BUNDLES = [5, 10, 30] as const;
+
+function newIdempotencyKey(): string {
+  return globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}
+
+async function requestPurchase(bundle: number, idempotencyKey: string) {
+  const { data, error } = await api.POST("/api/credits/purchases", {
+    params: { header: { "Idempotency-Key": idempotencyKey } },
+    body: { bundle },
+  });
+  if (!data) throw error;
+  return data;
+}
+
 /** REQ-CRD-05 이용권 잔액과 원장 내역 (시간순) */
 export function CreditsView() {
   return (
@@ -54,6 +70,15 @@ export function CreditsView() {
 function CreditLedgerPanel() {
   const [state, setState] = useState<State>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
+
+  // 충전 뒤에는 "불러오는 중"으로 바꾸지 않고 내역만 새로 읽는다
+  const refresh = useCallback(async () => {
+    try {
+      setState({ kind: "ok", ledger: await fetchLedger() });
+    } catch (e) {
+      setState({ kind: "error", message: toUserMessage(e) });
+    }
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -95,6 +120,7 @@ function CreditLedgerPanel() {
         <p className="text-sm text-zinc-500">남은 이용권</p>
         <p className="text-3xl font-bold">{balance}개</p>
       </section>
+      <PurchasePanel onCharged={refresh} />
       {entries.length === 0 ? (
         <p className="text-zinc-500">아직 이용권 내역이 없습니다.</p>
       ) : (
@@ -123,5 +149,95 @@ function CreditLedgerPanel() {
         </table>
       )}
     </>
+  );
+}
+
+type PurchaseState =
+  | { kind: "idle" }
+  | { kind: "paying" }
+  | { kind: "done"; bundle: number }
+  | { kind: "failed"; message: string };
+
+/**
+ * REQ-CRD-02 모의 결제 충전. 결제 한 건에 멱등 키 하나를 쓴다.
+ * - 결제 중에는 버튼을 막고, 빠르게 두 번 눌러도 요청은 한 번이다
+ * - 시간 초과나 네트워크 오류 뒤 다시 누르면 같은 키로 보낸다(서버가 한 번만 충전)
+ * - 승인, 거절 뒤나 묶음을 바꾸면 새 키를 쓴다
+ */
+function PurchasePanel({ onCharged }: { onCharged: () => Promise<void> }) {
+  const [bundle, setBundle] = useState<number>(PURCHASE_BUNDLES[0]);
+  const [state, setState] = useState<PurchaseState>({ kind: "idle" });
+  const keyRef = useRef<string | null>(null);
+  const payingRef = useRef(false);
+
+  function choose(next: number) {
+    setBundle(next);
+    keyRef.current = null; // 다른 결제다
+  }
+
+  async function purchase() {
+    if (payingRef.current) return;
+    payingRef.current = true;
+    keyRef.current ??= newIdempotencyKey();
+    setState({ kind: "paying" });
+    try {
+      const result = await requestPurchase(bundle, keyRef.current);
+      keyRef.current = null;
+      await onCharged();
+      setState({ kind: "done", bundle: result.bundle });
+    } catch (e) {
+      const code = (e as { code?: string } | undefined)?.code;
+      // 결과를 확실히 아는 실패(거절, 입력 오류)면 다음 시도는 새 결제다. 시간 초과와 네트워크 오류는 같은 키로 재시도한다
+      if (code !== "PAYMENT_TIMEOUT" && !(e instanceof TypeError)) keyRef.current = null;
+      setState({ kind: "failed", message: toUserMessage(e) });
+    } finally {
+      payingRef.current = false;
+    }
+  }
+
+  const paying = state.kind === "paying";
+  return (
+    <section aria-label="이용권 충전" className="flex flex-col gap-3 rounded-xl border border-zinc-200 p-4 dark:border-zinc-800">
+      <h2 className="font-semibold">이용권 충전</h2>
+      <div role="radiogroup" aria-label="충전 묶음" className="flex gap-2">
+        {PURCHASE_BUNDLES.map((size) => (
+          <label
+            key={size}
+            className="flex cursor-pointer items-center gap-2 rounded-lg border border-zinc-300 px-3 py-1.5 text-sm has-[:checked]:border-zinc-900 dark:border-zinc-700 dark:has-[:checked]:border-zinc-100"
+          >
+            <input
+              type="radio"
+              name="bundle"
+              value={size}
+              checked={bundle === size}
+              disabled={paying}
+              onChange={() => choose(size)}
+            />
+            {size}개
+          </label>
+        ))}
+      </div>
+      <div className="flex items-center gap-3">
+        <button
+          type="button"
+          onClick={() => void purchase()}
+          disabled={paying}
+          className="rounded-lg bg-zinc-900 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60 dark:bg-zinc-100 dark:text-zinc-900"
+        >
+          {paying ? "결제 중…" : "충전하기"}
+        </button>
+        <p className="text-xs text-zinc-500">모의 결제입니다. 실제로 돈이 나가지 않습니다.</p>
+      </div>
+      {state.kind === "done" && (
+        <p role="status" className="text-sm text-emerald-700">
+          이용권 {state.bundle}개를 충전했습니다.
+        </p>
+      )}
+      {state.kind === "failed" && (
+        <p role="alert" className="text-sm text-red-600">
+          {state.message}
+        </p>
+      )}
+    </section>
   );
 }

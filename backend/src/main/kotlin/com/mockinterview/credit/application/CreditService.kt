@@ -4,13 +4,18 @@ import com.mockinterview.auth.application.CreditBalanceReader
 import com.mockinterview.auth.application.UserRegistered
 import com.mockinterview.common.error.BusinessException
 import com.mockinterview.common.error.ErrorCode
+import com.mockinterview.credit.domain.CreditPurchase
 import com.mockinterview.credit.domain.CreditWallet
 import com.mockinterview.credit.domain.LedgerKeys
 import com.mockinterview.credit.domain.LedgerType
+import com.mockinterview.credit.domain.PurchasePolicy
+import com.mockinterview.credit.domain.PurchaseStatus
 import com.mockinterview.credit.domain.RefundReason
 import com.mockinterview.credit.infra.CreditLedgerRepository
+import com.mockinterview.credit.infra.CreditPurchaseRepository
 import com.mockinterview.credit.infra.CreditWalletRepository
 import jakarta.validation.constraints.Min
+import jakarta.validation.constraints.NotEmpty
 import org.springframework.boot.context.properties.ConfigurationProperties
 import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Configuration
@@ -30,6 +35,8 @@ data class CreditProperties(
     @field:Min(0) val signupGrant: Int = 3,
     /** 면접 1회 차감 */
     @field:Min(1) val interviewCost: Int = 1,
+    /** 모의 결제 충전 묶음 (기획서 7장: 5, 10, 30개) */
+    @field:NotEmpty val purchaseBundles: List<Int> = listOf(5, 10, 30),
 )
 
 @Configuration(proxyBeanMethods = false)
@@ -72,12 +79,15 @@ data class LedgerEntryView(
  * - 면접 시작: [deductForInterview]. 잔액이 부족하면 `CREDIT_INSUFFICIENT`(402). 면접 생성과 같은 트랜잭션에서 부른다
  * - 면접 환불: [refundForInterview]. 환불할지는 면접 모듈이 판단한다(시스템 실패면 환불, 포기와 만료는 답변 0개일 때만).
  *   이 서비스는 "면접당 환불 최대 1회"와 "차감한 만큼만 환불"을 보장한다. 여러 번 불러도 안전하다(멱등)
+ * - 충전: [purchase] (모의 결제, Idempotency-Key)
  * - 조회: [balance], [ledger]
  */
 @Service
 class CreditService(
     private val wallets: CreditWalletRepository,
     private val ledgerEntries: CreditLedgerRepository,
+    private val purchases: CreditPurchaseRepository,
+    private val payments: PaymentGateway,
     private val props: CreditProperties,
     private val clock: Clock,
 ) : CreditBalanceReader {
@@ -131,6 +141,61 @@ class CreditService(
         return RefundResult.REFUNDED
     }
 
+    /**
+     * 모의 결제 충전 (REQ-CRD-02). 지갑 행을 잠가 같은 사용자의 요청을 줄 세운 뒤
+     * 1. 같은 멱등 키의 결제가 있으면: 승인은 처음 결과를 그대로 돌려주고, 거절은 같은 거절을 다시 알린다(결제 요청 없음).
+     *    시간 초과만 다시 결제한다. 같은 키를 다른 묶음에 쓰면 `DUPLICATE`(409)
+     * 2. 결제 대행사에 승인을 요청한다. 승인되면 PURCHASE 원장 기록, 잔액 증가, 결제 상태를 같은 트랜잭션에서 남긴다
+     * 3. 거절이면 `PAYMENT_DECLINED`(402), 시간 초과면 `PAYMENT_TIMEOUT`(504). 원장과 잔액은 바뀌지 않고 결제 기록만 남는다
+     *
+     * 실패 결과도 남겨야 같은 키 재전송에 같은 답을 주므로 BusinessException으로는 롤백하지 않는다.
+     * 모의 결제는 바로 응답하므로 잠금을 쥔 채 부른다. 실제 결제 대행사를 붙이면 잠금 밖으로 옮겨야 한다.
+     */
+    @Transactional(noRollbackFor = [BusinessException::class])
+    fun purchase(userId: Long, idempotencyKey: String?, bundle: Int?): PurchaseResult {
+        val key = idempotencyKey?.trim().orEmpty()
+        if (key.isEmpty() || key.length > MAX_IDEMPOTENCY_KEY_LENGTH) {
+            throw BusinessException(ErrorCode.VALIDATION_FAILED, "Idempotency-Key 헤더가 필요합니다 (1–${MAX_IDEMPOTENCY_KEY_LENGTH}자)")
+        }
+        PurchasePolicy.bundleViolation(bundle, props.purchaseBundles)?.let { throw BusinessException(ErrorCode.VALIDATION_FAILED, it) }
+        val size = bundle!!
+
+        val wallet = lockWallet(userId)
+        val existing = purchases.findByUserIdAndIdempotencyKey(userId, key)
+        if (existing != null) {
+            if (existing.bundle != size) throw BusinessException(ErrorCode.DUPLICATE, "이 멱등 키는 다른 묶음의 결제에 이미 쓰였습니다")
+            when (existing.status) {
+                PurchaseStatus.APPROVED -> return PurchaseResult(existing.id, size, existing.balanceAfter!!, replayed = true)
+                PurchaseStatus.DECLINED -> throw declined()
+                PurchaseStatus.TIMED_OUT, PurchaseStatus.PENDING -> Unit // 다시 결제한다
+            }
+        }
+        val purchase = existing ?: purchases.saveAndFlush(CreditPurchase(userId, key, size, clock.instant()))
+
+        val outcome = try {
+            payments.approve(PaymentRequest(userId, purchase.id, size, key))
+        } catch (e: PaymentTimeoutException) {
+            purchase.timeOut(clock.instant())
+            throw BusinessException(ErrorCode.PAYMENT_TIMEOUT, "결제 응답이 늦어 충전하지 않았습니다. 같은 요청을 다시 보내면 안전하게 재시도합니다")
+        }
+        when (outcome) {
+            is PaymentOutcome.Declined -> {
+                purchase.decline(clock.instant())
+                throw declined()
+            }
+            is PaymentOutcome.Approved -> {
+                check(record(userId, LedgerType.PURCHASE, size, null, null, LedgerKeys.purchase(purchase.id))) {
+                    "이미 충전된 결제입니다: purchaseId=${purchase.id}"
+                }
+                wallet.apply(size, clock.instant())
+                purchase.approve(outcome.transactionId, wallet.balance, clock.instant())
+                return PurchaseResult(purchase.id, size, wallet.balance, replayed = false)
+            }
+        }
+    }
+
+    private fun declined() = BusinessException(ErrorCode.PAYMENT_DECLINED, "결제가 거절되어 충전하지 않았습니다")
+
     /** 잔액. 지갑이 없으면(아직 지급이나 차감이 없으면) 0 */
     @Transactional(readOnly = true)
     fun balance(userId: Long): Int = wallets.findById(userId).map { it.balance }.orElse(0)
@@ -154,6 +219,10 @@ class CreditService(
     ): Boolean = ledgerEntries.insertIfAbsent(userId, type.name, amount, interviewId, reason?.name, key, clock.instant()) == 1
 
     override fun balanceOf(userId: Long): Int = balance(userId)
+
+    companion object {
+        const val MAX_IDEMPOTENCY_KEY_LENGTH = 100
+    }
 }
 
 /** 가입(데모 계정 생성 포함)하면 같은 트랜잭션에서 무료 이용권을 지급한다. 지급이 실패하면 가입도 롤백된다. */

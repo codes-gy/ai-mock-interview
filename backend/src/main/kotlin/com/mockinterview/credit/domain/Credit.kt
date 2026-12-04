@@ -44,6 +44,9 @@ object LedgerKeys {
     fun interviewUse(interviewId: Long) = "interview-use:$interviewId"
 
     fun interviewRefund(interviewId: Long) = "interview-refund:$interviewId"
+
+    /** 승인된 결제 한 건의 충전 (REQ-CRD-02). 결제 건마다 하나라서 같은 결제가 두 번 충전되지 않는다 */
+    fun purchase(purchaseId: Long) = "purchase:$purchaseId"
 }
 
 /**

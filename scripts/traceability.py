@@ -53,7 +53,7 @@ MODULE_PATHS = {
 
 # 모듈은 있지만 요구사항 하나가 별도 Issue로 남은 경우. 이 경로가 생기면 구현된 것으로 본다.
 REQUIREMENT_PATHS = {
-    "REQ-CRD-02": ["backend/src/main/kotlin/com/mockinterview/credit/api/PurchaseController.kt"],  # Issue #13
+    "REQ-CRD-02": ["backend/src/main/kotlin/com/mockinterview/credit/domain/Purchase.kt"],  # Issue #13
 }
 
 

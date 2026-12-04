@@ -1,6 +1,7 @@
 package com.mockinterview.credit.infra
 
 import com.mockinterview.credit.domain.CreditLedgerEntry
+import com.mockinterview.credit.domain.CreditPurchase
 import com.mockinterview.credit.domain.CreditWallet
 import jakarta.persistence.LockModeType
 import org.springframework.data.jpa.repository.JpaRepository
@@ -60,4 +61,8 @@ interface CreditLedgerRepository : JpaRepository<CreditLedgerEntry, Long> {
         @Param("key") key: String,
         @Param("now") now: Instant,
     ): Int
+}
+
+interface CreditPurchaseRepository : JpaRepository<CreditPurchase, Long> {
+    fun findByUserIdAndIdempotencyKey(userId: Long, idempotencyKey: String): CreditPurchase?
 }

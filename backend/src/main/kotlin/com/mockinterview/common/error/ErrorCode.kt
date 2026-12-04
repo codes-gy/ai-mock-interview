@@ -7,6 +7,7 @@ enum class ErrorCode(val status: HttpStatus, val title: String) {
     VALIDATION_FAILED(HttpStatus.BAD_REQUEST, "입력값이 올바르지 않습니다"),
     UNAUTHENTICATED(HttpStatus.UNAUTHORIZED, "로그인이 필요합니다"),
     CREDIT_INSUFFICIENT(HttpStatus.PAYMENT_REQUIRED, "이용권이 부족합니다"),
+    PAYMENT_DECLINED(HttpStatus.PAYMENT_REQUIRED, "결제가 거절되었습니다"),
     FORBIDDEN(HttpStatus.FORBIDDEN, "권한이 없습니다"),
     NOT_FOUND(HttpStatus.NOT_FOUND, "대상을 찾을 수 없습니다"),
     INVALID_STATE(HttpStatus.CONFLICT, "현재 상태에서 할 수 없는 요청입니다"),
@@ -14,6 +15,7 @@ enum class ErrorCode(val status: HttpStatus, val title: String) {
     SHARE_EXPIRED(HttpStatus.GONE, "만료되었거나 취소된 링크입니다"),
     RATE_LIMITED(HttpStatus.TOO_MANY_REQUESTS, "요청 한도를 초과했습니다"),
     LLM_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "AI 응답을 받지 못했습니다"),
+    PAYMENT_TIMEOUT(HttpStatus.GATEWAY_TIMEOUT, "결제 응답이 늦어 처리하지 못했습니다"),
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "일시적인 오류가 발생했습니다"),
     ;
 
