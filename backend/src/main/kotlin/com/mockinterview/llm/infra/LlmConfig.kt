@@ -1,5 +1,6 @@
 package com.mockinterview.llm.infra
 
+import com.mockinterview.llm.application.InjectionEventRecorder
 import com.mockinterview.llm.application.LlmCallRecorder
 import com.mockinterview.llm.application.LlmClientSelector
 import com.mockinterview.llm.application.LlmGateway
@@ -18,8 +19,8 @@ import tools.jackson.databind.json.JsonMapper
 import java.time.Clock
 
 /**
- * LLM 모듈 조립. `LLM_PROVIDER`(`app.llm.provider`)로 실제·가짜 구현을 고른다 (REQ-LLM-01).
- * 가짜 LLM은 항상 만든다 — `real`일 때도 데모 계정(`forceFake`)이 쓴다.
+ * LLM 모듈 조립. `LLM_PROVIDER`(`app.llm.provider`)로 실제, 가짜 구현을 고른다 (REQ-LLM-01).
+ * 가짜 LLM은 항상 만든다. `real`일 때도 데모 계정(`forceFake`)이 쓴다.
  */
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties(LlmProperties::class)
@@ -36,6 +37,10 @@ class LlmConfig {
     @Bean
     fun llmCallRecorder(jdbc: JdbcTemplate, transactionManager: PlatformTransactionManager): LlmCallRecorder =
         JdbcLlmCallRecorder(jdbc, transactionManager)
+
+    @Bean
+    fun injectionEventRecorder(jdbc: JdbcTemplate, transactionManager: PlatformTransactionManager): InjectionEventRecorder =
+        JdbcInjectionEventRecorder(jdbc, transactionManager)
 
     @Bean
     fun llmGateway(

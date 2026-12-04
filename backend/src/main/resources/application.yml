@@ -49,7 +49,7 @@ app:
     model: claude-opus-5-5
     timeout: 25s                            # 호출당. Heroku 30초 응답 제한보다 짧게
     max-retries: 2                          # 일시적 오류(타임아웃, 429, 5xx)만
-    initial-backoff: 500ms                  # 지수 백오프: 0.5초 → 1초
+    initial-backoff: 500ms                  # 지수 백오프: 0.5초 후 1초
     backoff-multiplier: 2.0
     schema-retries: 1                       # 스키마 검증 실패 시 재요청
     tasks:
@@ -60,6 +60,8 @@ app:
     fake:
       scenario: ${LLM_FAKE_SCENARIO:default}
       control-enabled: ${LLM_FAKE_CONTROL_ENABLED:false}   # E2E에서만 true
+    output-guard:
+      min-perfect-rationale-length: 20      # 전 항목 만점일 때 항목별 근거 최소 글자 수 (REQ-INJ-03)
   # LLM 작업 비동기 실행과 SSE (ADR-012, 아키텍처 설계서 3.3.1절)
   async:
     worker-threads: 4
@@ -70,7 +72,7 @@ app:
     sse-timeout: 30m                        # 끝나면 EventSource가 자동 재연결
     scheduling-enabled: true
   frontend-origin: ${APP_FRONTEND_ORIGIN:http://localhost:3000}
-  # 인증 (ADR-003). JWT_SECRET은 필수 — 없으면 앱이 시작되지 않는다 (로컬은 local 프로필이 채워 줌)
+  # 인증 (ADR-003). JWT_SECRET은 필수이고 없으면 앱이 시작되지 않는다 (로컬은 local 프로필이 채워 줌)
   auth:
     jwt-secret: ${JWT_SECRET:}
     access-token-ttl: ${ACCESS_TOKEN_TTL:15m}
