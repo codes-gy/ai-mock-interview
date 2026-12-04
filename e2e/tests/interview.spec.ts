@@ -318,7 +318,7 @@ test.describe("면접", () => {
     await expect(page.getByLabel("등급")).toHaveText("D");
     const feedback = (await (await openStream(page, interviewId))()).filter((e) => e.name === "feedback-snapshot");
     expect(feedback.map((e) => e.data.seq)).toEqual([1, 2, 3]);
-    await expect(page.getByLabel("피드백").first()).toHaveText(String(feedback[0].data.text));
-    await expect(page.getByLabel("피드백").first()).toHaveAttribute("aria-busy", "false");
+    await expect(page.getByLabel("피드백", { exact: true }).first()).toHaveText(String(feedback[0].data.text));
+    await expect(page.getByLabel("피드백", { exact: true }).first()).toHaveAttribute("aria-busy", "false");
   });
 });
