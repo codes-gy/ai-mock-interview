@@ -171,6 +171,8 @@ cd e2e && npm ci && npx playwright install chromium
 ### 2.6 서비스 시작과 종료
 
 ```bash
+scripts/run-local.sh [--real] [--reset]                                      # 한 번에 띄우기, Ctrl+C로 종료 (DB는 남김)
+# 또는 따로:
 docker compose up -d --wait db                                               # DB
 cd backend && ./gradlew bootRun --args='--spring.profiles.active=local'     # 백엔드 :8080
 cd frontend && npm run dev                                                   # 프론트 :3000
