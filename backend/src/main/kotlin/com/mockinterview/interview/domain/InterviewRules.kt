@@ -52,7 +52,7 @@ data class InterviewRules(
      * 건너뛴 답변에는 꼬리 질문을 만들지 않는다(파고들 내용이 없음).
      */
     fun nextStep(answeredFollowUpIndex: Int, skipped: Boolean, isLastMainQuestion: Boolean): NextStep = when {
-        !skipped && answeredFollowUpIndex < maxFollowUps -> NextStep.FOLLOW_UP
+        !skipped && answeredFollowUpIndex <= maxFollowUps -> NextStep.FOLLOW_UP
         isLastMainQuestion -> NextStep.COMPLETE
         else -> NextStep.NEXT_QUESTION
     }
