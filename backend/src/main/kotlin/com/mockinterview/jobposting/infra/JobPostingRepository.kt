@@ -10,7 +10,8 @@ import java.time.Instant
 
 interface JobPostingRepository : JpaRepository<JobPosting, Long> {
 
-    fun findByUserIdOrderByCreatedAtDescIdDesc(userId: Long): List<JobPosting>
+    /** 목록: 삭제(soft delete)한 공고는 빼고 최신순 */
+    fun findByUserIdAndDeletedAtIsNullOrderByCreatedAtDescIdDesc(userId: Long): List<JobPosting>
 
     /** 분석 결과를 반영할 때 잠근다: 오래 멈춘 작업 복구와 동시에 상태를 바꾸지 않게 */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
