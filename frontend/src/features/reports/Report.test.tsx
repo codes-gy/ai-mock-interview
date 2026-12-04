@@ -8,12 +8,24 @@ import { STATUS_CHANGED } from "@/lib/events";
 import { FakeEventSource } from "@/test/fake-event-source";
 import { problem, TEST_ME } from "@/test/msw/handlers";
 import { server } from "@/test/msw/server";
-import type { Report } from "./api";
+import type { AnswerMetrics, MetricsSummary, Report } from "./api";
 import { REPORT_MESSAGES, ReportPage } from "./ReportPage";
 import { FALLBACK_POLL_MS } from "./useReport";
 
 const router = { replace: vi.fn(), push: vi.fn() };
 vi.mock("next/navigation", () => ({ useRouter: () => router, useParams: () => ({ id: "5" }) }));
+
+const METRICS: AnswerMetrics = {
+  charCount: 12, sentenceCount: 1, averageSentenceLength: 12, lengthStatus: "SHORT",
+  fillerCounts: { 음: 2, 사실: 1 }, fillerTotal: 3, starPresent: ["상황", "행동"], starMissing: ["과제", "결과"],
+  starGuides: ["과제: 그때 맡은 역할이나 풀어야 했던 목표를 말해 보세요.", "결과: 행동으로 무엇이 달라졌는지 수치나 변화로 말해 보세요."],
+  quantitativeCount: 1,
+};
+
+const SUMMARY: MetricsSummary = {
+  answerCount: 2, averageCharCount: 10.5, shortCount: 2, longCount: 0, fillerCounts: { 음: 2, 사실: 1 }, fillerTotal: 3,
+  quantitativeCount: 1, starMissingCounts: { 상황: 1, 과제: 2, 행동: 0, 결과: 2 }, recommendedMinLength: 300, recommendedMaxLength: 1200,
+};
 
 function report(overrides: Partial<Report> = {}): Report {
   return {
@@ -32,15 +44,16 @@ function report(overrides: Partial<Report> = {}): Report {
     questions: [
       {
         seq: 1, competencyName: "문제 해결", question: "어려운 문제를 해결한 경험은?", answer: "캐시를 도입했습니다.", skipped: false, timedOut: false,
-        followUps: [{ question: "본인 역할은?", answer: "설계를 맡았습니다.", skipped: false }],
+        followUps: [{ question: "본인 역할은?", answer: "설계를 맡았습니다.", skipped: false, metrics: { ...METRICS, charCount: 8 } }],
+        metrics: METRICS,
         score: 4, rationale: "캐시 도입 사실을 말했습니다.", feedback: "수치를 더하면 좋습니다.", improvedAnswer: "응답 시간을 40% 줄인 과정을 순서대로 말합니다.",
       },
       {
         seq: 2, competencyName: "협업과 소통", question: "갈등을 해결한 경험은?", answer: null, skipped: true, timedOut: false,
-        followUps: [], score: 1, rationale: "답변을 건너뛰어 1점으로 계산했습니다.", feedback: "", improvedAnswer: "",
+        followUps: [], score: 1, rationale: "답변을 건너뛰어 1점으로 계산했습니다.", feedback: "", improvedAnswer: "", metrics: null,
       },
     ],
-    answerMetrics: null,
+    answerMetrics: SUMMARY,
     evaluatedAt: "2026-12-05T00:10:00Z",
     ...overrides,
   };
@@ -83,7 +96,36 @@ describe("리포트", () => {
     expect(questions[0]).toHaveTextContent("응답 시간을 40% 줄인 과정");
     expect(screen.getByRole("list", { name: "질문 1의 꼬리 질문" })).toHaveTextContent("본인 역할은?");
     expect(screen.getByText("건너뛴 질문")).toBeInTheDocument();
-    expect(screen.getByLabelText("답변 분석 지표")).toHaveTextContent(REPORT_MESSAGES.metricsPending);
+  });
+
+  it("[REQ-ANA-01][REQ-ANA-02][REQ-ANA-04] 답변 분석 요약에 평균 길이와 권장 범위, 습관어, 수치 근거, STAR 누락 수를 보여 준다", async () => {
+    serve(report());
+    render(<ReportPage id={5} />);
+
+    const summary = await screen.findByRole("region", { name: "답변 분석 지표" });
+    expect(summary).toHaveTextContent("분석한 답변2개");
+    expect(summary).toHaveTextContent("공백 제외 10.5자 (권장 300–1,200자, 짧음 2개, 김 0개)");
+    expect(summary).toHaveTextContent("음 2회, 사실 1회");
+    expect(summary).toHaveTextContent("수치 근거1회");
+    expect(summary).toHaveTextContent("상황 빠짐 1개, 과제 빠짐 2개, 결과 빠짐 2개");
+  });
+
+  it("[REQ-ANA-01][REQ-ANA-03] 질문별로 답변 지표와 빠진 STAR 요소 안내를 보여 주고, 건너뛴 질문에는 지표가 없다", async () => {
+    serve(report());
+    render(<ReportPage id={5} />);
+
+    const line = await screen.findByLabelText("질문 1 답변 지표");
+    expect(line).toHaveTextContent("공백 제외 12자 (짧음), 문장 1개, 습관어 음 2회, 사실 1회, 수치 근거 1회");
+    const guides = within(screen.getByRole("list", { name: "질문 1 답변 지표 STAR 안내" })).getAllByRole("listitem");
+    expect(guides.map((g) => g.textContent)).toEqual(METRICS.starGuides);
+    expect(screen.queryByLabelText("질문 2 답변 지표")).not.toBeInTheDocument();
+  });
+
+  it("[REQ-ANA-01] 모든 질문을 건너뛰었으면 분석할 답변이 없다고 안내한다", async () => {
+    serve(report({ answerMetrics: { ...SUMMARY, answerCount: 0, fillerCounts: {}, fillerTotal: 0, quantitativeCount: 0, shortCount: 0 } }));
+    render(<ReportPage id={5} />);
+
+    expect(await screen.findByText(REPORT_MESSAGES.metricsEmpty)).toBeInTheDocument();
   });
 
   it("[REQ-EVAL-04] 평가 중이면 안내를 보여 주고 SSE 이벤트가 오면 결과를 보여 준다", async () => {

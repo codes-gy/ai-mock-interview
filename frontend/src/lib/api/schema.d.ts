@@ -376,8 +376,47 @@ export interface components {
             submittedAt: string;
             timedOut: boolean;
         };
+        AnswerMetricsSummaryView: {
+            /** Format: int32 */
+            answerCount: number;
+            averageCharCount: number;
+            fillerCounts: {
+                [key: string]: number;
+            };
+            /** Format: int32 */
+            fillerTotal: number;
+            /** Format: int32 */
+            longCount: number;
+            /** Format: int32 */
+            quantitativeCount: number;
+            /** Format: int32 */
+            recommendedMaxLength: number;
+            /** Format: int32 */
+            recommendedMinLength: number;
+            /** Format: int32 */
+            shortCount: number;
+            starMissingCounts: {
+                [key: string]: number;
+            };
+        };
         AnswerMetricsView: {
-            note: string;
+            averageSentenceLength: number;
+            /** Format: int32 */
+            charCount: number;
+            fillerCounts: {
+                [key: string]: number;
+            };
+            /** Format: int32 */
+            fillerTotal: number;
+            /** @enum {string} */
+            lengthStatus: "SHORT" | "OK" | "LONG";
+            /** Format: int32 */
+            quantitativeCount: number;
+            /** Format: int32 */
+            sentenceCount: number;
+            starGuides: string[];
+            starMissing: string[];
+            starPresent: string[];
         };
         CompetencyScoreView: {
             competencyName: string;
@@ -420,6 +459,7 @@ export interface components {
         };
         FollowUpView: {
             answer?: string | null;
+            metrics?: components["schemas"]["AnswerMetricsView"] | null;
             question: string;
             skipped: boolean;
         };
@@ -577,6 +617,7 @@ export interface components {
             feedback: string;
             followUps: components["schemas"]["FollowUpView"][];
             improvedAnswer: string;
+            metrics?: components["schemas"]["AnswerMetricsView"] | null;
             question: string;
             rationale: string;
             /** Format: int32 */
@@ -606,7 +647,7 @@ export interface components {
             status: "PENDING" | "EVALUATED" | "EVAL_FAILED";
         };
         ReportView: {
-            answerMetrics?: components["schemas"]["AnswerMetricsView"] | null;
+            answerMetrics?: components["schemas"]["AnswerMetricsSummaryView"] | null;
             competencyScores: components["schemas"]["CompetencyScoreView"][];
             /** Format: date-time */
             evaluatedAt?: string | null;

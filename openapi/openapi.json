@@ -46,14 +46,134 @@
         ],
         "type": "object"
       },
-      "AnswerMetricsView": {
+      "AnswerMetricsSummaryView": {
         "properties": {
-          "note": {
-            "type": "string"
+          "answerCount": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "averageCharCount": {
+            "type": "number"
+          },
+          "fillerCounts": {
+            "additionalProperties": {
+              "format": "int32",
+              "type": "integer"
+            },
+            "type": "object"
+          },
+          "fillerTotal": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "longCount": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "quantitativeCount": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "recommendedMaxLength": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "recommendedMinLength": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "shortCount": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "starMissingCounts": {
+            "additionalProperties": {
+              "format": "int32",
+              "type": "integer"
+            },
+            "type": "object"
           }
         },
         "required": [
-          "note"
+          "answerCount",
+          "averageCharCount",
+          "fillerCounts",
+          "fillerTotal",
+          "longCount",
+          "quantitativeCount",
+          "recommendedMaxLength",
+          "recommendedMinLength",
+          "shortCount",
+          "starMissingCounts"
+        ],
+        "type": "object"
+      },
+      "AnswerMetricsView": {
+        "properties": {
+          "averageSentenceLength": {
+            "type": "number"
+          },
+          "charCount": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "fillerCounts": {
+            "additionalProperties": {
+              "format": "int32",
+              "type": "integer"
+            },
+            "type": "object"
+          },
+          "fillerTotal": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "lengthStatus": {
+            "enum": [
+              "SHORT",
+              "OK",
+              "LONG"
+            ],
+            "type": "string"
+          },
+          "quantitativeCount": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "sentenceCount": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "starGuides": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "starMissing": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "starPresent": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "averageSentenceLength",
+          "charCount",
+          "fillerCounts",
+          "fillerTotal",
+          "lengthStatus",
+          "quantitativeCount",
+          "sentenceCount",
+          "starGuides",
+          "starMissing",
+          "starPresent"
         ],
         "type": "object"
       },
@@ -182,6 +302,16 @@
             "type": [
               "string",
               "null"
+            ]
+          },
+          "metrics": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AnswerMetricsView"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "question": {
@@ -737,6 +867,16 @@
           "improvedAnswer": {
             "type": "string"
           },
+          "metrics": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AnswerMetricsView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "question": {
             "type": "string"
           },
@@ -835,7 +975,7 @@
           "answerMetrics": {
             "oneOf": [
               {
-                "$ref": "#/components/schemas/AnswerMetricsView"
+                "$ref": "#/components/schemas/AnswerMetricsSummaryView"
               },
               {
                 "type": "null"

@@ -25,7 +25,7 @@ data class InterviewForEvaluation(
 }
 
 /** 질문과 답변 한 쌍 (답변은 마스킹본, 건너뛰었으면 빈 문자열) */
-data class Exchange(val questionId: Long, val followUpIndex: Int, val question: String, val answer: String?, val skipped: Boolean, val timedOut: Boolean)
+data class Exchange(val answerId: Long?, val questionId: Long, val followUpIndex: Int, val question: String, val answer: String?, val skipped: Boolean, val timedOut: Boolean)
 
 /** 본 질문 하나와 그 꼬리 질문들 */
 data class MainQuestionTranscript(
@@ -89,7 +89,7 @@ class InterviewEvaluationPort(
                 competencyName = main.competencyName,
                 exchanges = ordered.map { q ->
                     val a = answerOf[q.id]
-                    Exchange(q.id, q.followUpIndex, q.text, a?.textMasked, a?.skipped ?: false, a?.timedOut ?: false)
+                    Exchange(a?.id, q.id, q.followUpIndex, q.text, a?.textMasked, a?.skipped ?: false, a?.timedOut ?: false)
                 },
             )
         }

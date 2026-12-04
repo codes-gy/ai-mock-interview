@@ -1,5 +1,6 @@
 package com.mockinterview.interview.application
 
+import com.mockinterview.analysis.application.AnswerMetricsService
 import com.mockinterview.auth.application.CurrentUser
 import com.mockinterview.auth.application.ownedBy
 import com.mockinterview.common.async.BackgroundJobs
@@ -121,6 +122,7 @@ class InterviewService(
     private val questionSets: QuestionSetService,
     private val credits: CreditService,
     private val masking: PiiMaskingService,
+    private val answerMetrics: AnswerMetricsService,
     private val lifecycle: InterviewLifecycle,
     private val questionGenerator: InterviewQuestionGenerator,
     private val followUpGenerator: FollowUpQuestionGenerator,
@@ -207,7 +209,8 @@ class InterviewService(
             val skipped = rules.isSkip(command.text)
             val timedOut = rules.isTimedOut(checkNotNull(question.askedAt), now)
             val text = if (skipped) "" else masking.mask(command.text.trim())
-            store.insertAnswer(id, question.id, text, skipped, timedOut, now, key) ?: throw alreadyAnswered()
+            val answerId = store.insertAnswer(id, question.id, text, skipped, timedOut, now, key) ?: throw alreadyAnswered()
+            if (!skipped) answerMetrics.record(answerId, text) // 답변 분석 지표 (REQ-ANA, 마스킹본으로 계산)
 
             when (val step = rules.nextStep(question.followUpIndex, skipped, interview.isLastMainQuestion(question))) {
                 NextStep.FOLLOW_UP -> {

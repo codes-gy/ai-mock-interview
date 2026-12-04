@@ -49,6 +49,10 @@ class EvaluationIntegrationTest : IntegrationTest() {
     @Autowired lateinit var hub: UserEventHub
     @Autowired lateinit var recovery: StaleJobRecovery
 
+    /** 가짜 LLM은 모든 테스트 클래스가 공유하므로 시작할 때도 비운다 (앞 클래스가 남긴 요청 기록이 섞이지 않게) */
+    @org.junit.jupiter.api.BeforeEach
+    fun resetFake() = fake.reset()
+
     @AfterEach
     fun cleanUp() {
         fake.reset()
@@ -109,7 +113,8 @@ class EvaluationIntegrationTest : IntegrationTest() {
         q1["improvedAnswer"].stringValue().isNotBlank() shouldBe true
         q1["followUps"].size() shouldBe 2
         report["questions"].size() shouldBe 3
-        report["answerMetrics"].isNull shouldBe true // 답변 분석 지표는 #15에서 채운다
+        report["answerMetrics"]["answerCount"].intValue() shouldBe 9 // 답변 분석 지표 요약 (REQ-ANA, #15): 본 질문 3개와 꼬리 질문 6개
+        q1["metrics"]["charCount"].intValue() shouldBe q1["answer"].stringValue().count { !it.isWhitespace() }
     }
 
     @Test
