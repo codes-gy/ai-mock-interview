@@ -66,7 +66,7 @@ AI 모의면접 플랫폼. 채용 공고와 이력서로 맞춤 질문을 만들
 4. 커밋에 `Co-Authored-By` 줄을, PR 본문에 "Generated with Claude Code" 줄을 붙이지 않는다.
 5. 굵은 글씨를 남발하지 않는다. 상투적인 표현 없이 사람이 쓴 것처럼 담백하게 쓴다.
 
-새로 쓰거나 고친 파일은 커밋 전에 `python scripts/text/plain_text.py check <파일...>`로 확인한다. `scripts/verify.sh`와 CI(contract 잡)도 저장소 전체와 PR 제목, 커밋 메시지를 검사하고, 위반이 있으면 병합이 막힌다. 이미 적용된 DB 마이그레이션은 Flyway 체크섬 때문에 고치지 않으므로 검사에서 뺀다.
+새로 쓰거나 고친 파일은 커밋 전에 `python scripts/text/plain_text.py check <파일...>`로 확인한다. `scripts/verify.sh`와 CI(frontend 잡)도 저장소 전체와 PR 제목, 커밋 메시지를 검사하고, 위반이 있으면 병합이 막힌다. 이미 적용된 DB 마이그레이션은 Flyway 체크섬 때문에 고치지 않으므로 검사에서 뺀다.
 
 ## 실패했을 때
 
