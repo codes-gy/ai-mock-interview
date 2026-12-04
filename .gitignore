@@ -41,3 +41,6 @@ frontend/next-env.d.ts
 
 # k6 결과 (scripts/load.sh)
 load/results/
+
+# scripts/run-local.sh 로그
+.local/

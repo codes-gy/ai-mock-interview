@@ -58,6 +58,16 @@
 | DB | PostgreSQL 17 (`postgres:17-alpine`, Docker) |
 | 테스트 | JUnit 5, Kotest 6.2.7, MockK 1.14.13, ArchUnit 1.5.1, Testcontainers, Vitest 5.1, MSW 3, Playwright 1.65.2, PIT 1.30.2, k6 1.0.0 |
 
+한 번에 띄우려면 `scripts/run-local.sh`를 쓴다. DB, 백엔드, 프론트를 차례로 띄우고 Ctrl+C로 함께 내린다.
+
+```bash
+scripts/run-local.sh            # 가짜 AI (비용 없음)
+scripts/run-local.sh --real     # 실제 Claude API. ANTHROPIC_API_KEY 환경변수가 필요하고 사용한 만큼 요금이 나간다
+scripts/run-local.sh --reset    # DB를 지우고 새로 시작
+```
+
+따로 띄우려면 아래 순서를 따른다.
+
 ```bash
 # 1. DB (포트 5433)
 docker compose up -d --wait db
