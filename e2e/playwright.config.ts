@@ -18,5 +18,10 @@ export default defineConfig({
     screenshot: "only-on-failure",
     locale: "ko-KR",
   },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  // 가짜 LLM 시나리오는 서버 전체에 걸린다. 시나리오를 바꾸는 파일끼리 동시에 돌면 서로의 LLM 호출이 시나리오를 소비하므로,
+  // 면접 시나리오(interview.spec.ts)는 다른 테스트가 모두 끝난 뒤에 따로 돈다
+  projects: [
+    { name: "chromium", use: { ...devices["Desktop Chrome"] }, testIgnore: /interview\.spec\.ts/ },
+    { name: "chromium-interview", use: { ...devices["Desktop Chrome"] }, testMatch: /interview\.spec\.ts/, dependencies: ["chromium"] },
+  ],
 });

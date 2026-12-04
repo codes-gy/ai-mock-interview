@@ -141,6 +141,23 @@
 - 재검증: 이 작업 폴더와 `git worktree add`로 만든 임시 작업 폴더에서 동시에 `scripts/e2e.sh`를 실행해 둘 다 15개 통과(프로젝트와 포트가 서로 다름, 같은 시각 다른 워커의 Testcontainers DB도 그대로). DB 포트를 미리 차지해 두면 1초 안에 "DB 포트 25415 을(를) 이미 다른 프로세스가 쓰고 있습니다"로 멈추고 컨테이너를 만들지 않았다
 - 배운 점: 병렬 에이전트 환경에서는 공유 자원(컨테이너 이름, 볼륨, 포트)이 고정값이면 결함이 된다. 작업 폴더에서 이름을 만들어 나눈다
 
+### 사례 15: [결함 주입 FI-2] 꼬리 질문 상한 비교를 `<`에서 `<=`로 바꿈
+- Issue: #9
+- 주입: `interview.domain.InterviewRules.nextStep`의 `answeredFollowUpIndex < maxFollowUps`를 `<=`로 바꿨다(꼬리 질문 3회 생성)
+- 결과: 단위 테스트 3개와 통합 테스트 2개가 실패했다
+  - `InterviewRulesTest` "REQ-ITV-03 꼬리 질문은 질문당 최대 2회, 두 번째 꼬리 질문에 답하면 3회째는 만들지 않고 다음 질문으로 간다": expected `NEXT_QUESTION` but was `FOLLOW_UP`
+  - 같은 파일의 "마지막 질문의 두 번째 꼬리 질문에 답하면 면접을 끝낸다"(expected `COMPLETE`), "꼬리 질문 상한을 0으로 두면 꼬리 질문 없이 진행한다"(expected `NEXT_QUESTION`)
+  - `InterviewFlowIntegrationTest` "REQ-ITV-03 꼬리 질문은 질문당 2회까지만 만들고 ..."(현재 위치가 (2, 0)이 아니라 (1, 3)), "REQ-ITV-07 마지막 질문에 답하면 COMPLETED가 되고 ..."(9번 답해도 진행 중)
+- 되돌린 뒤 모두 통과. 결함 주입 PR은 따로 만들지 않고 로컬에서 예행했다
+
+### 사례 16: [실제 결함] 면접을 시작한 뒤 시작 화면으로 돌아오면 "시작하는 중"에서 멈춤
+- Issue: #9
+- 발견: E2E S2(질문 생성 실패 후 "다시 시작하기")가 `getByRole('button', { name: '면접 시작' })`을 찾지 못하고 30초 타임아웃으로 실패했다. 스크린샷의 버튼은 비활성화된 "시작하는 중…"이었다
+- 분석: 이 프로젝트의 Next.js 16.5는 `cacheComponents`가 켜져 있어 떠난 화면을 언마운트하지 않고 React `<Activity>`로 숨긴다(`node_modules/next/dist/docs`의 Preserving UI state). 시작 성공 후 `router.push`로 떠날 때 `pending=true`가 그대로 남았고, 같은 화면으로 돌아오자 그 상태가 다시 보였다. 숨겨진 화면이 DOM에 남으므로 고정 `id`(`answer` 등)도 여러 화면에서 겹칠 수 있다
+- 수정: 문서가 권하는 대로 `useLayoutEffect` 정리 함수에서 제출 중 상태와 오류를 초기화하고, 폼 요소 id는 `useId`로 만든다. `<Activity mode="hidden">`에서 다시 보이게 하는 단위 테스트를 추가했다(정리 함수를 빼면 실패함을 확인)
+- 함께 찾은 것: 가짜 LLM 시나리오는 서버 전체에 걸려서, 시나리오를 바꾸는 E2E 파일(공고, 면접)이 동시에 돌면 서로의 LLM 호출이 시나리오 횟수를 소비해 공고 S1이 실패했다. 면접 E2E를 별도 Playwright 프로젝트로 나눠 다른 테스트가 끝난 뒤에 돌게 했다
+- 배운 점: 이 Next.js에서는 "화면을 떠나면 상태가 사라진다"고 가정하지 않는다. 다른 공고 화면(`JobPostingForm` 등)도 같은 패턴이므로 확인이 필요하다
+
 ## 재사용 사례
 
 ## 자동화 실행 결과
