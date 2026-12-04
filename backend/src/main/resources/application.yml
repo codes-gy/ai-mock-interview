@@ -91,6 +91,10 @@ app:
   demo:
     enabled: ${DEMO_ACCOUNT_ENABLED:false}
     email: demo@mock-interview.app
+  # 개인정보 파기 (REQ-RET-01, 04). 보관 기간 30일은 privacy.domain.RetentionPolicy에 있다
+  retention:
+    purge-interval: 1h          # 이력서 원본 파기 작업 주기
+    purge-initial-delay: 1m
   # 이용권 정책 값 (기획서 7장, REQ-AUTH-01, REQ-CRD-03)
   credit:
     signup-grant: 3       # 가입 시 무료 이용권

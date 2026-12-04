@@ -951,6 +951,46 @@
         ],
         "type": "object"
       },
+      "PurgeRunView": {
+        "properties": {
+          "deletedCount": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "finishedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "startedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "targetCount": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "trigger": {
+            "enum": [
+              "SCHEDULED",
+              "MANUAL"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "deletedCount",
+          "finishedAt",
+          "id",
+          "startedAt",
+          "targetCount",
+          "trigger"
+        ],
+        "type": "object"
+      },
       "QuestionFeedbackView": {
         "properties": {
           "answer": {
@@ -1469,6 +1509,49 @@
         ]
       }
     },
+    "/api/admin/purge-runs": {
+      "get": {
+        "operationId": "recent",
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PurgeRunView"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "최근 파기 작업 실행 기록 20건 (최신순)",
+        "tags": [
+          "admin-purge-controller"
+        ]
+      },
+      "post": {
+        "operationId": "run",
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurgeRunView"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "이력서 원본 파기 작업을 지금 실행 (REQ-RET-04). 결과(대상 건수, 삭제 건수)를 돌려주고 기록한다",
+        "tags": [
+          "admin-purge-controller"
+        ]
+      }
+    },
     "/api/auth/demo": {
       "post": {
         "operationId": "demo",
@@ -1740,6 +1823,29 @@
       }
     },
     "/api/interviews/{id}": {
+      "delete": {
+        "operationId": "delete_2",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "summary": "면접 기록 삭제 (REQ-RET-03). 질문, 답변, 평가, 리포트도 함께 지운다. 진행 중이면 409(먼저 포기), 남의 면접은 404",
+        "tags": [
+          "interview-controller"
+        ]
+      },
       "get": {
         "operationId": "get_2",
         "parameters": [
@@ -2061,6 +2167,19 @@
       }
     },
     "/api/me": {
+      "delete": {
+        "description": "데모 계정은 403 FORBIDDEN. 탈퇴 뒤에는 같은 쿠키로 어떤 API도 쓸 수 없다",
+        "operationId": "withdraw",
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "summary": "회원 탈퇴 (REQ-RET-02). 내 데이터를 모두 지우고 이용권 원장은 익명화해 남긴다. 로그인 쿠키도 지운다",
+        "tags": [
+          "me-controller"
+        ]
+      },
       "get": {
         "operationId": "me",
         "responses": {
@@ -2078,6 +2197,21 @@
         "summary": "내 정보 (REQ-AUTH-02)",
         "tags": [
           "me-controller"
+        ]
+      }
+    },
+    "/api/me/data": {
+      "delete": {
+        "description": "진행 중인 면접이 있으면 409 INVALID_STATE (먼저 끝내거나 포기)",
+        "operationId": "deleteAll",
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "summary": "내 데이터 삭제 (REQ-RET-03). 이력서, 공고, 면접 기록을 모두 지운다. 계정과 이용권은 남는다",
+        "tags": [
+          "user-data-controller"
         ]
       }
     },

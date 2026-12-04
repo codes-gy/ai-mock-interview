@@ -40,6 +40,9 @@ export function Dashboard() {
             <Link href="/resumes" className="font-semibold underline">
               이력서
             </Link>
+            <Link href="/settings" className="font-semibold underline">
+              설정
+            </Link>
             <Link href="/interviews/new" className="font-semibold underline">
               면접 시작
             </Link>

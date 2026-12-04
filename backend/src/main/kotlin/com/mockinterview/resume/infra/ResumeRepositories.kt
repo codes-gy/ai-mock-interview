@@ -15,6 +15,11 @@ import java.time.ZoneOffset
 
 interface ResumeRepository : JpaRepository<Resume, Long> {
 
+    /** 데이터 삭제: 원본, 경험, 부족 역량 분석은 외래 키로 함께 지워진다 */
+    @org.springframework.data.jpa.repository.Modifying
+    @Query(value = "DELETE FROM resumes WHERE user_id = :userId", nativeQuery = true)
+    fun deleteAllByUser(@Param("userId") userId: Long): Int
+
     /** 목록은 원본 파일(최대 5MB)을 읽지 않도록 필요한 열만 꺼낸다 */
     @Query(
         """

@@ -188,6 +188,12 @@
 - 수정: 요청 기록을 확인하는 클래스는 시작할 때도 비우고, 새 클래스도 끝날 때 비운다. 기대값은 바꾸지 않았다
 - 배운 점: 공유 빈의 상태를 확인하는 테스트는 앞 테스트가 정리했다고 가정하지 않고 스스로 시작 상태를 만든다 (테스트 전략 1장 "테스트는 서로 독립적이다")
 
+### 사례 21: [결함 주입] FI-5 파기 기준을 하루 일찍 지우도록 바꿈
+- Issue: #17
+- 주입: `RetentionPolicy.isOriginalExpired`의 비교 `toDays() > LAST_RETAINED_DAY`를 `>=`로 바꿈(29일째부터 파기, 하루 일찍 삭제)
+- 결과: 단위 `RetentionPolicyTest` 5개 중 2개("29일 23시 59분 59초까지는 원본을 보관한다", "29일 정각은 아직 보관한다")와 통합 `ResumePurgeIntegrationTest`의 경계 테스트("29일 23시 59분 59초에는 원본이 남고 30일 정각에 지워진다")가 실패. 하루 일찍 지운 원본을 경계 테스트가 잡았다
+- 되돌린 뒤 모두 통과
+
 ## 결함 주입 실험 결과 (Issue #22)
 
 테스트 전략 6장의 결함을 하나씩 넣은 PR을 main 기준으로 만들고, CI가 실패해 브랜치 보호 규칙이 병합을 막는지 확인했다. 결함 주입 PR은 결과를 코멘트로 남기고 병합하지 않고 닫았다. 브랜치(`fault/fi-<번호>`)는 기록을 위해 남겼다. 2026-12-06, main `82e4ce1` 기준.
@@ -198,7 +204,7 @@
 | FI-2 | 꼬리 질문 상한 `<`를 `<=`로 | [#59](https://github.com/codes-gy/ai-mock-interview/pull/59) | [47315675710](https://github.com/codes-gy/ai-mock-interview/actions/runs/47315675710) | backend (단위), e2e | 단위 3 / 657, E2E 1 | `InterviewRulesTest` REQ-ITV-03 두 번째 꼬리 질문 뒤 3회째 없이 다음 질문 (`NEXT_QUESTION`, `FOLLOW_UP`) | BLOCKED | 사례 15 |
 | FI-3 | 출력 스키마와 채점 파서가 `"4점"`을 4로 받음 | [#60](https://github.com/codes-gy/ai-mock-interview/pull/60) | [47315749301](https://github.com/codes-gy/ai-mock-interview/actions/runs/47315749301) | backend (단위) | 단위 4 / 657 | `LlmTasksTest`, `OutputSchemaTest` REQ-LLM-03 문자열 점수 거부 (거부 사유 있음, 없음) | BLOCKED | 사례 17 |
 | FI-4 | LLM 입력 필터에서 마스킹 호출 누락 | [#61](https://github.com/codes-gy/ai-mock-interview/pull/61) | [47315821055](https://github.com/codes-gy/ai-mock-interview/actions/runs/47315821055) | backend (단위) | 단위 1 / 657 | `PiiMaskingInputFilterTest` REQ-PII-01 데이터 영역의 텍스트를 가림 (마스킹본, 원문) | BLOCKED | 위 "결함 주입 FI-4" 절 |
-| FI-5 | 파기 기준 `>`를 `>=`로 | 진행 안 함 | | | | 파기 모듈(#17) 병합 후 | | |
+| FI-5 | 파기 기준 `>`를 `>=`로 | 결함 주입 PR은 아직 없음 | | | 예행(로컬): 단위 2 / 5, 통합 1 / 8 | `RetentionPolicyTest` 29일 정각은 아직 보관 (false, true) | | 사례 21 |
 | FI-6 | 공유 링크 만료 검사 누락 | 진행 안 함 | | | | 공유 링크 모듈(#18) 병합 후 | | |
 
 관찰

@@ -1,6 +1,7 @@
 package com.mockinterview.common.config
 
 import com.mockinterview.auth.api.AccessTokenAuthenticationFilter
+import com.mockinterview.auth.application.ActiveUserChecker
 import com.mockinterview.auth.infra.JwtAccessTokenCodec
 import com.mockinterview.common.error.ErrorCode
 import com.mockinterview.common.error.GlobalExceptionHandler
@@ -32,6 +33,7 @@ class SecurityConfig {
         http: HttpSecurity,
         jsonMapper: JsonMapper,
         accessTokens: JwtAccessTokenCodec,
+        activeUsers: ActiveUserChecker,
         @Value("\${app.frontend-origin}") frontendOrigin: String,
     ): SecurityFilterChain {
         val writeProblem = { request: HttpServletRequest, response: HttpServletResponse, code: ErrorCode ->
@@ -47,7 +49,7 @@ class SecurityConfig {
             .csrf { it.disable() }
             .sessionManagement { it.sessionCreationPolicy(SessionCreationPolicy.STATELESS) }
             .addFilterBefore(originCheck, UsernamePasswordAuthenticationFilter::class.java)
-            .addFilterAfter(AccessTokenAuthenticationFilter(accessTokens), OriginCheckFilter::class.java)
+            .addFilterAfter(AccessTokenAuthenticationFilter(accessTokens, activeUsers), OriginCheckFilter::class.java)
             .authorizeHttpRequests {
                 // SSE 등 비동기 응답이 끝날 때의 재디스패치는 이미 인증을 통과한 요청이다 (ADR-012)
                 it.dispatcherTypeMatchers(DispatcherType.ASYNC).permitAll()

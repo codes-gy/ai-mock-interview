@@ -105,7 +105,7 @@ class ResumeIntegrationTest : IntegrationTest() {
         body["maskedText"].stringValue() shouldNotContain phone
         body["maskedText"].stringValue() shouldNotContain "박민수"
         body.has("originalText") shouldBe false
-        jdbc.queryForObject("SELECT original_text FROM resumes WHERE id = ?", String::class.java, id) shouldContain phone
+        jdbc.queryForObject("SELECT original_text FROM resume_originals WHERE resume_id = ?", String::class.java, id) shouldContain phone
         response.getHeader("Location") shouldBe "/api/resumes/$id"
     }
 
@@ -122,7 +122,7 @@ class ResumeIntegrationTest : IntegrationTest() {
         body["fileName"].stringValue() shouldBe "my-resume.pdf"
         body["title"].stringValue() shouldBe "my-resume.pdf"
         body["maskedText"].stringValue() shouldContain "Built a payment system"
-        jdbc.queryForObject("SELECT octet_length(original_file) FROM resumes", Int::class.java) shouldBe pdf.size
+        jdbc.queryForObject("SELECT octet_length(original_file) FROM resume_originals", Int::class.java) shouldBe pdf.size
     }
 
     @Test
