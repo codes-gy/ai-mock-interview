@@ -2,13 +2,13 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { Dashboard } from "@/features/auth/Dashboard";
+import { AppHeader } from "@/features/layout/AppHeader";
 import { problem, TEST_ME } from "@/test/msw/handlers";
 import { server } from "@/test/msw/server";
 import { CreditsView } from "./CreditsView";
 
 const router = { replace: vi.fn(), push: vi.fn() };
-vi.mock("next/navigation", () => ({ useRouter: () => router }));
+vi.mock("next/navigation", () => ({ useRouter: () => router, usePathname: () => "/dashboard" }));
 
 /** 형식만 맞춘 가짜 내역 (시간순) */
 const LEDGER = {
@@ -75,10 +75,11 @@ describe("이용권 화면", () => {
   });
 });
 
-describe("대시보드 잔액 표시", () => {
-  it("[REQ-CRD-01] 대시보드에 남은 이용권 수와 이용권 화면 링크를 보여 준다", async () => {
+// 잔액 표시는 대시보드에서 모든 화면의 공통 머리말로 옮겼다 (Issue #81)
+describe("머리말 잔액 표시", () => {
+  it("[REQ-CRD-01] 공통 머리말에 남은 이용권 수와 이용권 화면 링크를 보여 준다", async () => {
     server.use(http.get("*/api/me", () => HttpResponse.json({ ...TEST_ME, creditBalance: 2 })));
-    render(<Dashboard />);
+    render(<AppHeader />);
 
     const link = await screen.findByRole("link", { name: /이용권 2개/ });
     expect(link).toHaveAttribute("href", "/credits");

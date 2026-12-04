@@ -4,13 +4,14 @@ import { http, HttpResponse } from "msw";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { problem, TEST_ME } from "@/test/msw/handlers";
 import { server } from "@/test/msw/server";
+import { AppHeader } from "@/features/layout/AppHeader";
 import { Dashboard } from "./Dashboard";
 import { DemoLoginButton } from "./DemoLoginButton";
 import { RedirectIfAuthenticated } from "./RequireAuth";
 import { AUTH_MESSAGES } from "./session";
 
 const router = { replace: vi.fn(), push: vi.fn() };
-vi.mock("next/navigation", () => ({ useRouter: () => router }));
+vi.mock("next/navigation", () => ({ useRouter: () => router, usePathname: () => "/dashboard" }));
 
 beforeEach(() => {
   router.replace.mockReset();
@@ -53,13 +54,14 @@ describe("로그인 여부에 따른 이동", () => {
     expect(router.replace).not.toHaveBeenCalled();
   });
 
-  it("[REQ-AUTH-02] 로그아웃하면 로그아웃 API를 부르고 로그인 화면으로 보낸다", async () => {
+  // 로그아웃 버튼은 대시보드에서 모든 화면의 공통 머리말로 옮겼다 (Issue #81)
+  it("[REQ-AUTH-02] 공통 머리말에서 로그아웃하면 로그아웃 API를 부르고 로그인 화면으로 보낸다", async () => {
     let loggedOut = false;
     server.use(
       http.get("*/api/me", () => HttpResponse.json(TEST_ME)),
       http.post("*/api/auth/logout", () => ((loggedOut = true), new HttpResponse(null, { status: 204 }))),
     );
-    render(<Dashboard />);
+    render(<AppHeader />);
 
     await userEvent.setup().click(await screen.findByRole("button", { name: "로그아웃" }));
 

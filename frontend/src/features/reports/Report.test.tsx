@@ -81,6 +81,16 @@ afterEach(() => {
 });
 
 describe("리포트", () => {
+  it("[REQ-EVAL-04][REQ-SHR-01] 결과(등급과 총점)를 먼저 보여 주고 공유 링크 관리는 그 아래에 둔다", async () => {
+    server.use(http.get("*/api/interviews/5/share-links", () => HttpResponse.json([])));
+    serve(report());
+    render(<ReportPage id={5} />);
+
+    const grade = await screen.findByLabelText("등급");
+    const share = await screen.findByRole("heading", { name: "리포트 공유" });
+    expect(grade.compareDocumentPosition(share) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it("[REQ-EVAL-02][REQ-EVAL-03][REQ-EVAL-04] 총점, 등급, 역량별 점수, 강점과 약점, 질문별 피드백을 보여 준다", async () => {
     serve(report());
     render(<ReportPage id={5} />);

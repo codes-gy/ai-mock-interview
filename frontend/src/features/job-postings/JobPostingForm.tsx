@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { type FormEvent, useState } from "react";
 import { RequireAuth } from "@/features/auth/RequireAuth";
 import { toUserMessage } from "@/lib/errors";
+import { SAMPLE_JOB_POSTING } from "@/features/demo/samples";
 import { registerJobPosting } from "./api";
 import {
   countChars,
@@ -62,7 +63,22 @@ function FormContent() {
         <Link href="/job-postings" className="text-sm text-zinc-500 underline">
           공고 목록
         </Link>
-        <h1 className="text-2xl font-bold">공고 등록</h1>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h1 className="text-2xl font-bold">공고 등록</h1>
+          <button
+            type="button"
+            onClick={() => {
+              setRawText(SAMPLE_JOB_POSTING.rawText);
+              setJobRole(SAMPLE_JOB_POSTING.jobRole);
+              setYears(SAMPLE_JOB_POSTING.years);
+              setErrors({});
+            }}
+            className="rounded-lg border border-zinc-300 px-3 py-1.5 text-sm hover:bg-zinc-50 dark:border-zinc-700 dark:hover:bg-zinc-900"
+          >
+            예시 공고 채우기
+          </button>
+        </div>
+        <p className="text-sm text-zinc-500">공고가 없으면 가상의 회사로 만든 예시 공고로 바로 시작할 수 있습니다.</p>
       </header>
       <form noValidate onSubmit={onSubmit} aria-label="공고 등록" className="flex flex-col gap-5">
         <div className="flex flex-col gap-1">

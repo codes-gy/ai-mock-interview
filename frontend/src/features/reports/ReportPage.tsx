@@ -94,8 +94,9 @@ function ReportContent({ id }: { id: number }) {
 
       {report.status === "EVALUATED" && (
         <>
-          <ShareLinks interviewId={id} />
           <ReportBody report={report} feedbackOf={feedback.display} />
+          {/* 결과를 먼저 보여 주고 공유는 그 아래에 둔다 */}
+          <ShareLinks interviewId={id} />
         </>
       )}
     </main>

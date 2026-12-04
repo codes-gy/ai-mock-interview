@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { type FormEvent, useState } from "react";
 import { RequireAuth } from "@/features/auth/RequireAuth";
 import { toUserMessage } from "@/lib/errors";
+import { SAMPLE_RESUME } from "@/features/demo/samples";
 import { uploadResume } from "./api";
 import { countChars, MAX_FILE_BYTES, TEXT_MAX_LENGTH, validateFile, validateText } from "./validation";
 
@@ -60,7 +61,20 @@ function FormContent() {
         <Link href="/resumes" className="text-sm text-zinc-500 underline">
           이력서 목록
         </Link>
-        <h1 className="text-2xl font-bold">이력서 등록</h1>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h1 className="text-2xl font-bold">이력서 등록</h1>
+          <button
+            type="button"
+            onClick={() => {
+              choose("text");
+              setText(SAMPLE_RESUME.text);
+              setTitle(SAMPLE_RESUME.title);
+            }}
+            className="rounded-lg border border-zinc-300 px-3 py-1.5 text-sm hover:bg-zinc-50 dark:border-zinc-700 dark:hover:bg-zinc-900"
+          >
+            예시 이력서 채우기
+          </button>
+        </div>
         <p className="text-sm text-zinc-500">연락처, 이메일, 주민번호, 주소, 이름 항목은 가려서 저장하고 AI에도 가린 내용만 보냅니다.</p>
       </header>
       <form noValidate onSubmit={onSubmit} aria-label="이력서 등록" className="flex flex-col gap-5">
