@@ -88,3 +88,11 @@ app:
   credit:
     signup-grant: 3       # 가입 시 무료 이용권
     interview-cost: 1     # 면접 1회 차감
+  # 면접 정책 값 (기획서 7장, REQ-ITV-03, 04, 06, REQ-LLM-06)
+  interview:
+    max-follow-ups: 2             # 꼬리 질문: 질문당 최대 횟수
+    answer-time-limit: 180s       # 답변 제한 시간 (서버 시각 기준, 정각까지 정상)
+    max-answer-length: 3000       # 답변 최대 길이 (글자)
+    expire-after: 24h             # 마지막 활동 후 만료
+    daily-start-limit: 10         # 사용자당 하루 면접 시작 상한
+    daily-limit-zone: Asia/Seoul  # 하루 시작 상한의 날짜 기준 (한국 시간 자정)

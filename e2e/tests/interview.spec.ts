@@ -1,0 +1,100 @@
+import { expect, type Page, test } from "@playwright/test";
+
+/**
+ * S1 면접 부분: 공고 등록 후 면접을 시작해 질문과 꼬리 질문에 답하고 완료까지 (가짜 LLM).
+ * S2: 질문 생성이 끝내 실패하면 실패 안내를 보여 주고 이용권은 원래대로 돌아온다.
+ * 개인정보는 형식만 맞춘 가짜 값이다.
+ */
+const PASSWORD = "e2e-password-1234";
+const SCENARIO_PATH = "/api/test-support/llm/scenario";
+const POSTING =
+  "백엔드 개발자를 찾습니다. Kotlin과 Spring Boot로 대규모 트래픽을 처리한 경험이 있는 분, " +
+  "장애 대응과 성능 개선 경험, 다른 직군과 협업하며 문제를 해결한 경험을 중요하게 봅니다.";
+const ANSWER = "주문 서비스의 응답 지연을 줄이려고 캐시를 도입했고, 평균 응답 시간을 40% 줄였습니다.";
+
+// 가짜 LLM 시나리오는 서버 전체에 적용되므로 이 파일의 테스트는 차례로 실행한다
+test.describe.configure({ mode: "serial" });
+
+async function signupWithPosting(page: Page, prefix: string) {
+  await page.goto("/signup");
+  await page.getByLabel("이메일").fill(`e2e+${prefix}-${crypto.randomUUID()}@example.test`);
+  await page.getByLabel("비밀번호").fill(PASSWORD);
+  await page.getByRole("button", { name: "가입하기", exact: true }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+
+  await page.goto("/job-postings/new");
+  await page.getByLabel("공고 본문").fill(POSTING);
+  await page.getByRole("button", { name: "등록하고 역량 분석" }).click();
+  await expect(page.getByRole("list", { name: "요구 역량" })).toBeVisible();
+}
+
+async function creditBalance(page: Page): Promise<number> {
+  const me = await page.request.get("/api/me");
+  return (await me.json()).creditBalance as number;
+}
+
+test.describe("면접", () => {
+  test.afterEach(async ({ request }) => {
+    await request.delete(SCENARIO_PATH);
+  });
+
+  test("[S1][REQ-ITV-01][REQ-ITV-02][REQ-ITV-03][REQ-ITV-07] 면접을 시작해 질문과 꼬리 질문에 답하고 완료한다", async ({ page }) => {
+    await signupWithPosting(page, "itv");
+    expect(await creditBalance(page)).toBe(3);
+
+    await page.goto("/dashboard");
+    await page.getByRole("link", { name: "면접 시작" }).click();
+    await expect(page).toHaveURL(/\/interviews\/new$/);
+    await page.getByLabel("질문 수").fill("3");
+    await page.getByRole("button", { name: "면접 시작" }).click();
+    await expect(page).toHaveURL(/\/interviews\/\d+$/);
+    expect(await creditBalance(page)).toBe(2);
+
+    // 첫 질문 (본 질문 1)
+    await expect(page.getByText(/질문 1 \/ 3/)).toBeVisible();
+    await expect(page.getByLabel("남은 시간")).toContainText(/[0-3]:\d\d/);
+    await page.getByLabel("답변").fill(ANSWER);
+    await page.getByRole("button", { name: "답변 제출" }).click();
+
+    // 답변을 바탕으로 만든 꼬리 질문 2개
+    await expect(page.getByText("꼬리 질문 1")).toBeVisible();
+    await page.getByLabel("답변").fill("제가 캐시 설계와 적용을 맡았고 장애 없이 배포했습니다.");
+    await page.getByRole("button", { name: "답변 제출" }).click();
+    await expect(page.getByText("꼬리 질문 2")).toBeVisible();
+
+    // 새로고침해도 같은 질문에서 이어진다 (REQ-ITV-06)
+    await page.reload();
+    await expect(page.getByText("꼬리 질문 2")).toBeVisible();
+    await page.getByLabel("답변").fill("응답 시간 지표를 대시보드로 공유했습니다.");
+    await page.getByRole("button", { name: "답변 제출" }).click();
+
+    // 꼬리 질문 2회 뒤에는 다음 본 질문 (3회째 없음)
+    await expect(page.getByText(/질문 2 \/ 3/)).toBeVisible();
+    await expect(page.getByText(/꼬리 질문/)).toHaveCount(0);
+    await page.getByRole("button", { name: "건너뛰기" }).click();
+    await expect(page.getByText(/질문 3 \/ 3/)).toBeVisible();
+    await page.getByRole("button", { name: "건너뛰기" }).click();
+
+    await expect(page.getByText("면접이 끝났습니다.", { exact: false })).toBeVisible();
+    await expect(page.getByText("제출한 답변 5개")).toBeVisible();
+  });
+
+  test("[S2][REQ-LLM-04][REQ-CRD-04] 질문 생성이 끝내 실패하면 실패 안내를 보여 주고 이용권은 원래대로다", async ({ page, request }) => {
+    await signupWithPosting(page, "itv-fail");
+    // 질문 생성 호출과 재시도 2회가 모두 서버 오류
+    expect((await request.put(SCENARIO_PATH, { data: { scenario: "server-error", times: 3 } })).ok()).toBe(true);
+
+    await page.goto("/interviews/new");
+    await page.getByRole("button", { name: "면접 시작" }).click();
+    await expect(page).toHaveURL(/\/interviews\/\d+$/);
+
+    await expect(page.getByText("질문을 만들지 못해 면접을 진행할 수 없습니다.")).toBeVisible();
+    await expect(page.getByText("사용한 이용권 1개를 돌려드렸습니다.")).toBeVisible();
+    expect(await creditBalance(page)).toBe(3);
+
+    // 진행 중 면접이 남지 않아 바로 다시 시작할 수 있다
+    await page.getByRole("link", { name: "다시 시작하기" }).click();
+    await page.getByRole("button", { name: "면접 시작" }).click();
+    await expect(page.getByText(/질문 1 \/ 5/)).toBeVisible();
+  });
+});

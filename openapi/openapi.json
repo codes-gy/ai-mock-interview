@@ -12,6 +12,40 @@
         ],
         "type": "object"
       },
+      "AnswerAccepted": {
+        "properties": {
+          "answerId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "interview": {
+            "$ref": "#/components/schemas/InterviewView"
+          },
+          "questionId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "skipped": {
+            "type": "boolean"
+          },
+          "submittedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "timedOut": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "answerId",
+          "interview",
+          "questionId",
+          "skipped",
+          "submittedAt",
+          "timedOut"
+        ],
+        "type": "object"
+      },
       "CompetencyView": {
         "properties": {
           "description": {
@@ -56,6 +90,56 @@
         ],
         "type": "object"
       },
+      "CurrentQuestionView": {
+        "properties": {
+          "askedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "competencyName": {
+            "type": "string"
+          },
+          "deadline": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "followUpIndex": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "remainingMillis": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "seq": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "text": {
+            "type": "string"
+          },
+          "timeLimitSeconds": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "askedAt",
+          "competencyName",
+          "deadline",
+          "followUpIndex",
+          "id",
+          "remainingMillis",
+          "seq",
+          "text",
+          "timeLimitSeconds"
+        ],
+        "type": "object"
+      },
       "InjectionWarningView": {
         "properties": {
           "blockedCount": {
@@ -65,6 +149,230 @@
         },
         "required": [
           "blockedCount"
+        ],
+        "type": "object"
+      },
+      "InterviewAccepted": {
+        "properties": {
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "questionGenerationStatus": {
+            "enum": [
+              "PENDING",
+              "DONE",
+              "FAILED"
+            ],
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "READY",
+              "IN_PROGRESS",
+              "COMPLETED",
+              "ABANDONED",
+              "EXPIRED",
+              "FAILED",
+              "EVALUATED",
+              "EVAL_FAILED"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "questionGenerationStatus",
+          "status"
+        ],
+        "type": "object"
+      },
+      "InterviewJobPostingView": {
+        "properties": {
+          "deleted": {
+            "type": "boolean"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "jobRole": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "rawText": {
+            "type": "string"
+          },
+          "yearsOfExperience": {
+            "format": "int32",
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "deleted",
+          "id",
+          "rawText"
+        ],
+        "type": "object"
+      },
+      "InterviewSummary": {
+        "properties": {
+          "endedAt": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "jobPostingId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "questionCount": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "startedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "READY",
+              "IN_PROGRESS",
+              "COMPLETED",
+              "ABANDONED",
+              "EXPIRED",
+              "FAILED",
+              "EVALUATED",
+              "EVAL_FAILED"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "jobPostingId",
+          "questionCount",
+          "startedAt",
+          "status"
+        ],
+        "type": "object"
+      },
+      "InterviewView": {
+        "properties": {
+          "answerCount": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "currentQuestion": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CurrentQuestionView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "endedAt": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "expiresAt": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "jobPosting": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/InterviewJobPostingView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "lastActivityAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "questionCount": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "questionGenerationStatus": {
+            "enum": [
+              "PENDING",
+              "DONE",
+              "FAILED"
+            ],
+            "type": "string"
+          },
+          "refunded": {
+            "type": "boolean"
+          },
+          "serverTime": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "startedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "READY",
+              "IN_PROGRESS",
+              "COMPLETED",
+              "ABANDONED",
+              "EXPIRED",
+              "FAILED",
+              "EVALUATED",
+              "EVAL_FAILED"
+            ],
+            "type": "string"
+          },
+          "step": {
+            "enum": [
+              "GENERATING_QUESTIONS",
+              "ANSWERING",
+              "GENERATING_FOLLOW_UP",
+              "ENDED"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "answerCount",
+          "id",
+          "lastActivityAt",
+          "questionCount",
+          "questionGenerationStatus",
+          "refunded",
+          "serverTime",
+          "startedAt",
+          "status",
+          "step"
         ],
         "type": "object"
       },
@@ -363,6 +671,48 @@
         },
         "type": "object"
       },
+      "StartInterviewRequest": {
+        "properties": {
+          "jobPostingId": {
+            "description": "면접에 쓸 공고 (역량 분석이 끝난 내 공고)",
+            "format": "int64",
+            "type": "integer"
+          },
+          "questionCount": {
+            "description": "본 질문 수 (선택, 기본 5)",
+            "format": "int32",
+            "maximum": 10,
+            "minimum": 3,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "jobPostingId"
+        ],
+        "type": "object"
+      },
+      "SubmitAnswerRequest": {
+        "properties": {
+          "questionId": {
+            "description": "답하는 질문 (현재 질문)",
+            "format": "int64",
+            "type": "integer"
+          },
+          "text": {
+            "description": "답변. 비어 있으면 건너뛰기로 저장한다",
+            "maxLength": 3000,
+            "type": "string"
+          }
+        },
+        "required": [
+          "questionId",
+          "text"
+        ],
+        "type": "object"
+      },
       "SystemInfoResponse": {
         "properties": {
           "llmProvider": {
@@ -577,6 +927,176 @@
         "summary": "내 작업 상태 변화 스트림 (SSE). 15초마다 heartbeat 주석을 보낸다",
         "tags": [
           "event-stream-controller"
+        ]
+      }
+    },
+    "/api/interviews": {
+      "get": {
+        "operationId": "list_1",
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/InterviewSummary"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "내 면접 목록 (최신순)",
+        "tags": [
+          "interview-controller"
+        ]
+      },
+      "post": {
+        "description": "이용권 부족 402, 진행 중 면접이 있으면 409, 하루 시작 상한(10회)을 넘으면 429",
+        "operationId": "start",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartInterviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/InterviewAccepted"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "면접 시작 (REQ-ITV-01). 이용권 1개를 차감하고 202로 응답한다. 질문은 비동기로 만든다 (상태 변화는 /api/events)",
+        "tags": [
+          "interview-controller"
+        ]
+      }
+    },
+    "/api/interviews/{id}": {
+      "get": {
+        "operationId": "get_1",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/InterviewView"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "면접 상태와 현재 질문, 남은 시간 (REQ-ITV-06 이어하기)",
+        "tags": [
+          "interview-controller"
+        ]
+      }
+    },
+    "/api/interviews/{id}/abandon": {
+      "post": {
+        "operationId": "abandon",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/InterviewView"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "면접 포기 (REQ-ITV-07). 답변 0개면 이용권을 돌려준다. 진행 중이 아니면 409",
+        "tags": [
+          "interview-controller"
+        ]
+      }
+    },
+    "/api/interviews/{id}/answers": {
+      "post": {
+        "description": "같은 Idempotency-Key로 다시 보내면 처음 결과를 돌려준다. 이미 답한 질문에 다른 키로 보내면 409 DUPLICATE, 진행 중이 아니면 409 INVALID_STATE",
+        "operationId": "submitAnswer",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "재전송을 구별하는 키 (1–100자). 같은 답변을 다시 보낼 때는 같은 값을 쓴다",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubmitAnswerRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnswerAccepted"
+                }
+              }
+            },
+            "description": "Accepted"
+          }
+        },
+        "summary": "답변 제출 (REQ-ITV-02~05). 202로 응답하고 꼬리 질문은 비동기로 만든다",
+        "tags": [
+          "interview-controller"
         ]
       }
     },

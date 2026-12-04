@@ -37,6 +37,9 @@ export function Dashboard() {
             <Link href="/job-postings" className="font-semibold underline">
               채용 공고
             </Link>
+            <Link href="/interviews/new" className="font-semibold underline">
+              면접 시작
+            </Link>
           </nav>
         </main>
       )}

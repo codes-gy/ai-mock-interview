@@ -67,6 +67,13 @@ class JobPosting(
     var analyzedAt: Instant? = null
         protected set
 
+    /** 면접에 쓴 공고를 삭제한 시각 (soft delete). 목록, 상세, 새 면접 선택에서는 숨기고 면접 화면에서는 보인다 */
+    @Column(name = "deleted_at")
+    var deletedAt: Instant? = null
+        protected set
+
+    val isDeleted: Boolean get() = deletedAt != null
+
     @OneToMany(mappedBy = "jobPosting", cascade = [CascadeType.ALL], orphanRemoval = true, fetch = FetchType.LAZY)
     @OrderBy("seq ASC")
     protected val competencyList: MutableList<Competency> = mutableListOf()
@@ -87,6 +94,10 @@ class JobPosting(
         analysisStatus = AnalysisStatus.FAILED
         analyzedAt = now.dbPrecision()
         return true
+    }
+
+    fun softDelete(now: Instant) {
+        if (deletedAt == null) deletedAt = now.dbPrecision()
     }
 
     /** 실패한 분석만 다시 요청할 수 있다 */

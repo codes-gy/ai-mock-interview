@@ -58,6 +58,24 @@ data class JobPostingDetail(
 )
 
 /**
+ * 공고를 쓰는 다른 모듈이 구현하는 포트. 면접 모듈(#9)이 구현해 "면접에 쓴 공고인지"를 알려 준다.
+ * 공고 모듈이 면접 모듈에 의존하지 않도록 방향을 뒤집는다(credit의 CreditBalanceReader와 같은 방식).
+ */
+interface JobPostingUsage {
+    fun isUsed(jobPostingId: Long): Boolean
+}
+
+/** 면접 화면에 보여 줄 공고 내용. 삭제(soft delete)한 공고도 면접에 쓴 것이면 그대로 보인다 */
+data class InterviewJobPostingView(
+    val id: Long,
+    val rawText: String,
+    val jobRole: String?,
+    val yearsOfExperience: Int?,
+    /** 사용자가 공고 목록에서 삭제했으면 true */
+    val deleted: Boolean,
+)
+
+/**
  * 공고 유스케이스 (REQ-JD-01, 02, 04). 역량 추출은 [JobPostingAnalyzer]가 작업 실행기에서 한다 (ADR-012).
  */
 @Service
@@ -66,6 +84,7 @@ class JobPostingService(
     private val jobs: BackgroundJobs,
     private val analyzer: JobPostingAnalyzer,
     private val injectionGuard: InjectionGuard,
+    private val usages: List<JobPostingUsage>,
     private val clock: Clock,
 ) {
     @Transactional
@@ -91,7 +110,7 @@ class JobPostingService(
     /** 분석이 실패한 공고를 다시 분석한다. 대기 중이거나 완료된 공고는 409 */
     @Transactional
     fun restartAnalysis(user: CurrentUser, id: Long): JobPostingAccepted {
-        val posting = postings.findByIdForUpdate(id).ownedBy(user) { it.userId }
+        val posting = postings.findByIdForUpdate(id).active().ownedBy(user) { it.userId }
         if (!posting.restartAnalysis(clock.instant())) {
             throw BusinessException(ErrorCode.INVALID_STATE, "분석에 실패한 공고만 다시 분석할 수 있습니다")
         }
@@ -102,7 +121,7 @@ class JobPostingService(
     @Transactional(readOnly = true)
     fun list(user: CurrentUser): List<JobPostingSummary> {
         val counts = postings.countCompetencies(user.id).associate { it.id to it.count.toInt() }
-        return postings.findByUserIdOrderByCreatedAtDescIdDesc(user.id).map {
+        return postings.findByUserIdAndDeletedAtIsNullOrderByCreatedAtDescIdDesc(user.id).map {
             JobPostingSummary(
                 id = it.id,
                 excerpt = excerpt(it.rawText),
@@ -117,7 +136,7 @@ class JobPostingService(
 
     @Transactional(readOnly = true)
     fun get(user: CurrentUser, id: Long): JobPostingDetail {
-        val posting = postings.findByIdOrNull(id).ownedBy(user) { it.userId }
+        val posting = postings.findByIdOrNull(id).active().ownedBy(user) { it.userId }
         return JobPostingDetail(
             id = posting.id,
             rawText = posting.rawText,
@@ -131,9 +150,14 @@ class JobPostingService(
         )
     }
 
+    /**
+     * 삭제. 면접에 쓴 공고는 목록에서만 숨기고(soft delete) 면접과 리포트에서는 계속 보이게 한다.
+     * 면접에 쓰지 않은 공고는 역량과 함께 지운다. 회원 탈퇴와 데이터 삭제(#17)는 모두 지운다.
+     */
     @Transactional
     fun delete(user: CurrentUser, id: Long) {
-        postings.delete(postings.findByIdOrNull(id).ownedBy(user) { it.userId })
+        val posting = postings.findByIdForUpdate(id).active().ownedBy(user) { it.userId }
+        if (usages.any { it.isUsed(posting.id) }) posting.softDelete(clock.instant()) else postings.delete(posting)
     }
 
     private fun accepted(posting: JobPosting) =
@@ -145,6 +169,26 @@ class JobPostingService(
      */
     private fun injectionWarning(posting: JobPosting) =
         InjectionWarningView(injectionGuard.inspect(posting.rawText).blockedCount)
+    /**
+     * 면접 시작 전 확인 (REQ-ITV-01). 내 공고가 아니거나 삭제했으면 404, 역량 분석이 끝나지 않았으면 409.
+     * 면접 시작 트랜잭션에서 부른다.
+     */
+    @Transactional(readOnly = true)
+    fun requireUsableForInterview(user: CurrentUser, id: Long) {
+        val posting = postings.findByIdOrNull(id).active().ownedBy(user) { it.userId }
+        if (posting.analysisStatus != AnalysisStatus.DONE) {
+            throw BusinessException(ErrorCode.INVALID_STATE, "역량 분석이 끝난 공고로만 면접을 시작할 수 있습니다")
+        }
+    }
+
+    /** 면접 화면용 공고 내용. 삭제(soft delete)한 공고도 돌려준다. 면접 소유자 확인은 부르는 쪽이 이미 했다 */
+    @Transactional(readOnly = true)
+    fun findForInterview(userId: Long, id: Long): InterviewJobPostingView? =
+        postings.findByIdOrNull(id)?.takeIf { it.userId == userId }?.let {
+            InterviewJobPostingView(it.id, it.rawText, it.jobRole, it.yearsOfExperience, it.isDeleted)
+        }
+
+    private fun JobPosting?.active(): JobPosting? = this?.takeUnless { it.isDeleted }
 
     /** 커밋된 뒤 작업 실행기에 제출한다. 작업 스레드에는 로그인 정보가 없으므로 호출 정보를 미리 담는다. */
     private fun submitAnalysis(user: CurrentUser, posting: JobPosting) {
