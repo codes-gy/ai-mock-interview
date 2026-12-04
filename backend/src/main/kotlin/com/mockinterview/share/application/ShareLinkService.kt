@@ -104,7 +104,7 @@ class ShareLinkService(
         if (!ShareTokens.isWellFormed(token)) throw notFound()
         val link = links.findByTokenHash(ShareTokens.hash(token)) ?: throw notFound()
         val now = clock.instant()
-        if (link.state(now) != ShareLinkState.ACTIVE) throw BusinessException(ErrorCode.SHARE_EXPIRED)
+        if (link.revokedAt != null) throw BusinessException(ErrorCode.SHARE_EXPIRED) // 결함 주입 FI-6: 만료 검사를 뺐다
         val report = evaluations.evaluatedReport(link.interviewId) ?: throw notFound()
         links.recordView(link.id, now)
         return PublicReportView(
