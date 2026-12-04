@@ -68,6 +68,7 @@ class SecurityConfig {
         val PUBLIC_PATHS = arrayOf(
             "/api/health", "/api/health/**",
             "/api/system/info",
+            "/api/public/**", // 공유 리포트 열람 (REQ-SHR-02, 토큰으로만 접근)
             "/api/auth/signup", "/api/auth/login", "/api/auth/demo", "/api/auth/refresh", "/api/auth/logout",
             "/api/docs", "/api/docs/**", "/api/openapi.json", "/api/openapi.json/**",
             "/swagger-ui/**",

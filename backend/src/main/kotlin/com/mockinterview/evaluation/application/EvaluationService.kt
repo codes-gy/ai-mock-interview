@@ -96,6 +96,20 @@ class EvaluationService(
         val interview = interviews.requireOwned(user, interviewId)
         val evaluation = evaluations.findByInterviewId(interviewId)
             ?: return if (interview.isCompleted) preparing(interviewId) else throw notReady()
+        return build(interviewId, evaluation)
+    }
+
+    /**
+     * 공유 링크(#18)용: 평가가 끝난 리포트만 돌려준다(아니면 null). 소유권 확인은 부르는 쪽(공유 토큰 확인)이 한다.
+     * 이 리포트의 텍스트는 모두 마스킹본이다(답변, LLM 피드백).
+     */
+    @Transactional(readOnly = true)
+    fun evaluatedReport(interviewId: Long): ReportView? =
+        evaluations.findByInterviewId(interviewId)
+            ?.takeIf { it.status == EvaluationStatus.EVALUATED }
+            ?.let { build(interviewId, it) }
+
+    private fun build(interviewId: Long, evaluation: com.mockinterview.evaluation.domain.Evaluation): ReportView {
         val evaluated = evaluation.status == EvaluationStatus.EVALUATED
         val resultOf = evaluation.questions.associateBy { it.seq }
         val transcript = if (evaluated) interviews.transcript(interviewId) else emptyList()
