@@ -97,8 +97,10 @@ sealed interface OutputSchema {
         }
 
         override fun validate(node: JsonNode?, path: String): List<String> {
-            if (node == null || !node.isIntegralNumber || !node.canConvertToInt()) return listOf("$path: 정수여야 합니다")
-            val value = node.intValue()
+            // 결함 주입 FI-3: 숫자로 시작하는 문자열("4점")을 그 숫자로 받아들인다
+            val lenient = node?.takeIf { it.isString }?.stringValue()?.takeWhile { it.isDigit() }?.toIntOrNull()
+            if (lenient == null && (node == null || !node.isIntegralNumber || !node.canConvertToInt())) return listOf("$path: 정수여야 합니다")
+            val value = lenient ?: node!!.intValue()
             return if (value < minimum || value > maximum) {
                 listOf("$path: 값 $value 이(가) 허용 범위 $minimum–$maximum 를 벗어났습니다")
             } else emptyList()

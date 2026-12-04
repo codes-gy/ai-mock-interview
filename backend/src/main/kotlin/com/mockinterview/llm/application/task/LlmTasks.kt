@@ -267,7 +267,8 @@ object AnswerScoringTask : LlmTask<AnswerScoringInput, AnswerScoringOutput> {
         scores = json.items("scores").map {
             QuestionScore(
                 questionNumber = it.get("questionNumber").intValue(),
-                score = it.get("score").intValue(),
+                // 결함 주입 FI-3: 문자열 점수의 앞자리 숫자를 읽는다
+                score = it.get("score").let { n -> if (n.isString) n.stringValue().takeWhile { c -> c.isDigit() }.toInt() else n.intValue() },
                 rationale = it.get("rationale").stringValue().trim(),
                 feedback = it.get("feedback").stringValue().trim(),
                 improvedAnswer = it.get("improvedAnswer").stringValue().trim(),
