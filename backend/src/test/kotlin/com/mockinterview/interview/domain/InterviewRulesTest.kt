@@ -1,5 +1,6 @@
 package com.mockinterview.interview.domain
 
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
@@ -135,5 +136,31 @@ class InterviewRulesTest {
 
         // 2026-12-06 00:00:00 KST부터는 다음 날
         rules.dayWindow(Instant.parse("2026-12-05T15:00:00Z")).start shouldBe Instant.parse("2026-12-05T15:00:00Z")
+    }
+
+    // ───────────── 정책 값 검증 (Issue #50, 살아남은 변이 보강) ─────────────
+
+    @Test
+    fun `REQ-ITV-03 꼬리 질문 상한은 0까지 허용하고 음수는 거부한다`() {
+        rules.copy(maxFollowUps = 0).maxFollowUps shouldBe 0
+        shouldThrow<IllegalArgumentException> { rules.copy(maxFollowUps = -1) }
+    }
+
+    @Test
+    fun `REQ-ITV-02 답변 최대 길이는 1자 이상이어야 한다`() {
+        rules.copy(maxAnswerLength = 1).answerViolation("가").shouldBeNull()
+        shouldThrow<IllegalArgumentException> { rules.copy(maxAnswerLength = 0) }
+    }
+
+    @Test
+    fun `REQ-LLM-06 하루 시작 상한은 1회 이상이어야 한다`() {
+        rules.copy(dailyStartLimit = 1).dailyLimitReached(startedToday = 1) shouldBe true
+        shouldThrow<IllegalArgumentException> { rules.copy(dailyStartLimit = 0) }
+    }
+
+    @Test
+    fun `REQ-ITV-02 길이를 넘으면 정책 값을 넣은 안내 문구를 돌려준다`() {
+        rules.answerViolation("가".repeat(3_001)) shouldBe "답변은 3000자 이하여야 합니다"
+        rules.copy(maxAnswerLength = 10).answerViolation("가".repeat(11)) shouldBe "답변은 10자 이하여야 합니다"
     }
 }
