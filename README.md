@@ -128,7 +128,7 @@ cd frontend && npm ci && npm run dev
 | [아키텍처 설계서](docs/02-architecture.md) | 모듈 경계, 의존 규칙, API, 데이터 모델, 배포 구성 |
 | [테스트 전략](docs/03-testing.md) | 테스트 계층, 데이터 관리, 결함 주입 계획, 커버리지, 변이와 부하 결과 |
 | [에이전트 작업 방식](docs/04-agent-workflow.md) | 작업 흐름, 실패 처리 루프, 인계 조건 |
-| [개발 기록](docs/05-dev-log.md) | 결함 사례 23개, 결함 주입 실험 |
+| [개발 기록](docs/05-dev-log.md) | 결함 사례 24개, 결함 주입 실험 |
 | [기술 결정 기록](docs/06-decisions.md) | ADR-001~013 |
 | [배포 안내](docs/07-deploy.md) | 사람이 할 일, 스모크 테스트, 롤백 |
 | [요구사항-테스트 대응표](docs/08-traceability.md) | 자동 생성 |
