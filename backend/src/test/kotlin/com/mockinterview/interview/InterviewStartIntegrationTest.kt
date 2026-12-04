@@ -166,14 +166,14 @@ class InterviewStartIntegrationTest : IntegrationTest() {
     // ───────────── REQ-LLM-06 하루 시작 상한 ─────────────
 
     /** 오늘(또는 지정한 시각) 이미 시작한 면접을 직접 넣는다. 끝난 면접이라 진행 중 1개 제한에 걸리지 않는다 */
-    private fun seedStarted(uid: Long, postingId: Long, count: Int, at: Instant) = repeat(count) {
+    private fun seedStarted(uid: Long, postingId: Long, count: Int, at: Instant, status: String = "ABANDONED") = repeat(count) {
         jdbc.update(
             """
             INSERT INTO interviews (user_id, job_posting_id, status, question_count, question_generation_status,
                                     question_generation_requested_at, started_at, last_activity_at, ended_at)
-            VALUES (?, ?, 'ABANDONED', 3, 'DONE', ?, ?, ?, ?)
+            VALUES (?, ?, ?, 3, 'DONE', ?, ?, ?, ?)
             """.trimIndent(),
-            uid, postingId, Timestamp.from(at), Timestamp.from(at), Timestamp.from(at), Timestamp.from(at),
+            uid, postingId, status, Timestamp.from(at), Timestamp.from(at), Timestamp.from(at), Timestamp.from(at),
         )
     }
 
@@ -195,6 +195,33 @@ class InterviewStartIntegrationTest : IntegrationTest() {
         response.status shouldBe 429
         response.json()["code"].stringValue() shouldBe "RATE_LIMITED"
         jdbc.walletBalance(userId()) shouldBe 3
+    }
+
+    @Test
+    fun `REQ-LLM-06 시스템 실패(FAILED)한 면접은 시작 횟수에 세지 않는다 - 실패 10개가 있어도 새로 시작할 수 있다`() {
+        val (session, postingId) = ready()
+        seedStarted(userId(), postingId, 10, DEFAULT_NOW, status = "FAILED")
+
+        mockMvc.startInterview(session, postingId).status shouldBe 202
+    }
+
+    @Test
+    fun `REQ-LLM-06 실패는 빼고 포기와 만료는 센다 - 포기 5개와 만료 5개면 11번째는 429, 실패가 더 있어도 같다`() {
+        val (session, postingId) = ready()
+        seedStarted(userId(), postingId, 5, DEFAULT_NOW, status = "ABANDONED")
+        seedStarted(userId(), postingId, 5, DEFAULT_NOW, status = "EXPIRED")
+        seedStarted(userId(), postingId, 3, DEFAULT_NOW, status = "FAILED")
+
+        mockMvc.startInterview(session, postingId).status shouldBe 429
+    }
+
+    @Test
+    fun `REQ-LLM-06 실패 9개와 포기 9개면 10번째 시작은 성공한다`() {
+        val (session, postingId) = ready()
+        seedStarted(userId(), postingId, 9, DEFAULT_NOW, status = "FAILED")
+        seedStarted(userId(), postingId, 9, DEFAULT_NOW, status = "ABANDONED")
+
+        mockMvc.startInterview(session, postingId).status shouldBe 202
     }
 
     @Test

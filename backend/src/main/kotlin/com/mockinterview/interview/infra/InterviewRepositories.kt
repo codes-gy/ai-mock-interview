@@ -26,8 +26,14 @@ interface InterviewRepository : JpaRepository<Interview, Long> {
 
     fun existsByJobPostingId(jobPostingId: Long): Boolean
 
-    /** 하루 시작 상한 (REQ-LLM-06): 구간 안에 시작한 면접 수. 실패, 포기한 면접도 시작한 것으로 센다 */
-    @Query("SELECT COUNT(i) FROM Interview i WHERE i.userId = :userId AND i.startedAt >= :from AND i.startedAt < :to")
+    /**
+     * 하루 시작 상한 (REQ-LLM-06): 구간 안에 시작한 면접 수. 시스템 실패(`FAILED`)한 면접은 사용자 탓이 아니므로 세지 않고,
+     * 포기와 만료를 포함한 나머지는 센다 (사용자 결정, 기획서 REQ-LLM-06)
+     */
+    @Query(
+        "SELECT COUNT(i) FROM Interview i WHERE i.userId = :userId AND i.startedAt >= :from AND i.startedAt < :to " +
+            "AND i.status <> com.mockinterview.interview.domain.InterviewStatus.FAILED",
+    )
     fun countStartedBetween(@Param("userId") userId: Long, @Param("from") from: Instant, @Param("to") to: Instant): Long
 
     @Query("SELECT i.id FROM Interview i WHERE i.questionGenerationStatus = com.mockinterview.interview.domain.JobStatus.PENDING AND i.questionGenerationRequestedAt < :before")
