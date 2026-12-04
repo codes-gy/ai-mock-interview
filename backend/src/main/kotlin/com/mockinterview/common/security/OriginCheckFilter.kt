@@ -7,7 +7,7 @@ import jakarta.servlet.http.HttpServletResponse
 import org.springframework.web.filter.OncePerRequestFilter
 
 /**
- * CSRF 방어 (ADR-003). 상태를 바꾸는 요청(POST·PUT·PATCH·DELETE)의 `Origin`이
+ * CSRF 방어 (ADR-003). 상태를 바꾸는 요청(POST, PUT, PATCH, DELETE)의 `Origin`이
  * 허용한 프론트 출처(app.frontend-origin, 쉼표로 여러 개)와 다르면 403 FORBIDDEN.
  * `Origin`이 없는 요청은 브라우저가 보낸 다른 사이트 요청이 아니므로 통과시킨다(서버 간 호출, 테스트 도구).
  */

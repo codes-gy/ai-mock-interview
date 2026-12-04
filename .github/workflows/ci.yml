@@ -7,7 +7,7 @@ on:
     branches: [main]
   workflow_dispatch:
 
-# 같은 브랜치·PR에 새 커밋이 오면 이전 실행을 취소한다 (중복 실행 방지)
+# 같은 브랜치, PR에 새 커밋이 오면 이전 실행을 취소한다 (중복 실행 방지)
 concurrency:
   group: ci-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
@@ -49,7 +49,7 @@ jobs:
                   m, cov = int(c.get("missed")), int(c.get("covered"))
                   print(f"| {c.get('type')} | {cov / max(m + cov, 1):.1%} | {cov} / {m + cov} |")
           EOF
-      - name: 테스트·커버리지 리포트 업로드
+      - name: 테스트, 커버리지 리포트 업로드
         if: always()
         uses: actions/upload-artifact@v7
         with:
@@ -117,6 +117,22 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: 문구 규칙 (저장소 파일)
+        run: python3 scripts/text/plain_text.py repo
+      - name: 문구 규칙 (PR 제목과 커밋 메시지)
+        if: github.event_name == 'pull_request'
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          {
+            echo "$PR_TITLE"
+            git log --no-merges --format=%B "$BASE_SHA..$HEAD_SHA"
+          } > "$RUNNER_TEMP/messages.txt"
+          python3 scripts/text/plain_text.py check "$RUNNER_TEMP/messages.txt"
       - uses: actions/setup-node@v7
         with:
           node-version: "24"
@@ -169,7 +185,7 @@ jobs:
         run: scripts/e2e.sh
         env:
           CI: "true"
-      - name: Playwright 리포트·로그 업로드
+      - name: Playwright 리포트, 로그 업로드
         if: failure()
         uses: actions/upload-artifact@v7
         with:

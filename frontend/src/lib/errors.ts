@@ -1,5 +1,5 @@
 /**
- * 백엔드 오류 응답(Problem Details)의 `code` → 화면 메시지.
+ * 백엔드 오류 응답(Problem Details)의 `code`를 화면 메시지로 바꾼다.
  * 코드 목록은 docs/02-architecture.md 3.5절과 백엔드 ErrorCode를 따른다.
  */
 export const ERROR_MESSAGES = {

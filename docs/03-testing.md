@@ -2,20 +2,20 @@
 
 | 항목 | 내용 |
 |------|------|
-| 문서 버전 | v0.1 (전략) — 결과, 대응표, 커버리지는 개발 중에 채운다 |
+| 문서 버전 | v0.1 (전략): 결과, 대응표, 커버리지는 개발 중에 채운다 |
 | 작성일 | 2026-12-04 |
-| 관련 문서 | [기획서](01-spec.md) · [아키텍처 설계서](02-architecture.md) · [에이전트 작업 방식](04-agent-workflow.md) |
+| 관련 문서 | [기획서](01-spec.md), [아키텍처 설계서](02-architecture.md), [에이전트 작업 방식](04-agent-workflow.md) |
 
 ---
 
 ## 1. 원칙
 
-1. **결함을 잡는 테스트를 쓴다.** 테스트 개수나 커버리지 숫자가 목표가 아니다. "이 테스트는 어떤 잘못된 구현을 잡아내는가?"에 답할 수 없는 테스트는 쓰지 않는다.
-2. **요구사항마다 정상, 실패, 경계값을 따로 검증한다.** 기획서의 ✅ ❌ 📏 항목 하나가 테스트 하나 이상과 대응한다.
-3. **테스트 이름에 요구사항 ID를 넣는다.** 대응표를 자동으로 만들 수 있게 한다.
-4. **테스트는 서로 독립적이다.** 실행 순서와 다른 테스트의 데이터에 영향받지 않는다.
-5. **결정적으로 동작한다.** 실제 시간, 실제 LLM, 무작위 값에 의존하지 않는다. (속성 기반 테스트는 시드를 기록한다)
-6. **테스트를 약하게 만들어 통과시키지 않는다.** 실패한 테스트를 지우거나 건너뛰거나 기대값을 바꾸려면 기획서 근거와 함께 사람의 승인을 받는다. ([에이전트 작업 방식](04-agent-workflow.md) 참고)
+1. 결함을 잡는 테스트를 쓴다. 테스트 개수나 커버리지 숫자가 목표가 아니다. "이 테스트는 어떤 잘못된 구현을 잡아내는가?"에 답할 수 없는 테스트는 쓰지 않는다.
+2. 요구사항마다 정상, 실패, 경계값을 따로 검증한다. 기획서의 [정상] [실패] [경계] 항목 하나가 테스트 하나 이상과 대응한다.
+3. 테스트 이름에 요구사항 ID를 넣는다. 대응표를 자동으로 만들 수 있게 한다.
+4. 테스트는 서로 독립적이다. 실행 순서와 다른 테스트의 데이터에 영향받지 않는다.
+5. 결정적으로 동작한다. 실제 시간, 실제 LLM, 무작위 값에 의존하지 않는다. (속성 기반 테스트는 시드를 기록한다)
+6. 테스트를 약하게 만들어 통과시키지 않는다. 실패한 테스트를 지우거나 건너뛰거나 기대값을 바꾸려면 기획서 근거와 함께 사람의 승인을 받는다. ([에이전트 작업 방식](04-agent-workflow.md) 참고)
 
 ## 2. 테스트 이름 규칙
 
@@ -26,7 +26,7 @@
 ```
 
 ```ts
-// 프론트엔드 (Vitest) · E2E (Playwright)
+// 프론트엔드 (Vitest), E2E (Playwright)
 it('[REQ-JD-01] 공고 본문이 50자 미만이면 제출 버튼 아래에 오류를 보여 준다', ...)
 test('[S1] 가입부터 리포트 확인까지', ...)
 ```
@@ -39,13 +39,13 @@ test('[S1] 가입부터 리포트 확인까지', ...)
 
 | 계층 | 도구 | 대상 | 실행 환경 |
 |------|------|------|-----------|
-| 백엔드 단위 | JUnit 5, Kotest assertions, MockK | `domain` 패키지의 순수 로직: 상태 머신, 점수·등급 계산, 마스킹, 인젝션 탐지, 답변 지표, 이용권 정책, 보관 기한 계산 | 메모리 (수 초) |
+| 백엔드 단위 | JUnit 5, Kotest assertions, MockK | `domain` 패키지의 순수 로직: 상태 머신, 점수, 등급 계산, 마스킹, 인젝션 탐지, 답변 지표, 이용권 정책, 보관 기한 계산 | 메모리 (수 초) |
 | 백엔드 속성 기반 | Kotest property testing | 이용권 원장 불변식, 마스킹 후 개인정보 패턴이 남지 않음, 답변 지표의 결정성 | 메모리 |
-| 백엔드 통합 | Spring Boot Test, MockMvc, Testcontainers(PostgreSQL) | API → 서비스 → DB 전체 흐름, 제약 조건, 트랜잭션, 권한, 오류 응답 형식 | 실제 PostgreSQL, 가짜 LLM, 고정 Clock |
+| 백엔드 통합 | Spring Boot Test, MockMvc, Testcontainers(PostgreSQL) | API에서 서비스, DB까지 이어지는 전체 흐름, 제약 조건, 트랜잭션, 권한, 오류 응답 형식 | 실제 PostgreSQL, 가짜 LLM, 고정 Clock |
 | 동시성 | 통합 테스트 + `ExecutorService`, `CountDownLatch` | 이용권 동시 차감, 동시 면접 시작, 답변 동시 제출, 결제 승인 재전송 | 실제 PostgreSQL |
 | 아키텍처 | ArchUnit | 의존 방향, LLM 게이트웨이 단일 입구, `now()` 직접 호출 금지 | 메모리 |
 | 계약 | OpenAPI 스냅샷 비교, LLM 출력 스키마 테스트 | 백엔드-프론트 API 일치, LLM 응답 형식 변화 탐지 | CI |
-| 프론트 컴포넌트 | Vitest, React Testing Library, user-event, MSW | 사용자 행동, 입력 검증, 화면 상태(로딩·빈·오류·성공), API 연동과 오류 코드 처리 | jsdom |
+| 프론트 컴포넌트 | Vitest, React Testing Library, user-event, MSW | 사용자 행동, 입력 검증, 화면 상태(로딩, 빈, 오류, 성공), API 연동과 오류 코드 처리 | jsdom |
 | E2E | Playwright (Chromium) | 시나리오 S1–S6을 실제 Next.js + Spring + PostgreSQL로 검증 | docker compose, 가짜 LLM |
 | 변이 | PIT (백엔드 `domain`) | 테스트가 실제로 결함을 잡는지 측정 | 로컬, CI(수동 실행) |
 | 부하 | k6 | 면접 시작 몰림 상황에서 이용권 정합성과 응답 시간 | 로컬 docker compose |
@@ -55,12 +55,12 @@ test('[S1] 가입부터 리포트 확인까지', ...)
 | 모듈 | 반드시 잡아야 할 결함 | 계층 |
 |------|----------------------|------|
 | ITV 면접 세션 | 허용되지 않은 상태 전이, 꼬리 질문 3회 생성, 제한 시간 정각 처리 오류, 답변 이중 처리 | 단위, 통합, 동시성 |
-| EVAL 평가 | 등급 경계(90·75·60·40) 오류, 가중치 합 0 처리, 범위 밖 점수 수용 | 단위, 변이 |
+| EVAL 평가 | 등급 경계(90, 75, 60, 40) 오류, 가중치 합 0 처리, 범위 밖 점수 수용 | 단위, 변이 |
 | LLM 안정성 | 4xx 재시도, 재시도 횟수 초과, 스키마 실패 시 무한 재요청, 실패 후 환불 누락 | 단위, 통합 |
-| PII 마스킹 | 전화번호 형식 누락, 연도·금액 오탐, 마스킹 우회 경로 | 단위, 속성, 아키텍처, 변이 |
-| INJ 인젝션 | 공격 문장 미탐지, 정상 문장 오탐, 전 항목 만점 통과, 프롬프트 유출 | 단위(공격·정상 문장 세트), 통합 |
+| PII 마스킹 | 전화번호 형식 누락, 연도, 금액 오탐, 마스킹 우회 경로 | 단위, 속성, 아키텍처, 변이 |
+| INJ 인젝션 | 공격 문장 미탐지, 정상 문장 오탐, 전 항목 만점 통과, 프롬프트 유출 | 단위(공격, 정상 문장 세트), 통합 |
 | CRD 이용권 | 음수 잔액, 이중 차감, 이중 환불, 결제 재전송 시 이중 충전, 원장과 잔액 불일치 | 속성, 동시성, 통합 |
-| RES 이력서 | 크기·길이 경계, 이미지 PDF 처리, 질문 배분 비율(40% 올림) | 단위, 통합 |
+| RES 이력서 | 크기, 길이 경계, 이미지 PDF 처리, 질문 배분 비율(40% 올림) | 단위, 통합 |
 | ANA 답변 지표 | 습관어 부분 일치 오탐("사실상", "음식"), STAR 판정 오류 | 단위, 변이 |
 | RET 파기 | 30일 경계 오류, 탈퇴 후 데이터 잔존, 파기 작업 재실행 시 오류 | 통합(고정 Clock) |
 | SHR 공유 | 만료 경계, 취소 후 열람, 원본 이력서 노출 | 통합, E2E |
@@ -70,11 +70,11 @@ test('[S1] 가입부터 리포트 확인까지', ...)
 
 | 대상 | 방법 |
 |------|------|
-| 백엔드 통합 | Testcontainers PostgreSQL 컨테이너 1개를 공유하고, **각 테스트 전에 모든 테이블을 비운다**. 동시성 테스트는 트랜잭션 롤백 방식으로 격리할 수 없기 때문이다 |
+| 백엔드 통합 | Testcontainers PostgreSQL 컨테이너 1개를 공유하고, 각 테스트 전에 모든 테이블을 비운다. 동시성 테스트는 트랜잭션 롤백 방식으로 격리할 수 없기 때문이다 |
 | 테스트 데이터 생성 | 모듈별 픽스처 빌더(`aUser()`, `anInterview().inProgress()`)로 테스트마다 필요한 데이터만 만든다. 공유 시드 데이터에 의존하지 않는다 |
 | 시간 | `MutableClock`으로 고정하고 테스트 안에서 이동시킨다 |
-| LLM | `FakeLlmClient` 시나리오: `default`, `timeout`, `server-error`, `malformed-json`, `out-of-range-score`, `all-perfect-score`, `prompt-leak`. 바꾸는 방법: 단위 테스트는 `FakeLlmClient`를 직접 생성, 통합 테스트는 빈을 주입받아 `fake.useScenario(FakeLlmScenario.TIMEOUT, times = 1)`·`fake.reset()`(`@AfterEach`), E2E는 `PUT /api/test-support/llm/scenario` `{"scenario":"server-error","times":1}` / `DELETE`로 되돌림(`scripts/e2e.sh`가 `LLM_FAKE_CONTROL_ENABLED=true`로 띄움), 실행 전체는 `LLM_FAKE_SCENARIO`. 가짜 LLM이 받은 요청은 `fake.receivedRequests()`로 확인한다 (마스킹 우회 검증) |
-| 공격·정상 문장 세트 | `backend/src/test/resources/injection/attacks.txt`, `benign.txt` — 문장을 추가하면 자동으로 테스트가 늘어난다 |
+| LLM | `FakeLlmClient` 시나리오: `default`, `timeout`, `server-error`, `malformed-json`, `out-of-range-score`, `all-perfect-score`, `prompt-leak`. 바꾸는 방법: 단위 테스트는 `FakeLlmClient`를 직접 생성, 통합 테스트는 빈을 주입받아 `fake.useScenario(FakeLlmScenario.TIMEOUT, times = 1)`, `fake.reset()`(`@AfterEach`), E2E는 `PUT /api/test-support/llm/scenario` `{"scenario":"server-error","times":1}` / `DELETE`로 되돌림(`scripts/e2e.sh`가 `LLM_FAKE_CONTROL_ENABLED=true`로 띄움), 실행 전체는 `LLM_FAKE_SCENARIO`. 가짜 LLM이 받은 요청은 `fake.receivedRequests()`로 확인한다 (마스킹 우회 검증) |
+| 공격, 정상 문장 세트 | `backend/src/test/resources/injection/attacks.txt`, `benign.txt`, 문장을 추가하면 자동으로 테스트가 늘어난다 |
 | 개인정보 샘플 | 실제 개인정보는 사용하지 않는다. 형식만 맞춘 가짜 값만 쓴다 |
 | 프론트 | MSW 핸들러를 테스트마다 덮어써서 오류 응답을 재현한다 |
 | E2E | 테스트마다 고유한 이메일(`e2e+<uuid>@example.test`)로 새 사용자를 만든다. 테스트 간 공유 계정 없음 |
@@ -86,12 +86,12 @@ test('[S1] 가입부터 리포트 확인까지', ...)
 
 | ID | 주입할 결함 | 잡아야 할 테스트 | 기대 결과 |
 |----|-------------|------------------|-----------|
-| FI-1 | 이용권 차감에서 행 잠금 제거 | `[REQ-CRD-03]` 동시성 테스트 | 동시 시작 2건이 모두 성공 → 실패 |
-| FI-2 | 꼬리 질문 상한 비교 `<`를 `<=`로 변경 | `[REQ-ITV-03]` 경계값 테스트 | 꼬리 질문 3회 생성 → 실패 |
-| FI-3 | 채점 파서가 `"4점"` 문자열을 숫자로 받아들임 | `[REQ-EVAL-01]` 스키마 계약 테스트 | 범위·형식 위반 통과 → 실패 |
-| FI-4 | 이력서 질문 생성 경로에서 마스킹 호출 누락 | `[REQ-PII-01]` 통합 테스트, ArchUnit | 가짜 LLM이 받은 요청에 전화번호 포함 → 실패 |
-| FI-5 | 파기 기준을 `>`에서 `>=`로 변경 (하루 일찍 삭제) | `[REQ-RET-01]` 경계값 테스트 | 29일 23시 59분 원본 삭제 → 실패 |
-| FI-6 | 공유 링크 만료 검사 누락 | `[REQ-SHR-03]` 통합 테스트 | 만료 후 200 응답 → 실패 |
+| FI-1 | 이용권 차감에서 행 잠금 제거 | `[REQ-CRD-03]` 동시성 테스트 | 동시 시작 2건이 모두 성공 (테스트 실패) |
+| FI-2 | 꼬리 질문 상한 비교 `<`를 `<=`로 변경 | `[REQ-ITV-03]` 경계값 테스트 | 꼬리 질문 3회 생성 (테스트 실패) |
+| FI-3 | 채점 파서가 `"4점"` 문자열을 숫자로 받아들임 | `[REQ-EVAL-01]` 스키마 계약 테스트 | 범위, 형식 위반 통과 (테스트 실패) |
+| FI-4 | 이력서 질문 생성 경로에서 마스킹 호출 누락 | `[REQ-PII-01]` 통합 테스트, ArchUnit | 가짜 LLM이 받은 요청에 전화번호 포함 (테스트 실패) |
+| FI-5 | 파기 기준을 `>`에서 `>=`로 변경 (하루 일찍 삭제) | `[REQ-RET-01]` 경계값 테스트 | 29일 23시 59분 원본 삭제 (테스트 실패) |
+| FI-6 | 공유 링크 만료 검사 누락 | `[REQ-SHR-03]` 통합 테스트 | 만료 후 200 응답 (테스트 실패) |
 
 결함 주입 PR은 병합하지 않고 닫는다. 변이 테스트(PIT)는 같은 일을 자동으로 수백 번 반복하는 것이므로, 살아남은 변이를 근거로 테스트를 보강한다.
 
@@ -99,7 +99,7 @@ test('[S1] 가입부터 리포트 확인까지', ...)
 
 | 대상 | 도구 | 측정 범위 | 제외 범위와 사유 |
 |------|------|-----------|------------------|
-| 백엔드 | JaCoCo (단위 + 통합 합산) | `backend/src/main/kotlin` | 설정 클래스, DTO, `main` 함수 — 로직이 없음 |
+| 백엔드 | JaCoCo (단위 + 통합 합산) | `backend/src/main/kotlin` | 설정 클래스, DTO, `main` 함수 (로직이 없음) |
 | 프론트 | Vitest v8 coverage | `frontend/src` | `src/lib/api`(생성된 코드), `src/app/**/layout.tsx`, Next.js 설정 파일 |
 | 변이 점수 | PIT | 백엔드 `domain` 패키지 | 그 외 계층은 실행 시간이 길어 제외 |
 
@@ -111,16 +111,17 @@ test('[S1] 가입부터 리포트 확인까지', ...)
 
 | 목적 | 명령 |
 |------|------|
-| **전체 검증** | `scripts/verify.sh` — 백엔드(단위·아키텍처·통합), API 계약, 프론트(lint·타입·테스트·빌드). **에이전트의 완료 조건** |
+| 전체 검증 | `scripts/verify.sh`: 백엔드(단위, 아키텍처, 통합), API 계약, 프론트(lint, 타입, 테스트, 빌드)를 모두 검사한다. 에이전트의 완료 조건 |
 | 전체 검증 + E2E | `scripts/verify.sh --e2e` |
 | 백엔드 단위 + 아키텍처 | `cd backend && ./gradlew test` |
 | 백엔드 통합 (Docker 필요) | `cd backend && ./gradlew integrationTest` |
-| 백엔드 커버리지 | `test`·`integrationTest` 실행 시 자동 생성 → `backend/build/reports/jacoco/test/html/index.html` |
+| 백엔드 커버리지 | `test`, `integrationTest` 실행 시 자동 생성 (`backend/build/reports/jacoco/test/html/index.html`) |
 | 프론트 테스트 | `cd frontend && npm test` |
-| 프론트 커버리지 | `cd frontend && npm run test:coverage` → `frontend/coverage/index.html` |
+| 프론트 커버리지 | `cd frontend && npm run test:coverage` (결과: `frontend/coverage/index.html`) |
 | API 계약 검사 | `node scripts/openapi.mjs --check` (백엔드 통합 테스트가 만든 문서와 비교) |
-| API 문서·프론트 타입 갱신 | `node scripts/openapi.mjs --update && (cd frontend && npm run gen:api)` |
-| E2E | `scripts/e2e.sh` — PostgreSQL(docker compose) + Spring + Next.js를 띄우고 Playwright 실행. `KEEP_UP=1`이면 실행 후 서버를 남김. 포트(기본 3000·8080)가 이미 쓰이고 있으면 바로 실패하며 `E2E_FRONTEND_PORT`·`E2E_BACKEND_PORT`로 바꿀 수 있다. 액세스 토큰 만료는 `E2E_ACCESS_TOKEN_TTL`(기본 `5s`)로 짧게 두어 자동 갱신을 검증한다 |
+| 문구 규칙 검사 | `python scripts/text/plain_text.py repo` (AGENTS.md 문구 규칙) |
+| API 문서, 프론트 타입 갱신 | `node scripts/openapi.mjs --update && (cd frontend && npm run gen:api)` |
+| E2E | `scripts/e2e.sh`: PostgreSQL(docker compose) + Spring + Next.js를 띄우고 Playwright 실행. `KEEP_UP=1`이면 실행 후 서버를 남김. 포트(기본 3000, 8080)가 이미 쓰이고 있으면 바로 실패하며 `E2E_FRONTEND_PORT`, `E2E_BACKEND_PORT`로 바꿀 수 있다. 액세스 토큰 만료는 `E2E_ACCESS_TOKEN_TTL`(기본 `5s`)로 짧게 두어 자동 갱신을 검증한다 |
 | 백엔드 변이 | (테스트 고도화 Issue에서 추가) `cd backend && ./gradlew pitest` |
 | 부하 | (테스트 고도화 Issue에서 추가) `k6 run load/interview-start.js` |
 
@@ -128,9 +129,9 @@ test('[S1] 가입부터 리포트 확인까지', ...)
 
 | 필수 검사 | 내용 |
 |-----------|------|
-| `backend` | 빌드, 단위·아키텍처·통합 테스트, 커버리지 리포트 |
+| `backend` | 빌드, 단위, 아키텍처, 통합 테스트, 커버리지 리포트 |
 | `frontend` | lint, 타입 검사, 테스트, 커버리지, 빌드 |
-| `contract` | OpenAPI 스냅샷 비교, 생성 타입으로 프론트 컴파일 |
+| `contract` | OpenAPI 스냅샷 비교, 생성 타입으로 프론트 컴파일, 문구 규칙(저장소 파일, PR 제목, 커밋 메시지) |
 | `e2e` | docker compose 전체 실행 후 Playwright 시나리오 |
 
 `main` 브랜치 보호 규칙에서 위 4개를 필수로 지정해 하나라도 실패하면 병합할 수 없게 한다. 실패 시 Playwright 추적 파일, 테스트 리포트, 커버리지 리포트를 CI 산출물로 올린다.
@@ -139,15 +140,15 @@ test('[S1] 가입부터 리포트 확인까지', ...)
 
 | 영역 | 이유 | 보완 |
 |------|------|------|
-| 실제 LLM 응답 품질 | 결과가 비결정적이고 비용이 든다 | 스키마·출력 검증으로 형식만 보장, 수동 점검 기록 |
+| 실제 LLM 응답 품질 | 결과가 비결정적이고 비용이 든다 | 스키마, 출력 검증으로 형식만 보장, 수동 점검 기록 |
 | 브라우저 실제 음성 인식 정확도 | 브라우저와 마이크 환경에 따라 다르다 | 가짜 미디어 장치로 흐름만 E2E 검증 |
-| Vercel·Heroku 운영 환경 고유 동작 | 로컬에서 재현할 수 없다 | 배포 후 스모크 테스트 |
+| Vercel, Heroku 운영 환경 고유 동작 | 로컬에서 재현할 수 없다 | 배포 후 스모크 테스트 |
 | Chromium 외 브라우저 | 기간 제약 | 알려진 제한 사항에 기록 |
 | 이력서 속 제3자 이름 마스킹 | 패턴으로 판별할 수 없다 | 알려진 제한 사항에 기록 |
 
 ## 11. 결과 기록 (개발 중 채움)
 
-- 요구사항-테스트 대응표: `scripts/traceability`로 테스트 이름에서 생성 → 이 절에 첨부
+- 요구사항-테스트 대응표: `scripts/traceability`로 테스트 이름에서 생성해 이 절에 첨부
 - 테스트 실행 결과와 CI 링크
 - 커버리지 수치
 - 변이 테스트 점수와 살아남은 변이 분석

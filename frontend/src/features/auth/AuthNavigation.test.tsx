@@ -67,14 +67,14 @@ describe("로그인 여부에 따른 이동", () => {
     expect(loggedOut).toBe(true);
   });
 
-  it("[REQ-AUTH-02] 이미 로그인한 사용자가 로그인·가입 화면에 오면 대시보드로 보낸다", async () => {
+  it("[REQ-AUTH-02] 이미 로그인한 사용자가 로그인, 가입 화면에 오면 대시보드로 보낸다", async () => {
     server.use(http.get("*/api/me", () => HttpResponse.json(TEST_ME)));
     render(<RedirectIfAuthenticated />);
 
     await vi.waitFor(() => expect(router.replace).toHaveBeenCalledWith("/dashboard"));
   });
 
-  it("[REQ-AUTH-02] 로그인하지 않았으면 로그인·가입 화면에 그대로 둔다", async () => {
+  it("[REQ-AUTH-02] 로그인하지 않았으면 로그인, 가입 화면에 그대로 둔다", async () => {
     let checked = false;
     server.use(http.get("*/api/me", () => ((checked = true), problem(401, "UNAUTHENTICATED"))));
     render(<RedirectIfAuthenticated />);

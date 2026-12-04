@@ -12,7 +12,7 @@ import java.util.UUID
 /**
  * 리프레시 토큰. 원문은 쿠키로만 전달하고 DB에는 SHA-256 해시만 저장한다.
  * 갱신할 때마다 같은 계열(familyId)의 새 토큰으로 교체하며(rotation),
- * 교체·폐기된 토큰이 다시 쓰이면 탈취로 보고 계열 전체를 폐기한다(reuse detection). (ADR-003)
+ * 교체, 폐기된 토큰이 다시 쓰이면 탈취로 보고 계열 전체를 폐기한다(reuse detection). (ADR-003)
  */
 @Entity
 @Table(name = "refresh_tokens")

@@ -32,7 +32,7 @@ AI 모의면접 플랫폼. 채용 공고와 이력서로 맞춤 질문을 만들
 | API를 바꾼 뒤 | `cd backend && ./gradlew integrationTest`, 이어서 `node scripts/openapi.mjs --update`, 마지막으로 `cd frontend && npm run gen:api`를 실행하고 세 결과를 함께 커밋 |
 | E2E | `scripts/e2e.sh` (로그는 `e2e/.logs/`, 포트가 겹치면 `E2E_FRONTEND_PORT=3100 E2E_BACKEND_PORT=8180`) |
 | 로컬 DB만 띄우기 | `docker compose up -d --wait db` (포트 5433) |
-| 문구 검사 | `python scripts/text/plain_text.py check <파일...>` |
+| 문구 검사 | `python scripts/text/plain_text.py repo` (저장소 전체), `python scripts/text/plain_text.py check <파일...>` (파일 지정) |
 | CI 실패 로그 | `gh run view <run-id> --log-failed` |
 
 프론트엔드(Next.js 16.5)는 학습 데이터와 API가 다를 수 있다. 작업 전에 `frontend/AGENTS.md` 지침대로 `frontend/node_modules/next/dist/docs/`를 확인한다.
@@ -63,7 +63,7 @@ AI 모의면접 플랫폼. 채용 공고와 이력서로 맞춤 질문을 만들
 4. 커밋에 `Co-Authored-By` 줄을, PR 본문에 "Generated with Claude Code" 줄을 붙이지 않는다.
 5. 굵은 글씨를 남발하지 않는다. 상투적인 표현 없이 사람이 쓴 것처럼 담백하게 쓴다.
 
-새로 쓰거나 고친 파일은 커밋 전에 `python scripts/text/plain_text.py check <파일...>`로 확인한다.
+새로 쓰거나 고친 파일은 커밋 전에 `python scripts/text/plain_text.py check <파일...>`로 확인한다. `scripts/verify.sh`와 CI(contract 잡)도 저장소 전체와 PR 제목, 커밋 메시지를 검사하고, 위반이 있으면 병합이 막힌다. 이미 적용된 DB 마이그레이션은 Flyway 체크섬 때문에 고치지 않으므로 검사에서 뺀다.
 
 ## 실패했을 때
 

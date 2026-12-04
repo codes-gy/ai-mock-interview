@@ -15,7 +15,7 @@ import java.time.Clock
 import java.util.Date
 
 /**
- * 액세스 토큰(JWT, HS256) 발급·검증. 만료는 주입된 Clock 기준으로 판단한다. (ADR-003, ADR-007)
+ * 액세스 토큰(JWT, HS256) 발급, 검증. 만료는 주입된 Clock 기준으로 판단한다. (ADR-003, ADR-007)
  * 서명 키는 JWT_SECRET의 SHA-256(256비트)이다.
  */
 @Component
@@ -41,7 +41,7 @@ class JwtAccessTokenCodec(
         return SignedJWT(header, claims).apply { sign(signer) }.serialize()
     }
 
-    /** 서명·만료·필수 클레임을 모두 통과하면 사용자, 아니면 null */
+    /** 서명, 만료, 필수 클레임을 모두 통과하면 사용자, 아니면 null */
     fun verify(token: String): CurrentUser? = try {
         val jwt = SignedJWT.parse(token)
         if (jwt.header.algorithm != JWSAlgorithm.HS256 || !jwt.verify(verifier)) {

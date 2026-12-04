@@ -18,7 +18,7 @@ data class AuthProperties(
     val refreshTokenTtl: Duration = Duration.ofDays(14),
     /** 쿠키 Secure 속성. 로컬 http 개발(local 프로필)에서만 끈다. */
     val cookieSecure: Boolean = true,
-    /** 이 이메일로 가입·로그인한 사용자는 ADMIN (환경변수 ADMIN_EMAILS, 쉼표 구분) */
+    /** 이 이메일로 가입, 로그인한 사용자는 ADMIN (환경변수 ADMIN_EMAILS, 쉼표 구분) */
     val adminEmails: List<String> = emptyList(),
 )
 

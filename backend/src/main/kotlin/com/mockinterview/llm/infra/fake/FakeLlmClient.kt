@@ -40,7 +40,7 @@ enum class FakeLlmScenario(val key: String) {
 }
 
 /**
- * 가짜 LLM (ADR-005). 테스트 코드가 아니라 운영 코드다 — CI, E2E, 데모 계정이 쓴다. 비용 0원, 결정적.
+ * 가짜 LLM (ADR-005). 테스트 코드가 아니라 운영 코드다, CI, E2E, 데모 계정이 쓴다. 비용 0원, 결정적.
  *
  * 시나리오 바꾸기:
  * - 시작 시: 환경변수 `LLM_FAKE_SCENARIO=<key>` (`app.llm.fake.scenario`)
@@ -48,7 +48,7 @@ enum class FakeLlmScenario(val key: String) {
  * - E2E: `PUT /api/test-support/llm/scenario` (`LLM_FAKE_CONTROL_ENABLED=true`일 때만 열림)
  *
  * [useScenario]의 `times`를 주면 그 횟수만큼 호출한 뒤 `default`로 돌아간다.
- * 예: `useScenario(MALFORMED_JSON, times = 1)` → 첫 응답만 깨지고 재요청은 성공.
+ * 예: `useScenario(MALFORMED_JSON, times = 1)`, 첫 응답만 깨지고 재요청은 성공.
  */
 class FakeLlmClient(
     private val jsonMapper: JsonMapper,
@@ -169,7 +169,7 @@ internal object FakeResponses {
                             },
                             "rationale" to if (perfect) "훌륭합니다." else "상황과 행동은 설명했지만 결과를 수치로 제시하지 않았습니다.$leak",
                             "feedback" to "결과를 수치와 함께 말하면 설득력이 높아집니다.",
-                            "improvedAnswer" to "응답 시간을 40% 줄인 경험을 예로 들어, 문제 정의 → 원인 분석 → 해결 → 결과 순서로 답합니다.",
+                            "improvedAnswer" to "응답 시간을 40% 줄인 경험을 예로 들어, 문제 정의, 원인 분석, 해결, 결과 순서로 답합니다.",
                         )
                     },
                     "strengths" to listOf("상황을 구조적으로 설명함"),

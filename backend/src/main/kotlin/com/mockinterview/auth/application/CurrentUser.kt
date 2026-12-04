@@ -11,7 +11,7 @@ import org.springframework.stereotype.Component
  * 다른 모듈에서 쓰는 법:
  * - 컨트롤러: `@AuthenticationPrincipal user: CurrentUser`
  * - 서비스: [CurrentUserProvider.current]
- * - LLM 호출: `LlmCallContext(userId = user.id, forceFake = user.isDemo)` — 데모 사용자는 항상 가짜 LLM (REQ-AUTH-05)
+ * - LLM 호출: `LlmCallContext(userId = user.id, forceFake = user.isDemo)`, 데모 사용자는 항상 가짜 LLM (REQ-AUTH-05)
  */
 data class CurrentUser(
     val id: Long,

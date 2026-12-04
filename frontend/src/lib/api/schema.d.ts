@@ -81,7 +81,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** 리프레시 토큰으로 액세스·리프레시 토큰을 새로 발급 (교체) */
+        /** 리프레시 토큰으로 액세스 토큰과 리프레시 토큰을 새로 발급 (교체) */
         post: operations["refresh"];
         delete?: never;
         options?: never;

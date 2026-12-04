@@ -87,7 +87,7 @@ class AuthIntegrationTest : IntegrationTest() {
         }.andExpect { status { isBadRequest() }; jsonPath("$.code") { value("VALIDATION_FAILED") } }
     }
 
-    // ── REQ-AUTH-02 로그인·로그아웃·토큰 ─────────────────────────────
+    // ── REQ-AUTH-02 로그인, 로그아웃, 토큰 ─────────────────────────────
 
     @Test
     fun `REQ-AUTH-02 로그인 후 보호된 API에 접근할 수 있다`() {

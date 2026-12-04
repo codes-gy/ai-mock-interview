@@ -9,37 +9,37 @@
 - 발견: 단위 테스트는 통과했지만 통합 테스트 5개가 모두 `Failed to load ApplicationContext`로 실패. 원인 예외는 `NoUniqueBeanDefinitionException: ServerRequestObservationConvention ... found 2`
 - 분석: `gradle dependencies`로 확인하니 springdoc-openapi 3.2.1이 Spring Boot 4.2.0 모듈을 끌어와 `spring-boot-webmvc:4.1.3 -> 4.2.0`처럼 4.1.3과 4.2.0 모듈이 섞여 있었다. 서로 다른 버전의 자동 설정이 같은 역할의 빈을 두 개 등록했다
 - 수정: Spring Boot를 4.2.0으로 올려 모든 모듈을 한 버전으로 맞추고, Kotlin도 Boot 4.2.0이 관리하는 2.4.21로 맞춤
-- 재검증: 해석된 Spring Boot 모듈 165개가 모두 4.2.0인지 확인 → 단위 14개, 통합 5개 통과
+- 재검증: 해석된 Spring Boot 모듈 165개가 모두 4.2.0인지 확인했고, 단위 14개와 통합 5개 통과
 - 배운 점: 실제 컨텍스트를 띄우는 통합 테스트가 없었다면 배포 후에야 발견됐을 결함. 의존성을 추가할 때는 `gradle dependencies`로 버전 충돌(`->`)을 확인한다
 
 ### 사례 2: [실제 결함] 프론트 API 클라이언트가 테스트의 가짜 서버를 우회함
 - Issue: #1
 - 발견: `ServerStatus` 컴포넌트 테스트 4개 중 성공 응답을 기대한 3개가 실패. 모두 "서버에 연결할 수 없습니다"가 표시됨. 네트워크 오류 테스트만 (우연히) 통과
 - 분석: openapi-fetch는 클라이언트를 만드는 순간의 `globalThis.fetch`를 저장한다. 모듈이 MSW가 `fetch`를 가로채기 전에 로드되어 실제 네트워크로 요청이 나갔다. 운영에서도 계측 도구가 `fetch`를 감쌀 때 같은 문제가 생길 수 있다
-- 수정: 호출 시점의 `fetch`를 쓰도록 `fetch: (request) => globalThis.fetch(request)` 지정. MSW 3.0의 옵션 이름 변경(`onUnhandledRequest` → `onUnhandledFrame`)도 반영
+- 수정: 호출 시점의 `fetch`를 쓰도록 `fetch: (request) => globalThis.fetch(request)` 지정. MSW 3.0의 옵션 이름 변경(`onUnhandledRequest`가 `onUnhandledFrame`으로 바뀜)도 반영
 - 재검증: 프론트 테스트 8개 통과
 - 배운 점: "실패해야 하는 경로만 통과"하는 상태는 테스트 환경이 실제 대상을 검증하지 않는다는 신호다. MSW는 처리되지 않은 요청을 오류로 처리하도록 설정해 두었다
 
 ### 사례 3: [환경] Windows와 한글 경로에서 생긴 도구 문제
-- Kotlin 테스트 이름에 `[REQ-…]`를 쓰자 컴파일 실패(JVM 함수 이름에 `[ ]` 사용 불가) → Kotlin은 `REQ-ITV-03 …` 형식으로 규칙을 바꾸고 AGENTS.md, 테스트 전략에 반영
-- docker compose가 폴더 이름 `공모전`에서 프로젝트 이름을 만들지 못함(`project name must not be empty`) → `docker-compose.yml`에 `name:` 지정
-- Windows 콘솔에서 Gradle 테스트 실패 메시지의 한글이 깨짐 → 에이전트가 실패 로그를 읽을 수 있도록 `gradle.properties`에 UTF-8 출력 설정
+- Kotlin 테스트 이름에 `[REQ-…]`를 쓰자 컴파일 실패(JVM 함수 이름에 `[ ]` 사용 불가). Kotlin은 `REQ-ITV-03 …` 형식으로 규칙을 바꾸고 AGENTS.md, 테스트 전략에 반영
+- docker compose가 폴더 이름 `공모전`에서 프로젝트 이름을 만들지 못함(`project name must not be empty`), `docker-compose.yml`에 `name:` 지정
+- Windows 콘솔에서 Gradle 테스트 실패 메시지의 한글이 깨짐, 에이전트가 실패 로그를 읽을 수 있도록 `gradle.properties`에 UTF-8 출력 설정
 
 ### 사례 4: [실제 결함] 백엔드 변경이 없는 PR에서 계약 검사가 실패함
 - Issue: #26 / 발견 PR: #25 (CI run 47193012571)
 - 발견: Python 스크립트만 추가한 PR #25에서 `contract` 검사가 `Artifact not found for name: openapi`로 실패하고, 브랜치 보호 규칙이 병합을 막음
 - 분석: 백엔드 입력이 바뀌지 않아 `integrationTest`가 빌드 캐시에서 복원(`FROM-CACHE`)됐다. API 문서는 테스트가 실행 중에 쓰는 부수 파일이라 Gradle 산출물로 선언되지 않아 복원되지 않았다. 업로드 단계는 파일이 없어도 경고만 내서 원인이 다음 잡에서야 드러났다
-- 재현: 로컬에서 `integrationTest` → `clean` → `integrationTest` 실행 시 `FROM-CACHE`인데 `build/openapi/openapi.json`이 없음을 확인
+- 재현: 로컬에서 `integrationTest`, `clean`, `integrationTest`를 차례로 실행하면 `FROM-CACHE`인데 `build/openapi/openapi.json`이 없음을 확인
 - 수정: `integrationTest`에 `outputs.file("openapi/openapi.json")` 선언, 업로드 단계 `if-no-files-found: error`
-- 재검증: 같은 재현 절차에서 파일이 복원되고 `node scripts/openapi.mjs --check` 통과 → CI 재실행
+- 재검증: 같은 재현 절차에서 파일이 복원되고 `node scripts/openapi.mjs --check` 통과를 확인한 뒤 CI 재실행
 - 배운 점: 캐시를 켠 빌드에서는 테스트가 만든 파일도 산출물로 선언해야 한다. "첫 PR은 통과, 두 번째 PR에서 실패"처럼 캐시 상태에 따라 달라지는 결함은 첫 실행만으로는 드러나지 않는다
 
 ### 사례 5: [실제 결함] E2E가 남아 있던 다른 실행의 서버를 대상으로 돌아감
 - Issue: #3
 - 발견: `scripts/verify.sh --e2e`에서 인증 E2E 11개 중 6개가 `locator.fill: Test timeout`으로 실패. 로그 끝에 `listen EADDRINUSE: address already in use :::3000`
 - 분석: 2시간 전 다른 작업 공간의 `scripts/e2e.sh`가 띄운 `next start -p 3000`이 종료되지 않고 남아 있었다. 스크립트는 프론트를 `( cd … && node … ) &`로 띄우고 그 PID를 kill하는데, 이 PID는 서브셸이라 node 자식은 살아남는다. 새 실행은 포트 충돌로 자기 서버를 못 띄웠지만 `wait_for`는 남은 서버의 응답을 "준비됨"으로 받아들였고, Playwright는 인증 화면이 없는 옛 빌드를 테스트했다
-- 수정: (1) 시작 전에 프론트·백엔드 포트가 비어 있는지 확인하고 아니면 바로 실패 (2) 서브셸에서 `exec node`로 실행해 기록한 PID가 node 자신이 되게 함 (3) `E2E_FRONTEND_PORT`·`E2E_BACKEND_PORT`로 포트 변경 가능 (4) 포트 검사에서 멈추면 DB를 내리지 않음(compose 프로젝트 이름이 모든 작업 공간에서 같아 다른 실행의 DB를 지울 수 있었음)
-- 재검증: 포트 3000이 쓰이는 상태에서 `scripts/e2e.sh`가 즉시 "포트 3000을 이미 다른 프로세스가 쓰고 있습니다"로 멈춤 → 다른 포트로 E2E 11개 통과
+- 수정: (1) 시작 전에 프론트, 백엔드 포트가 비어 있는지 확인하고 아니면 바로 실패 (2) 서브셸에서 `exec node`로 실행해 기록한 PID가 node 자신이 되게 함 (3) `E2E_FRONTEND_PORT`, `E2E_BACKEND_PORT`로 포트 변경 가능 (4) 포트 검사에서 멈추면 DB를 내리지 않음(compose 프로젝트 이름이 모든 작업 공간에서 같아 다른 실행의 DB를 지울 수 있었음)
+- 재검증: 포트 3000이 쓰이는 상태에서 `scripts/e2e.sh`가 즉시 "포트 3000을 이미 다른 프로세스가 쓰고 있습니다"로 멈춤, 다른 포트로 E2E 11개 통과
 - 배운 점: "서버 준비됨" 확인은 내가 띄운 서버인지까지 보장하지 않는다. 여러 에이전트가 한 기계에서 병렬로 일할 때는 공유 자원(포트, compose 프로젝트)을 먼저 확인한다
 
 ### 사례 6: [테스트 결함] Next.js 경로 알림이 오류 메시지 찾기를 방해함
@@ -50,11 +50,11 @@
 - 배운 점: E2E에서 `role=alert`는 페이지 전체가 아니라 기능 영역 안에서 찾는다
 
 ### 참고: Kotlin 주석 안의 `/**`
-- KDoc에 경로 패턴 `/api/admin/**`를 쓰자 `Unclosed comment` 컴파일 오류. Kotlin은 주석 중첩을 허용해 `/**`를 새 주석의 시작으로 본다. 주석에서는 "`/api/admin` 아래 경로"처럼 풀어 쓴다
+- KDoc에 경로 패턴 `/api/admin/`를 쓰자 `Unclosed comment` 컴파일 오류. Kotlin은 주석 중첩을 허용해 `/`를 새 주석의 시작으로 본다. 주석에서는 "`/api/admin` 아래 경로"처럼 풀어 쓴다
 
 ### 확인: 아키텍처 규칙이 실제로 위반을 잡는가
 - 일부러 `domain` 패키지에 `@Component`와 `Instant.now()`를 쓰는 클래스를 넣고 `./gradlew test` 실행
-- 결과: `ArchitectureTest`의 두 규칙(Spring 의존 금지, `now()` 직접 호출 금지)이 실패 → 클래스 제거 후 다시 통과
+- 결과: `ArchitectureTest`의 두 규칙(Spring 의존 금지, `now()` 직접 호출 금지)이 실패했고, 클래스를 지운 뒤 다시 통과
 
 ### 결함 주입 FI-1: 이용권 차감에서 행 잠금 제거
 - Issue: #7
@@ -101,6 +101,21 @@
 - 재검증: 다시 실행한 CI 링크
 - 배운 점: 작업 지침이나 테스트에 반영한 것
 -->
+
+### 사례 10: [자동화 결함] 병합 스크립트가 이전 커밋의 검사 결과를 통과로 판단함
+- 관련 PR: #34, #36
+- 발견: PR #34의 브랜치를 main에 맞춰 갱신한 직후 스크립트가 "검사 통과"로 판단하고 병합을 시도했지만, 브랜치 보호 규칙이 "필수 검사 4개가 아직 없다"며 병합을 거부했다
+- 분석: 갱신 직후에는 GitHub이 PR의 검사 상태로 이전 커밋의 결과를 잠시 돌려준다. 스크립트가 커밋을 구분하지 않고 그 결과를 읽었다. 같은 날 GitHub의 PR 이벤트 지연(CI 시작이 수십 분 늦어짐)도 겹쳤다
+- 수정: 갱신 후 head 커밋이 바뀌기를 기다리고, 그 커밋의 check run만 확인한다. 병합할 때 `--match-head-commit`으로 커밋을 고정해서 그 사이 커밋이 바뀌면 병합하지 않는다. PR 이벤트로 CI가 시작되지 않으면 workflow_dispatch로 같은 커밋을 직접 검사한다
+- 배운 점: 자동화가 틀려도 브랜치 보호 규칙이 마지막에 막아 주었다. 자동화는 사람이 정한 안전장치를 우회하지 않는 방향으로 만든다
+
+### 사례 11: [도구 결함] 문서 PDF가 갱신되지 않았는데 성공으로 보임
+- 발견: 문구 정리 후 PDF를 다시 만들고 페이지를 이미지로 열어 보니 예전 문구가 그대로였다. 변환 스크립트는 성공을 출력했다
+- 분석: 두 가지가 겹쳤다. (1) 변환 스크립트는 "출력 파일이 있으면 성공"으로 판단했는데, 브라우저가 실패해도 예전 PDF가 남아 있었다. (2) 브라우저가 실패한 원인은 이 세션을 띄운 앱에서 물려받은 Windows 호환성 환경변수 `__COMPAT_LAYER`였다. 환경변수를 반씩 나눠 가며 실행하는 이분 탐색으로 찾았다
+- 수정: 변환 전에 예전 PDF를 지우고, 브라우저에 넘기는 환경에서 `__COMPAT_LAYER`와 Chromium 계열 앱 변수를 뺀다
+- 함께 찾은 것: 문구 일괄 수정 스크립트가 (1) 문서용 빈 줄 정리를 코드에도 적용해 함수 사이 빈 줄을 줄였고 (2) Windows에서 파일을 CRLF로 써서 셸 스크립트가 깨질 수 있었다. 빈 줄 정리는 마크다운에만 적용하고 항상 LF로 쓰도록 고친 뒤, 코드 파일은 마지막 커밋에서 다시 적용했다
+- 배운 점: "성공 메시지"가 아니라 결과물(PDF 내용, diff)을 직접 확인해야 결함이 보인다. 계약 검사도 이 작업 중 API 설명 문구 변경을 잡아냈다
+- CI에서 다시 드러난 것: 새 문구 검사가 PR #40의 CI에서 실패했다. Linux의 git은 한글 파일 이름을 따옴표와 8진수 이스케이프로 감싸 출력해서, PDF 제외 규칙에 걸리지 않고 파일도 열지 못했다. 로컬 git은 한글을 그대로 출력해서 몰랐다. `core.quotepath=true`로 로컬에서 재현한 뒤 `git ls-files -z`로 고쳤다
 
 ## 재사용 사례
 
