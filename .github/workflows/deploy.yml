@@ -1,0 +1,118 @@
+name: Deploy
+
+# 백엔드 운영 배포 (Issue #11, docs/07-deploy.md, ADR-010).
+# main에 push된 커밋의 CI가 성공하면 backend/Dockerfile 이미지를 Heroku Container Registry에 올리고 릴리스한 뒤
+# scripts/smoke.sh로 확인한다. 프론트는 Vercel Git 연동이 배포하므로 여기서 하지 않는다.
+# 필요한 설정(GitHub Secrets, Variables)이 없으면 실패하지 않고 "배포 건너뜀: 설정 필요"를 남기고 끝난다.
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch: # 수동 재배포 (main의 최신 커밋)
+
+# 배포는 한 번에 하나만. 진행 중인 배포는 취소하지 않고 다음 배포가 기다린다.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: backend (Heroku)
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      HEROKU_API_KEY: ${{ secrets.HEROKU_API_KEY }}
+      HEROKU_APP_NAME: ${{ vars.HEROKU_APP_NAME }}
+      FRONTEND_URL: ${{ vars.FRONTEND_URL }}
+      DEPLOY_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+    steps:
+      - name: 설정 확인
+        id: config
+        run: |
+          missing=()
+          [ -n "$HEROKU_API_KEY" ] || missing+=("Secrets HEROKU_API_KEY")
+          [ -n "$HEROKU_APP_NAME" ] || missing+=("Variables HEROKU_APP_NAME")
+          [ -n "$FRONTEND_URL" ] || missing+=("Variables FRONTEND_URL")
+          if [ ${#missing[@]} -gt 0 ]; then
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            {
+              echo "### 배포 건너뜀: 설정 필요"
+              echo ""
+              echo "다음 값이 없어 배포하지 않았다: ${missing[*]}"
+              echo ""
+              echo "설정 방법은 docs/07-deploy.md를 본다."
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "배포 건너뜀: 설정 필요 (${missing[*]})"
+          else
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.config.outputs.configured == 'true'
+        with:
+          ref: ${{ env.DEPLOY_SHA }}
+
+      - name: Heroku Container Registry 로그인
+        if: steps.config.outputs.configured == 'true'
+        run: echo "$HEROKU_API_KEY" | docker login registry.heroku.com --username=_ --password-stdin
+
+      - name: 이미지 빌드, 푸시
+        if: steps.config.outputs.configured == 'true'
+        id: image
+        run: |
+          image="registry.heroku.com/$HEROKU_APP_NAME/web"
+          # Heroku 레지스트리는 OCI 인덱스(출처 증명 첨부)를 받지 않으므로 provenance, sbom을 끈다
+          docker build --platform linux/amd64 --provenance=false --sbom=false \
+            --label "org.opencontainers.image.revision=$DEPLOY_SHA" -t "$image" backend
+          docker push "$image"
+          echo "id=$(docker inspect "$image" --format '{{.Id}}')" >> "$GITHUB_OUTPUT"
+
+      - name: 릴리스
+        if: steps.config.outputs.configured == 'true'
+        id: release
+        env:
+          IMAGE_ID: ${{ steps.image.outputs.id }}
+        run: |
+          api() { curl -fsS -H "Authorization: Bearer $HEROKU_API_KEY" -H "Content-Type: application/json" "$@"; }
+          api -X PATCH "https://api.heroku.com/apps/$HEROKU_APP_NAME/formation" \
+            -H "Accept: application/vnd.heroku+json; version=3.docker-releases" \
+            -d "{\"updates\":[{\"type\":\"web\",\"docker_image\":\"$IMAGE_ID\"}]}" > /dev/null
+
+          # 새 릴리스가 성공하고 그 릴리스의 web dyno가 up이 될 때까지 기다린다 (최대 5분)
+          v3="Accept: application/vnd.heroku+json; version=3"
+          release=""
+          for _ in $(seq 1 60); do
+            latest=$(api -H "$v3" -H "Range: version ..; order=desc, max=1" "https://api.heroku.com/apps/$HEROKU_APP_NAME/releases")
+            status=$(echo "$latest" | jq -r '.[0].status')
+            release=$(echo "$latest" | jq -r '.[0].version')
+            if [ "$status" = "failed" ]; then echo "릴리스 v$release 실패"; exit 1; fi
+            if [ "$status" = "succeeded" ]; then
+              up=$(api -H "$v3" "https://api.heroku.com/apps/$HEROKU_APP_NAME/dynos" \
+                | jq --argjson v "$release" '[.[] | select(.type == "web" and .release.version == $v and .state == "up")] | length')
+              [ "$up" -gt 0 ] && break
+            fi
+            sleep 5
+          done
+          web_url=$(api -H "$v3" "https://api.heroku.com/apps/$HEROKU_APP_NAME" | jq -r '.web_url')
+          echo "web_url=${web_url%/}" >> "$GITHUB_OUTPUT"
+          echo "릴리스 v$release, $web_url"
+          {
+            echo "### 백엔드 배포"
+            echo "- 커밋: $DEPLOY_SHA"
+            echo "- Heroku 릴리스: v$release"
+            echo "- 주소: $web_url"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: 스모크 테스트
+        if: steps.config.outputs.configured == 'true'
+        env:
+          SMOKE_WAIT_SECONDS: "180" # 앱 시작(Flyway 포함)을 기다린다
+        run: scripts/smoke.sh "$FRONTEND_URL" "${{ steps.release.outputs.web_url }}"

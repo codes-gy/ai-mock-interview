@@ -4,7 +4,7 @@
 |------|------|
 | 문서 버전 | v0.1 (초안) |
 | 작성일 | 2026-12-04 |
-| 관련 문서 | [기획서](01-spec.md), [테스트 전략](03-testing.md), [에이전트 작업 방식](04-agent-workflow.md), [기술 결정 기록](06-decisions.md) |
+| 관련 문서 | [기획서](01-spec.md), [테스트 전략](03-testing.md), [에이전트 작업 방식](04-agent-workflow.md), [기술 결정 기록](06-decisions.md), [배포 안내](07-deploy.md) |
 
 > 이 문서는 "어디에 무엇을 만들지"의 기준이다. 여러 에이전트가 병렬로 구현할 때 모듈 경계, 의존 방향, API 경로는 이 문서를 따른다. 바꿔야 하면 먼저 [기술 결정 기록](06-decisions.md)에 결정을 추가한다.
 
@@ -322,6 +322,8 @@ data:{"type":"STATUS_CHANGED","resourceType":"JOB_POSTING","resourceId":12,"stat
 
 ## 7. 배포
 
+사람이 할 일(계정, 비밀 값 설정), 롤백, 배포 후 스모크 테스트, 자주 나는 오류는 [배포 안내](07-deploy.md)에 있다. 백엔드 배포는 `.github/workflows/deploy.yml`, 배포 후 확인은 `scripts/smoke.sh`가 한다.
+
 ### 7.1 구성
 
 | 대상 | 방식 | 설정 |
@@ -359,6 +361,8 @@ data:{"type":"STATUS_CHANGED","resourceType":"JOB_POSTING","resourceId":12,"stat
 | `DEMO_ACCOUNT_ENABLED` | Heroku | 데모 로그인 허용 여부 |
 | `BACKEND_URL` | Vercel | Next.js rewrites 대상 (Heroku 앱 주소) |
 | `HEROKU_API_KEY` | GitHub Secrets | 배포용 |
+| `HEROKU_APP_NAME` | GitHub Variables | 배포할 Heroku 앱 이름 |
+| `FRONTEND_URL` | GitHub Variables | Vercel 운영 주소. 배포 후 스모크 테스트 대상 |
 
 LLM 정책 값(모델, 타임아웃, 재시도, 백오프, 스키마 재요청, 작업별 effort, max_tokens)은 `application.yml`의 `app.llm.*` 한 곳에 있다.
 
@@ -372,7 +376,7 @@ LLM 정책 값(모델, 타임아웃, 재시도, 백오프, 스키마 재요청, 
 
 | 항목 | 방법 |
 |------|------|
-| 상태 확인 | `GET /api/health` (Spring Actuator), 배포 후 CI가 호출해 확인 |
+| 상태 확인 | `GET /api/health` (Spring Actuator), 배포 후 `deploy.yml`이 `scripts/smoke.sh`로 확인 |
 | 로그 | 구조화된 JSON 로그, 요청 ID 포함. 개인정보, 답변 원문은 로그에 남기지 않음 |
 | 운영 지표 | `llm_call_logs`, `injection_events`, `purge_runs` 테이블을 집계해 `/admin`에 표시 |
 | 파기 작업 | Spring `@Scheduled`로 1시간마다 실행, 멱등. 운영자가 수동 실행 가능 |
