@@ -251,6 +251,39 @@
         ],
         "type": "object"
       },
+      "CreateShareLinkRequest": {
+        "properties": {
+          "expiresInDays": {
+            "description": "공유 기간 일수. 1, 7, 30 중 하나이고 기본 7. 그 외는 400",
+            "example": 7,
+            "format": "int32",
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "CreatedShareLink": {
+        "properties": {
+          "link": {
+            "$ref": "#/components/schemas/ShareLinkView"
+          },
+          "path": {
+            "type": "string"
+          },
+          "token": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "link",
+          "path",
+          "token"
+        ],
+        "type": "object"
+      },
       "CreditLedgerResponse": {
         "properties": {
           "balance": {
@@ -904,6 +937,82 @@
         ],
         "type": "object"
       },
+      "PublicReportView": {
+        "properties": {
+          "answerMetrics": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AnswerMetricsSummaryView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "competencyScores": {
+            "items": {
+              "$ref": "#/components/schemas/CompetencyScoreView"
+            },
+            "type": "array"
+          },
+          "evaluatedAt": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "expiresAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "grade": {
+            "enum": [
+              "S",
+              "A",
+              "B",
+              "C",
+              "D"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/QuestionFeedbackView"
+            },
+            "type": "array"
+          },
+          "strengths": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "totalScore": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "weaknesses": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "competencyScores",
+          "expiresAt",
+          "questions",
+          "strengths",
+          "weaknesses"
+        ],
+        "type": "object"
+      },
       "PurchaseRequest": {
         "properties": {
           "bundle": {
@@ -1384,6 +1493,56 @@
             ]
           }
         },
+        "type": "object"
+      },
+      "ShareLinkView": {
+        "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "expiresAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "lastViewedAt": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "revokedAt": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "enum": [
+              "ACTIVE",
+              "EXPIRED",
+              "REVOKED"
+            ],
+            "type": "string"
+          },
+          "viewCount": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "createdAt",
+          "expiresAt",
+          "id",
+          "state",
+          "viewCount"
+        ],
         "type": "object"
       },
       "SignupRequest": {
@@ -2026,6 +2185,81 @@
         ]
       }
     },
+    "/api/interviews/{id}/share-links": {
+      "get": {
+        "operationId": "list_3",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ShareLinkView"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "이 면접의 공유 링크 목록 (상태, 만료 시각, 열람 횟수, 마지막 열람 시각, REQ-SHR-04)",
+        "tags": [
+          "share-link-controller"
+        ]
+      },
+      "post": {
+        "description": "평가가 끝난 내 면접만. 기간은 1, 7, 30일(기본 7일), 그 외 400. 남의 면접 404, 평가 전 409",
+        "operationId": "create",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateShareLinkRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedShareLink"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "summary": "리포트 공유 링크 만들기 (REQ-SHR-01). 토큰은 이 응답에서만 볼 수 있다",
+        "tags": [
+          "share-link-controller"
+        ]
+      }
+    },
     "/api/job-postings": {
       "get": {
         "operationId": "list_1",
@@ -2212,6 +2446,38 @@
         "summary": "내 데이터 삭제 (REQ-RET-03). 이력서, 공고, 면접 기록을 모두 지운다. 계정과 이용권은 남는다",
         "tags": [
           "user-data-controller"
+        ]
+      }
+    },
+    "/api/public/reports/{token}": {
+      "get": {
+        "description": "없는 토큰 404, 만료(만료 시각 정각부터)나 취소 410",
+        "operationId": "open",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicReportView"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "공유 리포트 열람 (비로그인, REQ-SHR-02). 마스킹된 리포트만",
+        "tags": [
+          "share-link-controller"
         ]
       }
     },
@@ -2436,6 +2702,38 @@
         "summary": "부족 역량 분석 결과 (REQ-RES-03). 공고 역량마다 근거 유무와 부족 역량 목록. 요청한 적 없으면 404",
         "tags": [
           "resume-controller"
+        ]
+      }
+    },
+    "/api/share-links/{linkId}": {
+      "delete": {
+        "operationId": "revoke",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "linkId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShareLinkView"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "공유 링크 취소 (REQ-SHR-03). 취소한 뒤 그 링크는 410",
+        "tags": [
+          "share-link-controller"
         ]
       }
     },

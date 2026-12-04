@@ -202,6 +202,25 @@ class ShareLinkIntegrationTest : IntegrationTest() {
     }
 
     @Test
+    fun `REQ-SHR-03 REQ-RET-02 REQ-RET-03 면접 기록 삭제, 내 데이터 전체 삭제, 회원 탈퇴 API를 거치면 링크가 더 열리지 않는다`() {
+        val (s1, id1) = evaluated("one@example.com")
+        val t1 = create(s1, id1).json()["token"].stringValue()
+        mockMvc.delete("/api/interviews/$id1") { cookie(s1.accessCookie) }.andReturn().response.status shouldBe 204
+        open(t1).status shouldBe 404
+
+        val (s2, id2) = evaluated("two@example.com")
+        val t2 = create(s2, id2).json()["token"].stringValue()
+        mockMvc.delete("/api/me/data") { cookie(s2.accessCookie) }.andReturn().response.status shouldBe 204
+        open(t2).status shouldBe 404
+
+        val (s3, id3) = evaluated("three@example.com")
+        val t3 = create(s3, id3).json()["token"].stringValue()
+        mockMvc.delete("/api/me") { cookie(s3.accessCookie, s3.refreshCookie) }.andReturn().response.status shouldBe 204
+        open(t3).status shouldBe 404
+        jdbc.queryForObject("SELECT COUNT(*) FROM share_links", Int::class.java) shouldBe 0
+    }
+
+    @Test
     fun `REQ-SHR-03 지우지 않고 무효로 만드는 경로(탈퇴, 기록 삭제)는 링크를 모두 취소한다`() {
         val (session, id) = evaluated()
         val a = create(session, id).json()["token"].stringValue()
