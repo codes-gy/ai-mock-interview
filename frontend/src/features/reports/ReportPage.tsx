@@ -1,0 +1,234 @@
+"use client";
+
+import Link from "next/link";
+import { useParams } from "next/navigation";
+import { useLayoutEffect, useState } from "react";
+import { RequireAuth } from "@/features/auth/RequireAuth";
+import { toUserMessage } from "@/lib/errors";
+import { type QuestionFeedback, type Report, retryReport } from "./api";
+import { useReport } from "./useReport";
+
+export const REPORT_MESSAGES = {
+  notFound: "리포트를 찾을 수 없습니다.",
+  notReady: "면접이 끝나야 리포트를 볼 수 있습니다.",
+  pending: "답변을 채점하고 있습니다. 잠시만 기다려 주세요.",
+  failed: "평가를 마치지 못했습니다. 다시 평가를 요청할 수 있으며 이용권은 차감되지 않습니다.",
+  noRetries: "재평가 횟수를 모두 사용했습니다.",
+  metricsPending: "답변 분석 지표는 준비 중입니다.",
+} as const;
+
+/** /interviews/[id]/report 경로에서 id를 읽는다 */
+export function ReportRoute() {
+  const params = useParams<{ id: string }>();
+  const id = Number(params.id);
+  if (!Number.isInteger(id) || id <= 0) {
+    return (
+      <p role="alert" className="p-8 text-red-600">
+        {REPORT_MESSAGES.notFound}
+      </p>
+    );
+  }
+  return <ReportPage id={id} />;
+}
+
+/** 리포트 (REQ-EVAL-04, 05): 평가 중, 실패와 재평가, 완료(총점, 등급, 역량별 점수, 강점과 약점, 질문별 피드백) */
+export function ReportPage({ id }: { id: number }) {
+  return <RequireAuth>{() => <ReportContent id={id} />}</RequireAuth>;
+}
+
+function ReportContent({ id }: { id: number }) {
+  const { state, reload } = useReport(id);
+
+  if (state.kind === "loading") return <p className="p-8 text-zinc-500">리포트를 불러오고 있습니다…</p>;
+  if (state.kind === "error") {
+    const message =
+      state.code === "NOT_FOUND" ? REPORT_MESSAGES.notFound : state.code === "INVALID_STATE" ? REPORT_MESSAGES.notReady : state.message;
+    return (
+      <main className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-4 py-12">
+        <p role="alert" className="text-red-600">
+          {message}
+        </p>
+        <Link href={`/interviews/${id}`} className="text-sm underline">
+          면접으로 돌아가기
+        </Link>
+      </main>
+    );
+  }
+
+  const report = state.report;
+  return (
+    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-4 py-12">
+      <header className="flex flex-col gap-2">
+        <Link href="/dashboard" className="text-sm text-zinc-500 underline">
+          대시보드
+        </Link>
+        <h1 className="text-2xl font-bold">면접 리포트</h1>
+      </header>
+
+      <section role="status" aria-live="polite" aria-label="평가 상태">
+        {report.status === "PENDING" && (
+          <p className="rounded-lg bg-amber-50 p-4 text-amber-900 dark:bg-amber-950 dark:text-amber-200">{REPORT_MESSAGES.pending}</p>
+        )}
+        {report.status === "EVAL_FAILED" && <Failed id={id} report={report} onRetried={reload} />}
+      </section>
+
+      {report.status === "EVALUATED" && <Evaluated report={report} />}
+    </main>
+  );
+}
+
+function Failed({ id, report, onRetried }: { id: number; report: Report; onRetried: () => void }) {
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  // 떠났다 돌아오면(Activity) 요청 중 상태가 남지 않게 한다 (개발 기록 사례 16)
+  useLayoutEffect(() => () => setPending(false), []);
+
+  async function onRetry() {
+    setPending(true);
+    setError(null);
+    try {
+      await retryReport(id);
+      onRetried();
+    } catch (e) {
+      setError(toUserMessage(e));
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-2 rounded-lg bg-red-50 p-4 text-red-800 dark:bg-red-950 dark:text-red-200">
+      <p>{REPORT_MESSAGES.failed}</p>
+      {report.retriesLeft > 0 ? (
+        <button
+          type="button"
+          onClick={onRetry}
+          disabled={pending}
+          className="self-start rounded-lg bg-red-700 px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-60"
+        >
+          다시 평가 (남은 횟수 {report.retriesLeft}회)
+        </button>
+      ) : (
+        <p>{REPORT_MESSAGES.noRetries}</p>
+      )}
+      {error && (
+        <p role="alert" className="text-sm">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function Evaluated({ report }: { report: Report }) {
+  return (
+    <>
+      <section aria-label="총점" className="flex items-end gap-4 rounded-xl border border-zinc-200 p-6 dark:border-zinc-800">
+        <p className="text-5xl font-bold" aria-label="등급">
+          {report.grade}
+        </p>
+        <p className="text-lg">
+          총점 <span className="font-semibold">{Number(report.totalScore ?? 0).toFixed(2)}</span> / 100
+        </p>
+      </section>
+
+      <section aria-labelledby="competency-title" className="flex flex-col gap-3">
+        <h2 id="competency-title" className="text-lg font-semibold">
+          역량별 점수
+        </h2>
+        <ul aria-label="역량별 점수" className="flex flex-col gap-2">
+          {report.competencyScores.map((c) => (
+            <li key={c.competencyName} className="flex items-center justify-between rounded-lg border border-zinc-200 p-3 dark:border-zinc-800">
+              <span>
+                {c.competencyName} <span className="text-sm text-zinc-500">가중치 {c.weight}</span>
+              </span>
+              <span className="font-semibold">{Number(c.score).toFixed(2)} / 5</span>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Highlights title="강점" items={report.strengths} />
+        <Highlights title="약점" items={report.weaknesses} />
+      </div>
+
+      <section aria-labelledby="questions-title" className="flex flex-col gap-3">
+        <h2 id="questions-title" className="text-lg font-semibold">
+          질문별 피드백
+        </h2>
+        <ol aria-label="질문별 피드백" className="flex flex-col gap-3">
+          {report.questions.map((q) => (
+            <QuestionItem key={q.seq} q={q} />
+          ))}
+        </ol>
+      </section>
+
+      <section aria-label="답변 분석 지표" className="rounded-lg bg-zinc-50 p-4 text-sm text-zinc-500 dark:bg-zinc-900">
+        {report.answerMetrics ? null : REPORT_MESSAGES.metricsPending}
+      </section>
+    </>
+  );
+}
+
+function Highlights({ title, items }: { title: string; items: string[] }) {
+  return (
+    <section aria-label={title} className="rounded-xl border border-zinc-200 p-4 dark:border-zinc-800">
+      <h2 className="font-semibold">{title}</h2>
+      {items.length === 0 ? (
+        <p className="mt-2 text-sm text-zinc-500">없음</p>
+      ) : (
+        <ul className="mt-2 list-disc pl-5 text-sm">
+          {items.map((t) => (
+            <li key={t}>{t}</li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function QuestionItem({ q }: { q: QuestionFeedback }) {
+  return (
+    <li className="flex flex-col gap-2 rounded-xl border border-zinc-200 p-4 dark:border-zinc-800">
+      <p className="flex items-center justify-between gap-2 text-sm text-zinc-500">
+        <span>
+          질문 {q.seq}, {q.competencyName}
+        </span>
+        <span className="font-semibold text-zinc-900 dark:text-zinc-100">{q.score} / 5</span>
+      </p>
+      <p className="font-medium">{q.question}</p>
+      {q.skipped ? (
+        <p className="text-sm text-zinc-500">건너뛴 질문</p>
+      ) : (
+        <p className="whitespace-pre-wrap text-sm text-zinc-700 dark:text-zinc-300">{q.answer}</p>
+      )}
+      {q.followUps.length > 0 && (
+        <ul aria-label={`질문 ${q.seq}의 꼬리 질문`} className="flex flex-col gap-1 border-l-2 border-zinc-200 pl-3 text-sm dark:border-zinc-700">
+          {q.followUps.map((f, i) => (
+            <li key={i}>
+              <p className="font-medium">{f.question}</p>
+              <p className="text-zinc-600 dark:text-zinc-400">{f.skipped ? "건너뜀" : f.answer}</p>
+            </li>
+          ))}
+        </ul>
+      )}
+      <dl className="flex flex-col gap-1 text-sm">
+        <dt className="font-semibold">근거</dt>
+        <dd>{q.rationale}</dd>
+        {q.feedback && (
+          <>
+            <dt className="font-semibold">피드백</dt>
+            <dd>{q.feedback}</dd>
+          </>
+        )}
+        {q.improvedAnswer && (
+          <>
+            <dt className="font-semibold">개선 답안 예시</dt>
+            <dd>{q.improvedAnswer}</dd>
+          </>
+        )}
+      </dl>
+    </li>
+  );
+}

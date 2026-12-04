@@ -117,6 +117,9 @@ function Ended({ interview }: { interview: InterviewView }) {
         <Notice tone="done">
           <p>{SESSION_MESSAGES.completed}</p>
           <p className="text-sm">제출한 답변 {interview.answerCount}개</p>
+          <Link href={`/interviews/${interview.id}/report`} className="text-sm font-semibold underline">
+            리포트 보기
+          </Link>
         </Notice>
       );
     case "FAILED":

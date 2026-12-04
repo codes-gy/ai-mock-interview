@@ -28,8 +28,14 @@ async function signupWithPosting(page: Page, prefix: string) {
   await expect(page.getByRole("list", { name: "요구 역량" })).toBeVisible();
 }
 
+/** 이용권 잔액. E2E의 액세스 토큰은 5초라 만료됐으면 브라우저에서 갱신한 뒤 다시 읽는다 (같은 출처 요청이라 Origin 검사를 통과) */
 async function creditBalance(page: Page): Promise<number> {
-  const me = await page.request.get("/api/me");
+  let me = await page.request.get("/api/me");
+  if (me.status() === 401) {
+    await page.evaluate(() => fetch("/api/auth/refresh", { method: "POST", credentials: "include" }));
+    me = await page.request.get("/api/me");
+  }
+  expect(me.status()).toBe(200);
   return (await me.json()).creditBalance as number;
 }
 
@@ -77,6 +83,43 @@ test.describe("면접", () => {
 
     await expect(page.getByText("면접이 끝났습니다.", { exact: false })).toBeVisible();
     await expect(page.getByText("제출한 답변 5개")).toBeVisible();
+
+    // 리포트 (REQ-EVAL-02~04): 1번만 답하고 2, 3번은 건너뛰었으므로 가짜 LLM 4점(가중치 30), 건너뜀 1점(25, 30)
+    // (30 x 4 + 25 x 1 + 30 x 1) / 85 = 2.0588, 환산 26.47점 D
+    await page.getByRole("link", { name: "리포트 보기" }).click();
+    await expect(page).toHaveURL(/\/interviews\/\d+\/report$/);
+    await expect(page.getByLabel("등급")).toHaveText("D");
+    await expect(page.getByLabel("총점")).toContainText("26.47 / 100");
+    await expect(page.getByRole("list", { name: "역량별 점수" }).getByRole("listitem")).toHaveCount(3);
+    await expect(page.getByRole("list", { name: "질문 1의 꼬리 질문" }).getByRole("listitem")).toHaveCount(2);
+    await expect(page.getByText("건너뛴 질문")).toHaveCount(2);
+  });
+
+  test("[S1][REQ-EVAL-05] 평가가 끝내 실패하면 실패 안내를 보여 주고, 다시 평가하면 리포트가 나온다 (이용권 그대로)", async ({ page, request }) => {
+    await signupWithPosting(page, "eval-fail");
+    await page.goto("/interviews/new");
+    await page.getByLabel("질문 수").fill("3");
+    await page.getByRole("button", { name: "면접 시작" }).click();
+    await expect(page.getByText(/질문 1 \/ 3/)).toBeVisible();
+
+    await page.getByLabel("답변").fill(ANSWER);
+    await page.getByRole("button", { name: "답변 제출" }).click();
+    await expect(page.getByText("꼬리 질문 1")).toBeVisible();
+    await page.getByRole("button", { name: "건너뛰기" }).click();
+    await expect(page.getByText(/질문 2 \/ 3/)).toBeVisible();
+    await page.getByRole("button", { name: "건너뛰기" }).click();
+    await expect(page.getByText(/질문 3 \/ 3/)).toBeVisible();
+    const balance = await creditBalance(page);
+
+    // 채점 호출과 재시도 2회가 모두 서버 오류
+    expect((await request.put(SCENARIO_PATH, { data: { scenario: "server-error", times: 3 } })).ok()).toBe(true);
+    await page.getByRole("button", { name: "건너뛰기" }).click();
+    await page.getByRole("link", { name: "리포트 보기" }).click();
+
+    await expect(page.getByText("평가를 마치지 못했습니다.", { exact: false })).toBeVisible();
+    await page.getByRole("button", { name: "다시 평가 (남은 횟수 2회)" }).click();
+    await expect(page.getByLabel("등급")).toHaveText("D");
+    expect(await creditBalance(page)).toBe(balance);
   });
 
   test("[S2][REQ-LLM-04][REQ-CRD-04] 질문 생성이 끝내 실패하면 실패 안내를 보여 주고 이용권은 원래대로다", async ({ page, request }) => {

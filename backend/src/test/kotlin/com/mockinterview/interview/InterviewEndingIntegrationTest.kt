@@ -133,9 +133,10 @@ class InterviewEndingIntegrationTest : IntegrationTest() {
         val (session, _, id) = mockMvc.startedInterview(questionCount = 3)
         repeat(2) { mockMvc.answerCurrent(session, id, text = "") }
         fake.useScenario(FakeLlmScenario.SERVER_ERROR)
-
+        jobExecutor.hold()
         mockMvc.answerCurrent(session, id)
 
+        jobExecutor.runNext() shouldBe true // 꼬리 질문 작업만 실행한다 (뒤이어 쌓인 평가 작업은 #10 범위)
         status(id) shouldBe "COMPLETED"
     }
 

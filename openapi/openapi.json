@@ -46,6 +46,42 @@
         ],
         "type": "object"
       },
+      "AnswerMetricsView": {
+        "properties": {
+          "note": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "note"
+        ],
+        "type": "object"
+      },
+      "CompetencyScoreView": {
+        "properties": {
+          "competencyName": {
+            "type": "string"
+          },
+          "questionCount": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "score": {
+            "type": "number"
+          },
+          "weight": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "competencyName",
+          "questionCount",
+          "score",
+          "weight"
+        ],
+        "type": "object"
+      },
       "CompetencyView": {
         "properties": {
           "description": {
@@ -137,6 +173,27 @@
           "seq",
           "text",
           "timeLimitSeconds"
+        ],
+        "type": "object"
+      },
+      "FollowUpView": {
+        "properties": {
+          "answer": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "question": {
+            "type": "string"
+          },
+          "skipped": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "question",
+          "skipped"
         ],
         "type": "object"
       },
@@ -610,6 +667,64 @@
         ],
         "type": "object"
       },
+      "QuestionFeedbackView": {
+        "properties": {
+          "answer": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "competencyName": {
+            "type": "string"
+          },
+          "feedback": {
+            "type": "string"
+          },
+          "followUps": {
+            "items": {
+              "$ref": "#/components/schemas/FollowUpView"
+            },
+            "type": "array"
+          },
+          "improvedAnswer": {
+            "type": "string"
+          },
+          "question": {
+            "type": "string"
+          },
+          "rationale": {
+            "type": "string"
+          },
+          "score": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "seq": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "skipped": {
+            "type": "boolean"
+          },
+          "timedOut": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "competencyName",
+          "feedback",
+          "followUps",
+          "improvedAnswer",
+          "question",
+          "rationale",
+          "score",
+          "seq",
+          "skipped",
+          "timedOut"
+        ],
+        "type": "object"
+      },
       "RegisterJobPostingRequest": {
         "properties": {
           "jobRole": {
@@ -639,6 +754,127 @@
         },
         "required": [
           "rawText"
+        ],
+        "type": "object"
+      },
+      "ReportAccepted": {
+        "properties": {
+          "interviewId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "retryCount": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "PENDING",
+              "EVALUATED",
+              "EVAL_FAILED"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "interviewId",
+          "retryCount",
+          "status"
+        ],
+        "type": "object"
+      },
+      "ReportView": {
+        "properties": {
+          "answerMetrics": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AnswerMetricsView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "competencyScores": {
+            "items": {
+              "$ref": "#/components/schemas/CompetencyScoreView"
+            },
+            "type": "array"
+          },
+          "evaluatedAt": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "grade": {
+            "enum": [
+              "S",
+              "A",
+              "B",
+              "C",
+              "D"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "interviewId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/QuestionFeedbackView"
+            },
+            "type": "array"
+          },
+          "retriesLeft": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "retryCount": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "PENDING",
+              "EVALUATED",
+              "EVAL_FAILED"
+            ],
+            "type": "string"
+          },
+          "strengths": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "totalScore": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "weaknesses": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "competencyScores",
+          "interviewId",
+          "questions",
+          "retriesLeft",
+          "retryCount",
+          "status",
+          "strengths",
+          "weaknesses"
         ],
         "type": "object"
       },
@@ -1097,6 +1333,71 @@
         "summary": "답변 제출 (REQ-ITV-02~05). 202로 응답하고 꼬리 질문은 비동기로 만든다",
         "tags": [
           "interview-controller"
+        ]
+      }
+    },
+    "/api/interviews/{id}/report": {
+      "get": {
+        "description": "남의 면접은 404, 아직 끝나지 않은 면접은 409. 상태 변화는 /api/events (resourceType INTERVIEW_REPORT, resourceId 면접 ID)",
+        "operationId": "report",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportView"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "리포트 (REQ-EVAL-04). 평가 중(PENDING), 실패(EVAL_FAILED), 완료(EVALUATED) 상태와 결과",
+        "tags": [
+          "report-controller"
+        ]
+      }
+    },
+    "/api/interviews/{id}/report/retry": {
+      "post": {
+        "operationId": "retry",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportAccepted"
+                }
+              }
+            },
+            "description": "Accepted"
+          }
+        },
+        "summary": "재평가 (REQ-EVAL-05). 평가에 실패한 면접만, 최대 2회, 이용권 차감 없음. 그 외는 409",
+        "tags": [
+          "report-controller"
         ]
       }
     },

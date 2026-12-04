@@ -39,6 +39,13 @@ class ManualJobExecutor : JobExecutor {
         }
     }
 
+    /** 쌓인 작업 중 가장 먼저 제출된 하나만 실행한다(그 작업이 새로 제출한 작업은 쌓인 채로 둔다). 실행했으면 true */
+    fun runNext(): Boolean {
+        val job = synchronized(this) { pending.removeFirstOrNull() } ?: return false
+        runIsolated(job)
+        return true
+    }
+
     override fun execute(job: Runnable) {
         val run = synchronized(this) {
             if (holding) {

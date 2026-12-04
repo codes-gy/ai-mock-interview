@@ -325,9 +325,9 @@ class InterviewFlowIntegrationTest : IntegrationTest() {
     fun `REQ-ITV-07 마지막 질문에 답하면 COMPLETED가 되고 평가를 시작할 완료 이벤트를 낸다`() {
         val (session, _, id) = mockMvc.startedInterview(questionCount = 3)
 
-        repeat(3) { // 질문 3개 x (본 질문 + 꼬리 질문 2개)
-            repeat(3) { mockMvc.answerCurrent(session, id) }
-        }
+        repeat(8) { mockMvc.answerCurrent(session, id) } // 질문 3개 x (본 질문 + 꼬리 질문 2개) 중 마지막 하나만 남김
+        jobExecutor.hold() // 완료 직후를 본다 (평가 작업은 쌓아 둔다, 평가는 #10 테스트에서)
+        mockMvc.answerCurrent(session, id)
 
         val done = mockMvc.interview(session, id)
         done["status"].stringValue() shouldBe "COMPLETED"
@@ -341,7 +341,9 @@ class InterviewFlowIntegrationTest : IntegrationTest() {
     fun `REQ-ITV-07 마지막 질문을 건너뛰어도 COMPLETED`() {
         val (session, _, id) = mockMvc.startedInterview(questionCount = 3)
 
-        repeat(3) { mockMvc.answerCurrent(session, id, text = "") }
+        repeat(2) { mockMvc.answerCurrent(session, id, text = "") }
+        jobExecutor.hold() // 완료 직후를 본다 (평가 작업은 쌓아 둔다)
+        mockMvc.answerCurrent(session, id, text = "")
 
         mockMvc.interview(session, id)["status"].stringValue() shouldBe "COMPLETED"
         completed.received shouldHaveSize 1

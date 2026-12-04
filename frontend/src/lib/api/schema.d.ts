@@ -215,6 +215,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/interviews/{id}/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 리포트 (REQ-EVAL-04). 평가 중(PENDING), 실패(EVAL_FAILED), 완료(EVALUATED) 상태와 결과
+         * @description 남의 면접은 404, 아직 끝나지 않은 면접은 409. 상태 변화는 /api/events (resourceType INTERVIEW_REPORT, resourceId 면접 ID)
+         */
+        get: operations["report"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/interviews/{id}/report/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 재평가 (REQ-EVAL-05). 평가에 실패한 면접만, 최대 2회, 이용권 차감 없음. 그 외는 409 */
+        post: operations["retry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/job-postings": {
         parameters: {
             query?: never;
@@ -319,6 +356,17 @@ export interface components {
             submittedAt: string;
             timedOut: boolean;
         };
+        AnswerMetricsView: {
+            note: string;
+        };
+        CompetencyScoreView: {
+            competencyName: string;
+            /** Format: int32 */
+            questionCount: number;
+            score: number;
+            /** Format: int32 */
+            weight: number;
+        };
         CompetencyView: {
             description: string;
             /** Format: int64 */
@@ -349,6 +397,11 @@ export interface components {
             text: string;
             /** Format: int64 */
             timeLimitSeconds: number;
+        };
+        FollowUpView: {
+            answer?: string | null;
+            question: string;
+            skipped: boolean;
         };
         InjectionWarningView: {
             /** Format: int32 */
@@ -477,6 +530,21 @@ export interface components {
             /** @enum {string} */
             role: "USER" | "ADMIN";
         };
+        QuestionFeedbackView: {
+            answer?: string | null;
+            competencyName: string;
+            feedback: string;
+            followUps: components["schemas"]["FollowUpView"][];
+            improvedAnswer: string;
+            question: string;
+            rationale: string;
+            /** Format: int32 */
+            score: number;
+            /** Format: int32 */
+            seq: number;
+            skipped: boolean;
+            timedOut: boolean;
+        };
         RegisterJobPostingRequest: {
             /** @description 지원 직무 (선택) */
             jobRole?: string | null;
@@ -487,6 +555,34 @@ export interface components {
              * @description 연차 (선택)
              */
             yearsOfExperience?: number | null;
+        };
+        ReportAccepted: {
+            /** Format: int64 */
+            interviewId: number;
+            /** Format: int32 */
+            retryCount: number;
+            /** @enum {string} */
+            status: "PENDING" | "EVALUATED" | "EVAL_FAILED";
+        };
+        ReportView: {
+            answerMetrics?: components["schemas"]["AnswerMetricsView"] | null;
+            competencyScores: components["schemas"]["CompetencyScoreView"][];
+            /** Format: date-time */
+            evaluatedAt?: string | null;
+            /** @enum {string|null} */
+            grade?: "S" | "A" | "B" | "C" | "D" | null;
+            /** Format: int64 */
+            interviewId: number;
+            questions: components["schemas"]["QuestionFeedbackView"][];
+            /** Format: int32 */
+            retriesLeft: number;
+            /** Format: int32 */
+            retryCount: number;
+            /** @enum {string} */
+            status: "PENDING" | "EVALUATED" | "EVAL_FAILED";
+            strengths: string[];
+            totalScore?: number | null;
+            weaknesses: string[];
         };
         SignupRequest: {
             email: string;
@@ -811,6 +907,50 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["AnswerAccepted"];
+                };
+            };
+        };
+    };
+    report: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ReportView"];
+                };
+            };
+        };
+    };
+    retry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ReportAccepted"];
                 };
             };
         };

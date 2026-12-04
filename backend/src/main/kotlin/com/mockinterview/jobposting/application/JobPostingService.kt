@@ -188,6 +188,13 @@ class JobPostingService(
             InterviewJobPostingView(it.id, it.rawText, it.jobRole, it.yearsOfExperience, it.isDeleted)
         }
 
+    /** 채점용 역량(이름, 설명, 가중치). 삭제(soft delete)한 공고도 면접에 쓴 것이면 돌려준다 (REQ-EVAL-01, 02) */
+    @Transactional(readOnly = true)
+    fun findCompetenciesForInterview(userId: Long, id: Long): List<CompetencyView> =
+        postings.findByIdOrNull(id)?.takeIf { it.userId == userId }
+            ?.competencies?.map { CompetencyView(it.id, it.name, it.description, it.weight) }
+            .orEmpty()
+
     private fun JobPosting?.active(): JobPosting? = this?.takeUnless { it.isDeleted }
 
     /** 커밋된 뒤 작업 실행기에 제출한다. 작업 스레드에는 로그인 정보가 없으므로 호출 정보를 미리 담는다. */

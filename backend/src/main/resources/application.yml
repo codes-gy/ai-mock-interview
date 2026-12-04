@@ -96,3 +96,6 @@ app:
     expire-after: 24h             # 마지막 활동 후 만료
     daily-start-limit: 10         # 사용자당 하루 면접 시작 상한
     daily-limit-zone: Asia/Seoul  # 하루 시작 상한의 날짜 기준 (한국 시간 자정)
+  # 평가 정책 값 (기획서 7장, REQ-EVAL-05)
+  evaluation:
+    max-retries: 2                # 평가 실패 후 재평가 최대 횟수 (이용권 차감 없음)
