@@ -30,6 +30,7 @@ function question(overrides: Partial<CurrentQuestion> = {}): CurrentQuestion {
     followUpIndex: 0,
     competencyName: "문제 해결",
     text: "어려운 문제를 해결한 경험을 말해 주세요.",
+    source: "JD",
     askedAt: "2026-12-05T00:00:00Z",
     deadline: "2026-12-05T00:03:00Z",
     timeLimitSeconds: 180,

@@ -223,6 +223,20 @@ data:{"type":"STATUS_CHANGED","resourceType":"JOB_POSTING","resourceId":12,"stat
 - SSE: `resourceType` `INTERVIEW_REPORT`, `resourceId`는 면접 ID, `status`는 평가 상태
 - 답변 분석 지표(ANA)는 #15에서 채운다. 리포트 응답의 `answerMetrics`는 지금 null이다
 
+### 3.3.4 이력서 (Issue #14)
+
+| 단계 | 하는 일 |
+|------|---------|
+| 업로드 | `POST /api/resumes`(multipart) PDF 또는 텍스트 중 하나. PDF 5MB, 텍스트 20,000자(앞뒤 공백 제외, 코드 포인트 기준)를 넘으면 400. PDF 텍스트는 Apache PDFBox 3으로 추출하고, 글자가 없는 PDF(이미지 스캔본), PDF가 아닌 파일, 암호가 걸린 PDF는 안내와 함께 400. 원본 파일과 원문은 `resumes`에 저장(ADR-008)하고 화면과 LLM에는 `PiiMaskingService`로 가린 `masked_text`만 쓴다 |
+| 경험 추출 | 업로드가 커밋된 뒤 작업 실행기에서 `ExperienceExtractionTask`(1–15개). `PENDING`에서 `DONE`/`FAILED`, 바뀌면 SSE `RESUME` 이벤트. 실패하면 `POST /api/resumes/{id}/analysis`로 다시 분석 |
+| 부족 역량 | `POST /api/resumes/{id}/gap-analyses`(202) 이력서와 공고 한 쌍마다 `GapAnalysisTask`로 공고 역량마다 근거 유무를 판단해 `resume_gap_analyses`, `resume_competency_evidence`에 남긴다. 근거가 없는 역량이 부족 역량 |
+| 면접 질문 | 면접 시작 요청의 `resumeId`(선택, 경험 추출이 끝난 내 이력서, 아니면 404/409). 질문 생성 작업 안에서 그 공고의 부족 역량 분석이 없으면 먼저 하고, `QuestionGenerationTask`에 경험과 부족 역량, 최소 개수(경험 기반 40% 올림, 부족 역량 1개 이상, `QuestionSetPolicy`)를 넘긴다. 질문마다 출처(`questions.source`: JD, RESUME, GAP)를 저장하고 화면에 표시한다. 부족 역량 분석이 끝내 실패하면 질문 생성 실패와 같게 `FAILED`와 환불 |
+| 인젝션 경고 | 공고와 같은 방식(#39): 응답할 때마다 `InjectionGuard.inspect(masked_text)`의 차단 문장 수를 `injectionWarning`으로 싣는다 |
+
+PDF 추출 라이브러리로 PDFBox 3.0.8을 고른 이유: 순수 자바라 네이티브 의존성이 없어 Heroku 컨테이너와 CI에서 그대로 돌고, JDK 8 이상만 요구해 JDK 17, Spring Boot 4.2와 충돌하지 않으며, Apache 2.0 라이선스다. 글자 인식(OCR)은 하지 않는다(이미지 스캔본은 텍스트 붙여 넣기로 안내).
+
+업로드 한도는 `spring.servlet.multipart.max-file-size` 10MB로 넉넉히 두고(넘으면 Problem Details 400), 5MB 규칙은 서비스가 검사한다.
+
 ### 3.4 동시성과 정합성
 
 | 대상 | 방법 | 관련 요구사항 |
@@ -271,8 +285,10 @@ data:{"type":"STATUS_CHANGED","resourceType":"JOB_POSTING","resourceId":12,"stat
 | GET, DELETE | `/job-postings/{id}` | 공고 상세, 삭제 | JD-02 |
 | POST | `/job-postings/{id}/analysis` | 분석에 실패한 공고 다시 분석 (202, 그 외 상태는 409) | JD-02 |
 | GET | `/events` | 내 작업 상태 변화 스트림 (SSE, 15초 heartbeat) | ADR-012 |
-| POST, GET | `/resumes` | 이력서 업로드, 목록 | RES-01, 02 |
-| GET, DELETE | `/resumes/{id}` | 이력서 상세(마스킹본), 삭제 | RES-03, RET-03 |
+| POST, GET | `/resumes` | 이력서 업로드(multipart, 202, 경험 추출은 비동기), 목록 | RES-01, 02 |
+| GET, DELETE | `/resumes/{id}` | 이력서 상세(마스킹본, 경험, 인젝션 경고), 삭제 | RES-01, 02, RET-03 |
+| POST | `/resumes/{id}/analysis` | 경험 추출에 실패한 이력서 다시 분석 | RES-02 |
+| POST, GET | `/resumes/{id}/gap-analyses`, `/resumes/{id}/gap-analyses/{jobPostingId}` | 공고와 비교한 부족 역량 분석 요청(202)과 결과 | RES-03 |
 | POST, GET | `/interviews` | 면접 시작(202, 이용권 차감, 질문은 비동기 생성. 402, 409, 429)과 내 면접 목록 | ITV-01, CRD-03, LLM-06 |
 | GET | `/interviews/{id}` | 면접 상태와 현재 질문 (이어하기) | ITV-06 |
 | POST | `/interviews/{id}/answers` | 답변 제출 (`Idempotency-Key` 헤더) | ITV-02–05 |
@@ -300,7 +316,9 @@ data:{"type":"STATUS_CHANGED","resourceType":"JOB_POSTING","resourceId":12,"stat
 | `credit_ledger` | id, user_id, type, amount, interview_id, reason, idempotency_key, created_at | idempotency_key 유일(`signup-grant:<userId>`, `interview-use:<interviewId>`, `interview-refund:<interviewId>`), 추가만 가능, USE는 음수. user_id는 탈퇴 시 NULL(익명화) |
 | `job_postings` | id, user_id, raw_text, job_role, years_of_experience, analysis_status, analysis_requested_at, analyzed_at, created_at, deleted_at | analysis_status는 PENDING, DONE, FAILED. PENDING만 담는 부분 인덱스(복구용) |
 | `competencies` | id, job_posting_id, seq, name, description, weight | (job_posting_id, seq) 유일, weight 0에서 100 CHECK, 공고 삭제 시 함께 삭제 |
-| `resumes` | id, user_id, original_file(bytea), original_text, masked_text, uploaded_at, purged_at | 원본 컬럼은 파기 시 NULL |
+| `resumes` | id, user_id, title, source_type, file_name, original_file(bytea), original_text, masked_text, analysis_status, created_at, purged_at | 원본 컬럼은 파기 시 NULL |
+| `resume_experiences` | id, resume_id, seq, title, description | 추출한 경험 |
+| `resume_gap_analyses`, `resume_competency_evidence` | 이력서와 공고 한 쌍, 역량마다 has_evidence, evidence | 부족 역량 |
 | `resume_experiences` | id, resume_id, title, summary, competency_ids | |
 | `interviews` | id, user_id, job_posting_id, resume_id, status, question_count, question_generation_status, question_generation_requested_at, follow_up_status, follow_up_requested_at, position_seq, position_follow_up, started_at, last_activity_at, ended_at, version | `(user_id) WHERE status='IN_PROGRESS'` 부분 유일 인덱스 |
 | `questions` | id, interview_id, seq, follow_up_index, competency_id, competency_name, parent_id, text, source(JD/RESUME/GAP/WEAKNESS), asked_at, created_at | (interview_id, seq, follow_up_index) 유일, parent_id는 꼬리 질문의 본 질문 |

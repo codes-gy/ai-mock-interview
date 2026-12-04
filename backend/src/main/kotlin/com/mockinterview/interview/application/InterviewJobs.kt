@@ -11,7 +11,9 @@ import com.mockinterview.interview.infra.InterviewRepository
 import com.mockinterview.jobposting.application.QuestionSetService
 import com.mockinterview.llm.application.LlmCallContext
 import com.mockinterview.llm.application.LlmGateway
+import com.mockinterview.jobposting.application.ResumeQuestionContext
 import com.mockinterview.llm.application.LlmUnavailableException
+import com.mockinterview.resume.application.ResumeService
 import com.mockinterview.llm.application.task.FollowUpQuestionInput
 import com.mockinterview.llm.application.task.FollowUpQuestionTask
 import org.slf4j.LoggerFactory
@@ -32,24 +34,30 @@ import java.time.Instant
 class InterviewQuestionGenerator(
     private val interviews: InterviewRepository,
     private val questionSets: QuestionSetService,
+    private val resumes: ResumeService,
     private val lifecycle: InterviewLifecycle,
     private val transactions: TransactionTemplate,
     private val clock: Clock,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
 
-    private data class Input(val jobPostingId: Long, val questionCount: Int)
+    private data class Input(val jobPostingId: Long, val questionCount: Int, val resumeId: Long?)
 
     fun generate(interviewId: Long, requestedAt: Instant, owner: CurrentUser) {
         val input = transactions.execute {
             interviews.findById(interviewId).orElse(null)
                 ?.takeIf { it.questionGenerationStatus == JobStatus.PENDING && it.questionGenerationRequestedAt == requestedAt }
-                ?.let { Input(it.jobPostingId, it.questionCount) }
+                ?.let { Input(it.jobPostingId, it.questionCount, it.resumeId) }
         } ?: return // 포기, 만료, 복구로 이미 끝남
 
         val planned: List<NewQuestion>? = try {
-            questionSets.generateQuestionSet(owner, input.jobPostingId, input.questionCount).questions
-                .map { NewQuestion(it.competencyId, it.competencyName, it.text) }
+            // 이력서가 있으면 부족 역량 분석(없으면 여기서 먼저 함)과 경험을 받아 질문 배분에 쓴다 (REQ-RES-04)
+            val resume = input.resumeId?.let { resumeId ->
+                resumes.forInterview(owner, resumeId, input.jobPostingId)
+                    .let { ResumeQuestionContext(it.maskedText, it.experiences, it.gapCompetencies) }
+            }
+            questionSets.generateQuestionSet(owner, input.jobPostingId, input.questionCount, resume).questions
+                .map { NewQuestion(it.competencyId, it.competencyName, it.text, it.source) }
         } catch (e: LlmUnavailableException) {
             log.warn("질문 생성 최종 실패 interviewId={} reason={}", interviewId, e.reason)
             null

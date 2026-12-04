@@ -22,7 +22,8 @@ import java.time.temporal.ChronoUnit
 enum class JobStatus { PENDING, DONE, FAILED }
 
 /** 저장 전 질문 (질문 세트 생성 결과) */
-data class NewQuestion(val competencyId: Long?, val competencyName: String, val text: String)
+/** 새 본 질문. [source]는 JD(공고), RESUME(이력서 경험), GAP(부족 역량) 중 하나 (REQ-RES-04) */
+data class NewQuestion(val competencyId: Long?, val competencyName: String, val text: String, val source: String = "JD")
 
 /**
  * 면접 세션 (기획서 6.3절, 8장).
@@ -49,14 +50,14 @@ class Interview protected constructor(
     val questionCount: Int,
 
     now: Instant,
+
+    /** 면접에 쓴 이력서 (선택, REQ-ITV-01, REQ-RES-04). 있으면 경험 기반과 부족 역량 질문을 섞는다 */
+    @Column(name = "resume_id")
+    val resumeId: Long? = null,
 ) {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     val id: Long = 0
-
-    /** 이력서 기반 질문(#14)에서 연결한다 */
-    @Column(name = "resume_id")
-    val resumeId: Long? = null
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
@@ -133,7 +134,7 @@ class Interview protected constructor(
         if (!isGenerationPending(requestedAt)) return false
         require(planned.isNotEmpty()) { "질문이 없습니다" }
         planned.forEachIndexed { i, q ->
-            questionList += Question(this, seq = i + 1, followUpIndex = 0, parent = null, q.competencyId, q.competencyName, q.text, now)
+            questionList += Question(this, seq = i + 1, followUpIndex = 0, parent = null, q.competencyId, q.competencyName, q.text, now, q.source)
         }
         questionGenerationStatus = JobStatus.DONE
         askAt(1, 0, now)
@@ -170,7 +171,7 @@ class Interview protected constructor(
         val answered = checkNotNull(positionQuestion)
         val main = answered.parent ?: answered
         val next = answered.followUpIndex + 1
-        questionList += Question(this, answered.seq, next, main, main.competencyId, main.competencyName, text, now)
+        questionList += Question(this, answered.seq, next, main, main.competencyId, main.competencyName, text, now, main.source)
         clearFollowUp()
         askAt(answered.seq, next, now)
         return true
@@ -215,8 +216,8 @@ class Interview protected constructor(
 
     companion object {
         /** 면접 시작: `READY`에서 `IN_PROGRESS`로 (기획서 8장). 질문 생성은 PENDING으로 시작한다. */
-        fun start(userId: Long, jobPostingId: Long, questionCount: Int, now: Instant): Interview =
-            Interview(userId, jobPostingId, questionCount, now).apply { apply(InterviewEvent.START, now) }
+        fun start(userId: Long, jobPostingId: Long, questionCount: Int, now: Instant, resumeId: Long? = null): Interview =
+            Interview(userId, jobPostingId, questionCount, now, resumeId).apply { apply(InterviewEvent.START, now) }
     }
 }
 
@@ -253,13 +254,14 @@ class Question(
     val text: String,
 
     now: Instant,
+
+    /** 질문 출처: JD, RESUME, GAP (꼬리 질문은 본 질문을 따른다) */
+    @Column(nullable = false, length = 20)
+    val source: String = "JD",
 ) {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     val id: Long = 0
-
-    @Column(nullable = false, length = 20)
-    val source: String = "JD"
 
     @Column(name = "created_at", nullable = false)
     val createdAt: Instant = now.dbPrecision()

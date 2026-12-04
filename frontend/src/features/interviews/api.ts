@@ -20,8 +20,10 @@ async function unwrap<T>(call: Promise<{ data?: T; error?: unknown; response: Re
   throw error ?? new Error(`HTTP ${response.status}`);
 }
 
-export function startInterview(jobPostingId: number, questionCount: number) {
-  return unwrap(api.POST("/api/interviews", { body: { jobPostingId, questionCount } }));
+/** [resumeId]가 있으면 이력서 경험 기반과 부족 역량 질문을 섞는다 (REQ-RES-04). 없으면 보내지 않는다 */
+export function startInterview(jobPostingId: number, questionCount: number, resumeId?: number) {
+  const body = resumeId === undefined ? { jobPostingId, questionCount } : { jobPostingId, questionCount, resumeId };
+  return unwrap(api.POST("/api/interviews", { body }));
 }
 
 export function listInterviews() {

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { type FormEvent, useEffect, useId, useLayoutEffect, useState } from "react";
 import { RequireAuth } from "@/features/auth/RequireAuth";
 import { listJobPostings, type JobPostingSummary } from "@/features/job-postings/api";
+import { listResumes, type ResumeSummary } from "@/features/resumes/api";
 import { toUserMessage } from "@/lib/errors";
 import { listInterviews, QUESTION_COUNT_DEFAULT, QUESTION_COUNT_MAX, QUESTION_COUNT_MIN, startInterview } from "./api";
 
@@ -19,7 +20,7 @@ export const START_MESSAGES = {
 
 type Failure = { kind: "credit" } | { kind: "inProgress"; interviewId?: number } | { kind: "other"; message: string };
 
-/** 면접 시작 (/interviews/new, REQ-ITV-01): 공고와 질문 수를 고른다. 이력서 선택은 이력서 기능(#14)에서 붙인다 */
+/** 면접 시작 (/interviews/new, REQ-ITV-01): 공고, 이력서(선택), 질문 수를 고른다 */
 export function InterviewStartForm() {
   return <RequireAuth>{() => <FormContent />}</RequireAuth>;
 }
@@ -29,12 +30,15 @@ function FormContent() {
   const [postings, setPostings] = useState<JobPostingSummary[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [postingId, setPostingId] = useState("");
+  // 경험 추출이 끝난 이력서. 없거나 읽지 못하면 이력서 선택을 보여 주지 않는다 (이력서는 선택 사항)
+  const [resumes, setResumes] = useState<ResumeSummary[]>([]);
+  const [resumeId, setResumeId] = useState("");
   const [count, setCount] = useState(String(QUESTION_COUNT_DEFAULT));
   const [fieldError, setFieldError] = useState<{ posting?: string; count?: string }>({});
   const [failure, setFailure] = useState<Failure | null>(null);
   const [pending, setPending] = useState(false);
   // 숨겨진 이전 화면이 DOM에 남으므로(Activity) 고정 id 대신 화면마다 다른 id를 쓴다
-  const ids = { posting: useId(), count: useId() };
+  const ids = { posting: useId(), count: useId(), resume: useId() };
 
   // Next.js(cacheComponents)는 떠난 화면을 Activity로 숨겨 상태를 남긴다. 시작 후 돌아왔을 때
   // "시작하는 중"과 이전 오류가 남지 않도록 숨겨질 때 초기화한다 (node_modules/next/dist/docs의 Preserving UI state)
@@ -56,6 +60,9 @@ function FormContent() {
         if (usable.length > 0) setPostingId(String(usable[0].id));
       })
       .catch((e: unknown) => active && setLoadError(toUserMessage(e)));
+    listResumes()
+      .then((all) => active && setResumes(all.filter((r) => r.analysisStatus === "DONE")))
+      .catch(() => undefined);
     return () => {
       active = false;
     };
@@ -74,7 +81,7 @@ function FormContent() {
 
     setPending(true);
     try {
-      const accepted = await startInterview(Number(postingId), n);
+      const accepted = await startInterview(Number(postingId), n, resumeId === "" ? undefined : Number(resumeId));
       router.push(`/interviews/${accepted.id}`);
     } catch (e) {
       const code = (e as { code?: string } | undefined)?.code;
@@ -137,6 +144,31 @@ function FormContent() {
             </select>
             {fieldError.posting && <p className="text-sm text-red-600">{fieldError.posting}</p>}
           </div>
+
+          {resumes.length > 0 && (
+            <div className="flex flex-col gap-1">
+              <label htmlFor={ids.resume} className="font-medium">
+                이력서 (선택)
+              </label>
+              <select
+                id={ids.resume}
+                value={resumeId}
+                onChange={(e) => setResumeId(e.target.value)}
+                aria-describedby={`${ids.resume}-hint`}
+                className="rounded-lg border border-zinc-300 p-2 dark:border-zinc-700 dark:bg-zinc-900"
+              >
+                <option value="">이력서 없이</option>
+                {resumes.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.title}
+                  </option>
+                ))}
+              </select>
+              <p id={`${ids.resume}-hint`} className="text-sm text-zinc-500">
+                이력서를 고르면 질문의 40% 이상을 이력서 경험에서, 1개 이상을 이력서에 없는 공고 역량에서 묻습니다.
+              </p>
+            </div>
+          )}
 
           <div className="flex flex-col gap-1">
             <label htmlFor={ids.count} className="font-medium">

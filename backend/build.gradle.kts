@@ -35,6 +35,7 @@ dependencies {
     implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:3.2.1")
     implementation("com.anthropic:anthropic-java:3.17.0")
     implementation("com.nimbusds:nimbus-jose-jwt:10.9.1") // 액세스 토큰(JWT) 서명, 검증 (ADR-003)
+    implementation("org.apache.pdfbox:pdfbox:3.0.8") // 이력서 PDF 텍스트 추출 (REQ-RES-01)
     runtimeOnly("org.postgresql:postgresql")
 
     testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
