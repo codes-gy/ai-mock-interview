@@ -278,8 +278,16 @@ object AnswerScoringTask : LlmTask<AnswerScoringInput, AnswerScoringOutput> {
     )
 }
 
+/**
+ * 중복 항목을 찾는다. 앞뒤 공백, 연속 공백, 줄바꿈, 탭, 대소문자 차이만 있으면 같은 항목으로 본다 (REQ-JD-03, Issue #35).
+ * 띄어쓰기 위치가 다른 것("코드 리뷰"와 "코드리뷰")은 다른 항목으로 본다.
+ */
 private fun duplicates(values: List<String>, label: String): List<String> =
-    values.groupBy { it.trim().lowercase() }.filterValues { it.size > 1 }.keys.map { "$label 중복: $it" }
+    values.groupBy { duplicateKey(it) }.filterValues { it.size > 1 }.keys.map { "$label 중복: $it" }
+
+private val WHITESPACE_RUN = Regex("""\s+""")
+
+private fun duplicateKey(text: String): String = text.trim().replace(WHITESPACE_RUN, " ").lowercase()
 
 /** 배열 필드의 항목. Jackson 3의 JsonNode.map은 컬렉션 map이 아니므로 명시적으로 꺼낸다. */
 private fun JsonNode.items(field: String): List<JsonNode> = get(field).let { array -> (0 until array.size()).map { array.get(it) } }
