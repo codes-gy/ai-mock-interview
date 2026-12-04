@@ -14,6 +14,7 @@ import io.swagger.v3.oas.annotations.media.Schema
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.security.core.annotation.AuthenticationPrincipal
+import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
@@ -75,6 +76,11 @@ class InterviewController(private val service: InterviewService) {
         @RequestHeader(name = "Idempotency-Key", required = false) idempotencyKey: String?,
         @RequestBody request: SubmitAnswerRequest,
     ): AnswerAccepted = service.submitAnswer(user, id, idempotencyKey, SubmitAnswerCommand(request.questionId, request.text))
+
+    @Operation(summary = "면접 기록 삭제 (REQ-RET-03). 질문, 답변, 평가, 리포트도 함께 지운다. 진행 중이면 409(먼저 포기), 남의 면접은 404")
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun delete(@AuthenticationPrincipal user: CurrentUser, @PathVariable id: Long) = service.delete(user, id)
 
     @Operation(summary = "면접 포기 (REQ-ITV-07). 답변 0개면 이용권을 돌려준다. 진행 중이 아니면 409")
     @PostMapping("/{id}/abandon")

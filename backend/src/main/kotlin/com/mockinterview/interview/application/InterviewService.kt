@@ -237,6 +237,30 @@ class InterviewService(
     }
 
     /** 포기 (REQ-ITV-07): `ABANDONED`, 답변 0개면 환불 (REQ-CRD-04). 진행 중이 아니면 409 */
+    /**
+     * 면접 기록 삭제 (REQ-RET-03). 진행 중인 면접은 409(먼저 포기한다). 질문, 답변, 평가, 리포트도 함께 지워진다.
+     * 이 면접에만 쓰여 목록에서 숨겨 둔 공고(soft delete)는 함께 완전히 지운다.
+     */
+    @Transactional
+    fun delete(user: CurrentUser, id: Long) {
+        val interview = interviews.findByIdForUpdate(id).ownedBy(user) { it.userId }
+        if (interview.status == InterviewStatus.IN_PROGRESS) {
+            throw BusinessException(ErrorCode.INVALID_STATE, "진행 중인 면접은 지울 수 없습니다. 먼저 면접을 포기해 주세요")
+        }
+        val postingId = interview.jobPostingId
+        interviews.deleteHard(id)
+        jobPostings.purgeIfHiddenAndUnused(postingId)
+    }
+
+    /** 내 면접 기록을 모두 지운다 (REQ-RET-03, 데이터 삭제). 진행 중인 면접이 있으면 409 */
+    @Transactional
+    fun deleteAllFor(user: CurrentUser) {
+        if (interviews.existsByUserIdAndStatus(user.id, InterviewStatus.IN_PROGRESS)) {
+            throw BusinessException(ErrorCode.INVALID_STATE, "진행 중인 면접이 있습니다. 면접을 끝내거나 포기한 뒤 지워 주세요")
+        }
+        interviews.deleteAllByUser(user.id)
+    }
+
     fun abandon(user: CurrentUser, id: Long): InterviewView {
         expireIfDue(user, id)
         return transactions.execute {

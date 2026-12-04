@@ -72,7 +72,8 @@ data class NewExperience(val title: String, val description: String)
 data class NewEvidence(val competencyId: Long, val competencyName: String, val hasEvidence: Boolean, val evidence: String)
 
 /**
- * 이력서 (REQ-RES-01). 원본 파일과 원문 텍스트는 DB에 저장하고(ADR-008) 보관 기한이 지나면 비운다(#17, purgedAt).
+ * 이력서 (REQ-RES-01). 원본 파일과 원문 텍스트는 별도 표(`resume_originals`)에 두어 이 엔티티로는 읽지 않고(#17),
+ * 업로드 후 30일이 지나면 지운다(REQ-RET-01, [purgedAt]).
  * 화면과 LLM에는 [maskedText]만 쓴다(REQ-PII-07). 경험 추출(REQ-RES-02)은 비동기다.
  */
 @Entity
@@ -90,12 +91,6 @@ class Resume(
 
     @Column(name = "file_name", length = 255)
     val fileName: String?,
-
-    @Column(name = "original_file")
-    val originalFile: ByteArray?,
-
-    @Column(name = "original_text", columnDefinition = "TEXT")
-    val originalText: String?,
 
     @Column(name = "masked_text", nullable = false, columnDefinition = "TEXT")
     val maskedText: String,
@@ -120,6 +115,11 @@ class Resume(
 
     @Column(name = "analyzed_at")
     var analyzedAt: Instant? = null
+        protected set
+
+    /** 원본(파일, 원문 텍스트)을 파기한 시각 (REQ-RET-01). 마스킹본과 추출한 경험은 남는다 */
+    @Column(name = "purged_at")
+    var purgedAt: Instant? = null
         protected set
 
     @OneToMany(mappedBy = "resume", cascade = [CascadeType.ALL], orphanRemoval = true, fetch = FetchType.LAZY)

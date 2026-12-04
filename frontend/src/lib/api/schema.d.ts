@@ -21,6 +21,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/purge-runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 최근 파기 작업 실행 기록 20건 (최신순) */
+        get: operations["recent"];
+        put?: never;
+        /** 이력서 원본 파기 작업을 지금 실행 (REQ-RET-04). 결과(대상 건수, 삭제 건수)를 돌려주고 기록한다 */
+        post: operations["run"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/demo": {
         parameters: {
             query?: never;
@@ -192,7 +210,8 @@ export interface paths {
         get: operations["get_2"];
         put?: never;
         post?: never;
-        delete?: never;
+        /** 면접 기록 삭제 (REQ-RET-03). 질문, 답변, 평가, 리포트도 함께 지운다. 진행 중이면 409(먼저 포기), 남의 면접은 404 */
+        delete: operations["delete_2"];
         options?: never;
         head?: never;
         patch?: never;
@@ -336,7 +355,31 @@ export interface paths {
         get: operations["me"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * 회원 탈퇴 (REQ-RET-02). 내 데이터를 모두 지우고 이용권 원장은 익명화해 남긴다. 로그인 쿠키도 지운다
+         * @description 데모 계정은 403 FORBIDDEN. 탈퇴 뒤에는 같은 쿠키로 어떤 API도 쓸 수 없다
+         */
+        delete: operations["withdraw"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/data": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * 내 데이터 삭제 (REQ-RET-03). 이력서, 공고, 면접 기록을 모두 지운다. 계정과 이용권은 남는다
+         * @description 진행 중인 면접이 있으면 409 INVALID_STATE (먼저 끝내거나 포기)
+         */
+        delete: operations["deleteAll"];
         options?: never;
         head?: never;
         patch?: never;
@@ -734,6 +777,20 @@ export interface components {
              */
             status: "APPROVED";
         };
+        PurgeRunView: {
+            /** Format: int32 */
+            deletedCount: number;
+            /** Format: date-time */
+            finishedAt: string;
+            /** Format: int64 */
+            id: number;
+            /** Format: date-time */
+            startedAt: string;
+            /** Format: int32 */
+            targetCount: number;
+            /** @enum {string} */
+            trigger: "SCHEDULED" | "MANUAL";
+        };
         QuestionFeedbackView: {
             answer?: string | null;
             competencyName: string;
@@ -904,6 +961,46 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["AdminPingResponse"];
+                };
+            };
+        };
+    };
+    recent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PurgeRunView"][];
+                };
+            };
+        };
+    };
+    run: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PurgeRunView"];
                 };
             };
         };
@@ -1149,6 +1246,26 @@ export interface operations {
             };
         };
     };
+    delete_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     abandon: {
         parameters: {
             query?: never;
@@ -1369,6 +1486,42 @@ export interface operations {
                 content: {
                     "*/*": components["schemas"]["MeResponse"];
                 };
+            };
+        };
+    };
+    withdraw: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    deleteAll: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

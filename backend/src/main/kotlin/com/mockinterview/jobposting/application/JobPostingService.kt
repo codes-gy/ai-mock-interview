@@ -167,6 +167,19 @@ class JobPostingService(
         return posting.competencies.map { PostingCompetency(it.id, it.name, it.description) }
     }
 
+    /** 목록에서 숨긴(soft delete) 공고를 더 쓰는 면접이 없으면 완전히 지운다 (면접 기록 삭제 뒤, REQ-RET-03) */
+    @Transactional
+    fun purgeIfHiddenAndUnused(id: Long) {
+        val posting = postings.findByIdForUpdate(id) ?: return
+        if (posting.isDeleted && usages.none { it.isUsed(posting.id) }) postings.delete(posting)
+    }
+
+    /** 내 공고를 숨긴 것까지 모두 완전히 지운다 (REQ-RET-03 데이터 삭제). 면접 기록을 먼저 지운 뒤 부른다 */
+    @Transactional
+    fun deleteAllFor(user: CurrentUser) {
+        postings.deleteAllByUser(user.id)
+    }
+
     @Transactional
     fun delete(user: CurrentUser, id: Long) {
         val posting = postings.findByIdForUpdate(id).active().ownedBy(user) { it.userId }

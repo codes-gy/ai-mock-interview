@@ -21,10 +21,10 @@ export default defineConfig({
   // 가짜 LLM 시나리오는 백엔드 전체에 걸린다. 작업 폴더끼리는 scripts/e2e.sh가 백엔드를 따로 띄워 나뉘지만,
   // 한 번의 실행 안에서 시나리오를 바꾸는 파일끼리 동시에 돌면 서로의 LLM 호출이 시나리오를 소비한다.
   // 그래서 면접 시나리오(interview.spec.ts)는 같은 실행의 다른 테스트가 모두 끝난 뒤에 따로 돈다
-  // 충전(purchase.spec.ts)과 이력서(resumes.spec.ts) 시나리오도 면접을 시작하므로 같은 이유로 면접 시나리오 다음에 따로 돈다
+  // 충전(purchase.spec.ts), 이력서(resumes.spec.ts), 탈퇴(withdrawal.spec.ts, 이력서 업로드가 LLM을 부름)도 가짜 LLM을 부르므로 같은 이유로 면접 시나리오 다음에 따로 돈다
   projects: [
-    { name: "chromium", use: { ...devices["Desktop Chrome"] }, testIgnore: /(interview|purchase|resumes)\.spec\.ts/ },
+    { name: "chromium", use: { ...devices["Desktop Chrome"] }, testIgnore: /(interview|purchase|resumes|withdrawal)\.spec\.ts/ },
     { name: "chromium-interview", use: { ...devices["Desktop Chrome"] }, testMatch: /interview\.spec\.ts/, dependencies: ["chromium"] },
-    { name: "chromium-purchase", use: { ...devices["Desktop Chrome"] }, testMatch: /(purchase|resumes)\.spec\.ts/, dependencies: ["chromium-interview"] },
+    { name: "chromium-purchase", use: { ...devices["Desktop Chrome"] }, testMatch: /(purchase|resumes|withdrawal)\.spec\.ts/, dependencies: ["chromium-interview"] },
   ],
 });

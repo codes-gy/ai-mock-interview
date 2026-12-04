@@ -237,6 +237,16 @@ PDF 추출 라이브러리로 PDFBox 3.0.8을 고른 이유: 순수 자바라 �
 
 업로드 한도는 `spring.servlet.multipart.max-file-size` 10MB로 넉넉히 두고(넘으면 Problem Details 400), 5MB 규칙은 서비스가 검사한다.
 
+### 3.3.5 개인정보 보관과 파기 (Issue #17)
+
+| 항목 | 동작 |
+|------|------|
+| 원본 파기 (RET-01) | `privacy.domain.RetentionPolicy`: 업로드 후 지난 날수(24시간 단위, 버림)가 0일째부터 29일째까지 보관, 30일째부터 파기. `PurgeService`가 1시간마다(`app.retention.purge-interval`, `app.async.scheduling-enabled`가 켜졌을 때) `resume_originals` 행을 지우고 `resumes.purged_at`을 남긴다. 마스킹본과 추출한 경험은 남긴다 |
+| 멱등과 기록 (RET-04) | 원본마다 조건부 삭제(별도 트랜잭션)라 여러 번, 동시에 실행해도 한 번만 지운다. 실행마다 `purge_runs`에 대상 건수와 삭제 건수. 운영자는 `POST /api/admin/purge-runs`로 바로 실행한다 |
+| 모듈 경계 | 파기 판단과 기록은 privacy, 원본 저장과 삭제는 resume(`ResumeOriginalStore` 포트를 resume.infra가 구현). privacy는 resume에 의존하지 않는다 |
+| 회원 탈퇴 (RET-02) | `DELETE /api/me`: 사용자 행을 지우면 외래 키(ON DELETE CASCADE)로 이력서와 원본, 공고(숨긴 것 포함), 면접, 질문, 답변, 평가, 지갑, 리프레시 토큰이 한 문장에서 지워지고, 이용권 원장, 결제, 인젝션 탐지 기록은 사용자 열만 NULL(익명화)로 남는다. 인증 필터는 요청마다 사용자가 남아 있는지 확인해 탈퇴 직후의 액세스 토큰도 막는다. 데모 계정은 403 |
+| 직접 삭제 (RET-03) | 이력서 하나(`DELETE /api/resumes/{id}`), 면접 기록 하나(`DELETE /api/interviews/{id}`, 그 면접에만 쓰여 숨긴 공고도 함께 지움), 내 데이터 전체(`DELETE /api/me/data`, privacy가 각 모듈의 application 서비스로 지움). 진행 중인 면접은 먼저 포기해야 한다(409). 공유 링크 무효화는 #18 |
+
 ### 3.4 동시성과 정합성
 
 | 대상 | 방법 | 관련 요구사항 |
@@ -280,7 +290,9 @@ PDF 추출 라이브러리로 PDFBox 3.0.8을 고른 이유: 순수 자바라 �
 | POST | `/auth/refresh` | 리프레시 토큰으로 액세스, 리프레시 토큰 재발급(교체). 재사용 탐지 시 계열 폐기 | AUTH-02 |
 | POST | `/auth/demo` | 데모 계정 바로 로그인 (`DEMO_ACCOUNT_ENABLED`가 아니면 404) | AUTH-05 |
 | GET | `/me` | 내 정보(`id`, `email`, `role`, `isDemo`), 이용권 잔액 | AUTH-02, CRD-05 |
-| DELETE | `/me` | 회원 탈퇴 | RET-02 |
+| DELETE | `/me` | 회원 탈퇴 (데모 계정은 403) | RET-02 |
+| DELETE | `/me/data` | 내 데이터(이력서, 공고, 면접 기록) 모두 삭제. 계정과 이용권은 남음. 진행 중인 면접이 있으면 409 | RET-03 |
+| POST, GET | `/admin/purge-runs` | 이력서 원본 파기 작업 수동 실행과 실행 기록 (ADMIN) | RET-04 |
 | POST, GET | `/job-postings` | 공고 등록(202, 역량 추출은 비동기)과 목록 | JD-01, 02 |
 | GET, DELETE | `/job-postings/{id}` | 공고 상세, 삭제 | JD-02 |
 | POST | `/job-postings/{id}/analysis` | 분석에 실패한 공고 다시 분석 (202, 그 외 상태는 409) | JD-02 |
@@ -293,6 +305,7 @@ PDF 추출 라이브러리로 PDFBox 3.0.8을 고른 이유: 순수 자바라 �
 | GET | `/interviews/{id}` | 면접 상태와 현재 질문 (이어하기) | ITV-06 |
 | POST | `/interviews/{id}/answers` | 답변 제출 (`Idempotency-Key` 헤더) | ITV-02–05 |
 | POST | `/interviews/{id}/abandon` | 면접 포기 | ITV-07, CRD-04 |
+| DELETE | `/interviews/{id}` | 면접 기록 삭제 (질문, 답변, 평가, 리포트 포함). 진행 중이면 409 | RET-03 |
 | GET | `/interviews/{id}/stream` | 질문, 꼬리 질문 스트리밍 (SSE) | RT-01–03 |
 | GET | `/interviews/{id}/report` | 리포트 (평가 중, 실패, 완료). 진행 중 면접은 409 | EVAL-04, ANA |
 | POST | `/interviews/{id}/report/retry` | 재평가 (202, EVAL_FAILED에서만 최대 2회, 그 외 409) | EVAL-05 |
@@ -316,7 +329,8 @@ PDF 추출 라이브러리로 PDFBox 3.0.8을 고른 이유: 순수 자바라 �
 | `credit_ledger` | id, user_id, type, amount, interview_id, reason, idempotency_key, created_at | idempotency_key 유일(`signup-grant:<userId>`, `interview-use:<interviewId>`, `interview-refund:<interviewId>`), 추가만 가능, USE는 음수. user_id는 탈퇴 시 NULL(익명화) |
 | `job_postings` | id, user_id, raw_text, job_role, years_of_experience, analysis_status, analysis_requested_at, analyzed_at, created_at, deleted_at | analysis_status는 PENDING, DONE, FAILED. PENDING만 담는 부분 인덱스(복구용) |
 | `competencies` | id, job_posting_id, seq, name, description, weight | (job_posting_id, seq) 유일, weight 0에서 100 CHECK, 공고 삭제 시 함께 삭제 |
-| `resumes` | id, user_id, title, source_type, file_name, original_file(bytea), original_text, masked_text, analysis_status, created_at, purged_at | 원본 컬럼은 파기 시 NULL |
+| `resumes` | id, user_id, title, source_type, file_name, masked_text, analysis_status, created_at, purged_at | 마스킹본. 원본을 파기하면 purged_at |
+| `resume_originals` | resume_id, original_file(bytea), original_text, uploaded_at | 원본. 업로드 후 30일이 지나면 행을 지운다(ADR-008 추가) |
 | `resume_experiences` | id, resume_id, seq, title, description | 추출한 경험 |
 | `resume_gap_analyses`, `resume_competency_evidence` | 이력서와 공고 한 쌍, 역량마다 has_evidence, evidence | 부족 역량 |
 | `resume_experiences` | id, resume_id, title, summary, competency_ids | |
@@ -331,7 +345,7 @@ PDF 추출 라이브러리로 PDFBox 3.0.8을 고른 이유: 순수 자바라 �
 | `share_links` | id, evaluation_id, token_hash, expires_at, revoked_at, view_count, last_viewed_at | 토큰은 해시로만 저장 |
 | `llm_call_logs` | id, task, prompt_version, input_tokens, output_tokens, latency_ms, success, error_type, created_at | 본문 저장 안 함 |
 | `injection_events` | id, user_id, source, pattern_id, created_at | |
-| `purge_runs` | id, started_at, finished_at, target_count, purged_count | |
+| `purge_runs` | id, trigger(SCHEDULED, MANUAL), started_at, finished_at, target_count, deleted_count | 파기 작업 실행마다 한 행 |
 
 ## 6. 프론트엔드 설계
 

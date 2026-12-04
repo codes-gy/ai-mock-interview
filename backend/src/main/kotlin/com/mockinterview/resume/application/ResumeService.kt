@@ -17,6 +17,7 @@ import com.mockinterview.resume.domain.ResumeAnalysisStatus
 import com.mockinterview.resume.domain.ResumeGapAnalysis
 import com.mockinterview.resume.domain.ResumePolicy
 import com.mockinterview.resume.domain.ResumeSourceType
+import com.mockinterview.resume.infra.JdbcResumeOriginalStore
 import com.mockinterview.resume.infra.ResumeGapAnalysisRepository
 import com.mockinterview.resume.infra.ResumeRepository
 import org.springframework.data.repository.findByIdOrNull
@@ -84,6 +85,7 @@ data class ResumeForInterview(val maskedText: String, val experiences: List<Stri
 class ResumeService(
     private val resumes: ResumeRepository,
     private val gapAnalyses: ResumeGapAnalysisRepository,
+    private val originals: JdbcResumeOriginalStore,
     private val extractor: ResumeTextExtractor,
     private val masking: PiiMaskingService,
     private val injectionGuard: InjectionGuard,
@@ -121,12 +123,11 @@ class ResumeService(
                 title = ResumePolicy.title(upload.title, upload.fileName.takeIf { hasFile }, masked),
                 sourceType = if (hasFile) ResumeSourceType.PDF else ResumeSourceType.TEXT,
                 fileName = upload.fileName?.takeIf { hasFile }?.take(255),
-                originalFile = upload.file,
-                originalText = text,
                 maskedText = masked,
                 now = clock.instant(),
             ),
         )
+        originals.save(resume.id, upload.file, text, resume.createdAt)
         submitAnalysis(user, resume)
         return ResumeAccepted(resume.id, resume.analysisStatus, warning(resume))
     }
@@ -155,6 +156,12 @@ class ResumeService(
 
     @Transactional
     fun delete(user: CurrentUser, id: Long) = resumes.delete(owned(user, id))
+
+    /** 내 이력서를 모두 지운다 (REQ-RET-03 데이터 삭제). 원본도 함께 지워진다 */
+    @Transactional
+    fun deleteAllFor(user: CurrentUser) {
+        resumes.deleteAllByUser(user.id)
+    }
 
     /** 경험 추출에 실패한 이력서를 다시 분석한다. 대기 중이거나 완료된 이력서는 409 */
     @Transactional

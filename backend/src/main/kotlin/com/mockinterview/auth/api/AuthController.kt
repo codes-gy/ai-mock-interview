@@ -2,6 +2,7 @@ package com.mockinterview.auth.api
 
 import com.fasterxml.jackson.annotation.JsonProperty
 import com.mockinterview.auth.application.AuthResult
+import com.mockinterview.auth.application.AccountService
 import com.mockinterview.auth.application.AuthService
 import com.mockinterview.auth.application.CreditBalanceReader
 import com.mockinterview.auth.application.CurrentUser
@@ -20,6 +21,7 @@ import jakarta.validation.constraints.Size
 import org.springframework.http.HttpStatus
 import org.springframework.security.core.annotation.AuthenticationPrincipal
 import org.springframework.web.bind.annotation.CookieValue
+import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
@@ -111,11 +113,27 @@ class AuthController(
 
 @RestController
 @RequestMapping("/api/me")
-class MeController(private val auth: AuthService, private val credits: CreditBalanceReader) {
+class MeController(
+    private val auth: AuthService,
+    private val accounts: AccountService,
+    private val credits: CreditBalanceReader,
+    private val cookies: AuthCookies,
+) {
     @Operation(summary = "내 정보 (REQ-AUTH-02)")
     @GetMapping
     fun me(@AuthenticationPrincipal user: CurrentUser): MeResponse =
         MeResponse.of(auth.me(user.id), credits.balanceOf(user.id))
+
+    @Operation(
+        summary = "회원 탈퇴 (REQ-RET-02). 내 데이터를 모두 지우고 이용권 원장은 익명화해 남긴다. 로그인 쿠키도 지운다",
+        description = "데모 계정은 403 FORBIDDEN. 탈퇴 뒤에는 같은 쿠키로 어떤 API도 쓸 수 없다",
+    )
+    @DeleteMapping
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun withdraw(@AuthenticationPrincipal user: CurrentUser, response: HttpServletResponse) {
+        accounts.withdraw(user)
+        cookies.clear(response)
+    }
 }
 
 data class AdminPingResponse(val status: String)
