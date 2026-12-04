@@ -349,4 +349,31 @@ test.describe("면접", () => {
     await expect(rows.nth(2)).toContainText("2회차");
     await expect(page.getByRole("region", { name: "약한 역량" })).toContainText("최근 2회 평균 1.00점");
   });
+
+  test("[S5][REQ-ADM-01][REQ-ADM-02][REQ-ADM-04] 운영자는 운영 대시보드에서 일별 지표를 보고, 일반 사용자는 볼 수 없다", async ({ page, browser }) => {
+    // 일반 사용자: 안내만 보이고 지표 API는 403
+    await signupWithPosting(page, "not-admin");
+    await page.goto("/admin");
+    await expect(page.getByText("운영자만 볼 수 있는 화면입니다.")).toBeVisible();
+    expect((await page.request.get("/api/admin/metrics")).status()).toBe(403);
+
+    // 운영자: scripts/e2e.sh의 ADMIN_EMAILS 계정 (auth.spec.ts와 같은 고정 계정)
+    const admin = await browser.newContext();
+    const adminPage = await admin.newPage();
+    const signup = await adminPage.request.post("/api/auth/signup", { data: { email: "e2e-admin@example.test", password: PASSWORD } });
+    if (signup.status() === 409) {
+      expect((await adminPage.request.post("/api/auth/login", { data: { email: "e2e-admin@example.test", password: PASSWORD } })).ok()).toBe(true);
+    }
+    await adminPage.goto("/admin");
+    await expect(adminPage.getByRole("heading", { name: "운영 대시보드" })).toBeVisible();
+    const totals = adminPage.getByRole("region", { name: "기간 합계" });
+    // 이 파일의 앞선 테스트들이 오늘 가입하고 면접을 시작했으므로 0보다 크다
+    await expect(totals.getByLabel("가입자")).not.toHaveText("0");
+    await expect(totals.getByLabel("면접 시작")).not.toHaveText("0");
+    await expect(adminPage.getByRole("table", { name: /일별 지표/ }).getByRole("row")).toHaveCount(8); // 머리글 + 7일
+    await expect(adminPage.getByRole("table", { name: "모델별 사용량" })).toContainText("단가 없음"); // E2E는 가짜 LLM
+    await expect(adminPage.getByRole("link", { name: "Anthropic 가격 문서" })).toBeVisible();
+    await expect(adminPage.getByText("@example.test")).toHaveCount(0); // 개인 식별 정보 없음
+    await admin.close();
+  });
 });

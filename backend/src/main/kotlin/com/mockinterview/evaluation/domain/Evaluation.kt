@@ -41,6 +41,8 @@ data class NewQuestionResult(
 )
 
 data class EvaluationResult(
+    /** 채점에 쓴 프롬프트 버전. LLM을 부르지 않았으면(모두 건너뜀) null */
+    val promptVersion: String? = null,
     val total: BigDecimal,
     val grade: Grade,
     val competencies: List<NewCompetencyScore>,
@@ -94,6 +96,11 @@ class Evaluation(
     var grade: Grade? = null
         protected set
 
+    /** 채점 프롬프트 버전 (운영 지표 REQ-ADM-02) */
+    @Column(name = "prompt_version", length = 40)
+    var promptVersion: String? = null
+        protected set
+
     @Version
     @Column(nullable = false)
     val version: Long = 0
@@ -144,6 +151,7 @@ class Evaluation(
         weaknessList += result.weaknesses
         totalScore = result.total
         grade = result.grade
+        promptVersion = result.promptVersion
         status = EvaluationStatus.EVALUATED
         evaluatedAt = now.dbPrecision()
         return true

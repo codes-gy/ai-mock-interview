@@ -114,6 +114,17 @@ app:
     expire-after: 24h             # 마지막 활동 후 만료
     daily-start-limit: 10         # 사용자당 하루 면접 시작 상한
     daily-limit-zone: Asia/Seoul  # 하루 시작 상한의 날짜 기준 (한국 시간 자정)
+  # 운영 대시보드 (REQ-ADM-02). 추정 비용용 모델별 토큰 단가 (USD, 백만 토큰당, 기본 입력과 출력만. 캐시와 배치 할인 미반영)
+  # 출처: Anthropic 공식 가격 문서 https://platform.claude.com/docs/en/about-claude/pricing ("Model pricing" 표), 2026-12-04 확인
+  # 가격이 바뀌면 이 값과 확인 날짜를 함께 고친다. 여기에 없는 모델(가짜 LLM 등)은 0원으로 보고 따로 센다
+  admin:
+    metrics-zone: Asia/Seoul
+    pricing-source: https://platform.claude.com/docs/en/about-claude/pricing
+    pricing-checked-on: 2026-12-04
+    pricing:
+      claude-opus-5-5:   { input-per-million: 4.00, output-per-million: 20.00 }
+      claude-sonnet-5-5: { input-per-million: 2.00, output-per-million: 10.00 }
+      claude-haiku-5-5:  { input-per-million: 0.10, output-per-million: 0.50 }   # 프롬프트 10만 토큰 이하 기준
   # 평가 정책 값 (기획서 7장, REQ-EVAL-05)
   evaluation:
     max-retries: 2                # 평가 실패 후 재평가 최대 횟수 (이용권 차감 없음)
