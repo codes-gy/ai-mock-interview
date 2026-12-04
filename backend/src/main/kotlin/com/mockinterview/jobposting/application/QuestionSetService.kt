@@ -14,14 +14,25 @@ import com.mockinterview.llm.application.task.CompetencyRef
 import com.mockinterview.llm.application.task.LlmTaskType
 import com.mockinterview.llm.application.task.QuestionGenerationInput
 import com.mockinterview.llm.application.task.QuestionGenerationTask
+import com.mockinterview.llm.application.task.QuestionSource
+import com.mockinterview.llm.application.task.ResumeForQuestions
 import com.mockinterview.llm.domain.LlmErrorType
 import org.slf4j.LoggerFactory
 import org.springframework.data.repository.findByIdOrNull
 import org.springframework.stereotype.Service
 import org.springframework.transaction.support.TransactionTemplate
 
-/** 질문 세트의 질문 하나. [competencyId]는 이 공고에서 추출된 역량이다. */
-data class PlannedQuestion(val seq: Int, val competencyId: Long, val competencyName: String, val text: String)
+/** 질문 세트의 질문 하나. [competencyId]는 이 공고에서 추출된 역량이다. [source]는 JD, RESUME, GAP 중 하나 */
+data class PlannedQuestion(val seq: Int, val competencyId: Long, val competencyName: String, val text: String, val source: String = "JD")
+
+/**
+ * 이력서 기반 질문(REQ-RES-04)에 쓸 이력서 정보. 면접 모듈이 이력서 모듈에서 받아 넘긴다.
+ *
+ * @property maskedText 마스킹된 이력서 본문
+ * @property experiences 추출한 경험 ("제목: 설명")
+ * @property gapCompetencies 이 공고의 역량 중 이력서에 근거가 없는 역량 이름
+ */
+data class ResumeQuestionContext(val maskedText: String, val experiences: List<String>, val gapCompetencies: List<String>)
 
 data class QuestionSet(val jobPostingId: Long, val questions: List<PlannedQuestion>)
 
@@ -60,8 +71,8 @@ class QuestionSetService(
         owner: CurrentUser,
         jobPostingId: Long,
         questionCount: Int = QuestionSetPolicy.DEFAULT_COUNT,
-        /** 이력서 기반 질문(RES, #12)용 마스킹 전 이력서 텍스트. 마스킹은 게이트웨이가 한다 */
-        resumeText: String? = null,
+        /** 이력서 기반 질문(REQ-RES-04). 있으면 경험 기반 40% 이상(올림)과 부족 역량 질문 1개 이상을 요구한다 */
+        resume: ResumeQuestionContext? = null,
     ): QuestionSet {
         QuestionSetPolicy.countViolation(questionCount)?.let { throw BusinessException(ErrorCode.VALIDATION_FAILED, it) }
 
@@ -81,7 +92,15 @@ class QuestionSetService(
                 questionCount = questionCount,
                 jobRole = posting.jobRole,
                 yearsOfExperience = posting.years,
-                resumeText = resumeText,
+                resumeText = resume?.maskedText,
+                resume = resume?.let {
+                    ResumeForQuestions(
+                        experiences = it.experiences,
+                        gapCompetencies = it.gapCompetencies,
+                        minResumeQuestions = QuestionSetPolicy.minResumeQuestions(questionCount),
+                        minGapQuestions = QuestionSetPolicy.minGapQuestions(it.gapCompetencies),
+                    )
+                },
             ),
             LlmCallContext(userId = owner.id, forceFake = owner.isDemo),
         )
@@ -92,6 +111,15 @@ class QuestionSetService(
             if (output.questions.size != questionCount) add("질문 수 ${output.questions.size} != $questionCount")
             output.questions.filter { it.competency !in byName }.forEach { add("없는 역량: ${it.competency}") }
             QuestionSetPolicy.duplicates(output.questions.map { it.text }).forEach { add("중복 질문: $it") }
+            if (resume != null) {
+                val resumeCount = output.questions.count { it.source == QuestionSource.RESUME }
+                if (resumeCount < QuestionSetPolicy.minResumeQuestions(questionCount)) add("경험 기반 질문 부족: $resumeCount")
+                val gaps = output.questions.filter { it.source == QuestionSource.GAP }
+                if (gaps.size < QuestionSetPolicy.minGapQuestions(resume.gapCompetencies)) add("부족 역량 질문 부족: ${gaps.size}")
+                gaps.filter { it.competency !in resume.gapCompetencies }.forEach { add("부족 역량이 아닌 GAP 질문: ${it.competency}") }
+            } else if (output.questions.any { it.source != QuestionSource.JD }) {
+                add("이력서 없이 만든 질문의 출처가 JD가 아님")
+            }
         }
         if (problems.isNotEmpty()) {
             log.warn("질문 세트 규칙 위반 postingId={} problems={}", jobPostingId, problems)
@@ -102,7 +130,7 @@ class QuestionSetService(
             jobPostingId = jobPostingId,
             questions = output.questions.mapIndexed { i, q ->
                 val competency = byName.getValue(q.competency)
-                PlannedQuestion(seq = i + 1, competencyId = competency.id, competencyName = competency.name, text = q.text)
+                PlannedQuestion(seq = i + 1, competencyId = competency.id, competencyName = competency.name, text = q.text, source = q.source.name)
             },
         )
     }

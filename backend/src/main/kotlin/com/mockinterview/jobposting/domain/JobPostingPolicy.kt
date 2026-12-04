@@ -54,6 +54,15 @@ object QuestionSetPolicy {
 
     fun countViolation(count: Int): String? = if (count !in MIN_COUNT..MAX_COUNT) COUNT_MESSAGE else null
 
+    /** 이력서가 있을 때 경험 기반 질문의 최소 비율 (기획서 REQ-RES-04: 40%, 올림) */
+    const val RESUME_QUESTION_PERCENT = 40
+
+    /** 이력서 경험 기반 질문의 최소 개수: 질문 수의 40%를 올림한다. 3개면 2개 (REQ-RES-04 경계) */
+    fun minResumeQuestions(count: Int): Int = (count * RESUME_QUESTION_PERCENT + 99) / 100
+
+    /** 부족 역량 질문의 최소 개수: 부족 역량이 있으면 1개, 없으면 0개 (REQ-RES-04) */
+    fun minGapQuestions(gapCompetencies: List<String>): Int = if (gapCompetencies.isEmpty()) 0 else 1
+
     /** 비교용 키: 대소문자와 공백 차이를 무시한다 */
     fun normalizeForComparison(text: String): String = text.trim().lowercase().replace(Regex("\\s+"), " ")
 

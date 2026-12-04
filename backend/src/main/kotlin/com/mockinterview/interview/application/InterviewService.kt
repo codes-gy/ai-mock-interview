@@ -23,6 +23,7 @@ import com.mockinterview.jobposting.application.JobPostingUsage
 import com.mockinterview.jobposting.application.QuestionSetService
 import com.mockinterview.llm.application.LlmCallContext
 import com.mockinterview.privacy.application.PiiMaskingService
+import com.mockinterview.resume.application.ResumeService
 import org.springframework.stereotype.Component
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -30,7 +31,7 @@ import org.springframework.transaction.support.TransactionTemplate
 import java.time.Clock
 import java.time.Instant
 
-data class StartInterviewCommand(val jobPostingId: Long, val questionCount: Int?)
+data class StartInterviewCommand(val jobPostingId: Long, val questionCount: Int?, val resumeId: Long? = null)
 
 data class SubmitAnswerCommand(val questionId: Long, val text: String)
 
@@ -60,6 +61,8 @@ data class CurrentQuestionView(
     val followUpIndex: Int,
     val competencyName: String,
     val text: String,
+    /** 질문 출처: JD(공고 역량), RESUME(이력서 경험), GAP(부족 역량). 꼬리 질문은 본 질문을 따른다 */
+    val source: String,
     /** 질문을 보여 준 서버 시각. 제한 시간은 여기서부터 센다 */
     val askedAt: Instant,
     /** 이 시각까지 제출하면 정상, 넘으면 시간 초과로 기록된다 (거부하지 않음) */
@@ -120,6 +123,7 @@ class InterviewService(
     private val store: InterviewStore,
     private val jobPostings: JobPostingService,
     private val questionSets: QuestionSetService,
+    private val resumes: ResumeService,
     private val credits: CreditService,
     private val masking: PiiMaskingService,
     private val answerMetrics: AnswerMetricsService,
@@ -142,6 +146,7 @@ class InterviewService(
         val count = command.questionCount ?: questionSets.defaultQuestionCount
         questionSets.countViolation(count)?.let { throw BusinessException(ErrorCode.VALIDATION_FAILED, it) }
         jobPostings.requireUsableForInterview(user, command.jobPostingId)
+        command.resumeId?.let { resumes.requireUsableForInterview(user, it) }
 
         if (interviews.existsByUserIdAndStatus(user.id, InterviewStatus.IN_PROGRESS)) throw inProgress()
         val now = clock.instant()
@@ -150,7 +155,7 @@ class InterviewService(
             throw BusinessException(ErrorCode.RATE_LIMITED, "면접은 하루 ${rules.dailyStartLimit}회까지 시작할 수 있습니다")
         }
 
-        val draft = Interview.start(user.id, command.jobPostingId, count, now)
+        val draft = Interview.start(user.id, command.jobPostingId, count, now, command.resumeId)
         // 동시에 시작하면 부분 유일 인덱스가 한 건만 남긴다 (뒤의 요청은 앞의 커밋을 기다린 뒤 null)
         val id = store.insertIfNoneInProgress(draft) ?: throw inProgress()
         credits.deductForInterview(user.id, id)
@@ -263,6 +268,7 @@ class InterviewService(
                 followUpIndex = q.followUpIndex,
                 competencyName = q.competencyName,
                 text = q.text,
+                source = q.source,
                 askedAt = askedAt,
                 deadline = rules.deadline(askedAt),
                 timeLimitSeconds = rules.answerTimeLimit.seconds,

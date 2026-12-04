@@ -18,15 +18,17 @@ sealed interface OutputSchema {
     /** 위반 목록을 돌려준다. 비어 있으면 통과. */
     fun validate(node: JsonNode?, path: String = "$"): List<String>
 
+    /** 객체. [optional]에 든 필드는 없어도 된다(있으면 검증한다). 나머지는 모두 필수 */
     data class Obj(
         val properties: Map<String, OutputSchema>,
         val description: String? = null,
+        val optional: Set<String> = emptySet(),
     ) : OutputSchema {
         override fun toJsonSchema(): Map<String, Any?> = buildMap {
             put("type", "object")
             description?.let { put("description", it) }
             put("properties", properties.mapValues { it.value.toJsonSchema() })
-            put("required", properties.keys.toList())
+            put("required", properties.keys.filter { it !in optional })
             put("additionalProperties", false)
         }
 
@@ -36,7 +38,9 @@ sealed interface OutputSchema {
             val names = node.propertyNames().toSet()
             (names - properties.keys).forEach { errors += "$path.$it: 정의되지 않은 필드입니다" }
             properties.forEach { (name, schema) ->
-                if (name !in names) errors += "$path.$name: 필수 필드가 없습니다"
+                if (name !in names) {
+                    if (name !in optional) errors += "$path.$name: 필수 필드가 없습니다"
+                }
                 else errors += schema.validate(node.get(name), "$path.$name")
             }
             return errors
@@ -83,6 +87,31 @@ sealed interface OutputSchema {
                 listOf("$path: 길이 ${length}자가 허용 범위 ${minLength}–${maxLength}를 벗어났습니다")
             } else emptyList()
         }
+    }
+
+    /** 참, 거짓만 허용한다. "true", 1은 거부. */
+    data class Bool(val description: String? = null) : OutputSchema {
+        override fun toJsonSchema(): Map<String, Any?> = buildMap {
+            put("type", "boolean")
+            description?.let { put("description", it) }
+        }
+
+        override fun validate(node: JsonNode?, path: String): List<String> =
+            if (node == null || !node.isBoolean) listOf("$path: 참이나 거짓이어야 합니다") else emptyList()
+    }
+
+    /** 정해진 문자열 중 하나만 허용한다 (대소문자 구분). */
+    data class Enum(val values: List<String>, val description: String? = null) : OutputSchema {
+        override fun toJsonSchema(): Map<String, Any?> = buildMap {
+            put("type", "string")
+            put("enum", this@Enum.values)
+            description?.let { put("description", it) }
+        }
+
+        override fun validate(node: JsonNode?, path: String): List<String> =
+            if (node == null || !node.isString || node.stringValue() !in values) {
+                listOf("$path: ${values.joinToString(", ")} 중 하나여야 합니다")
+            } else emptyList()
     }
 
     /** 정수만 허용한다. 3.5, "4", "4점"은 모두 거부. */

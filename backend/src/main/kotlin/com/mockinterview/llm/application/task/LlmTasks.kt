@@ -1,5 +1,6 @@
 package com.mockinterview.llm.application.task
 
+import com.mockinterview.llm.domain.OutputSchema
 import com.mockinterview.llm.domain.OutputSchema.Arr
 import com.mockinterview.llm.domain.OutputSchema.Int32
 import com.mockinterview.llm.domain.OutputSchema.Obj
@@ -75,17 +76,44 @@ object CompetencyExtractionTask : LlmTask<CompetencyExtractionInput, CompetencyE
 
 data class CompetencyRef(val name: String, val description: String)
 
+/**
+ * 이력서 기반 질문 배분 (REQ-RES-04). 최소 개수는 질문 세트 모듈이 정책(40% 올림, 부족 역량 1개 이상)으로 계산해 넘긴다.
+ *
+ * @property experiences 마스킹된 이력서에서 추출한 경험 ("제목: 설명")
+ * @property gapCompetencies 이력서에 근거가 없는 공고 역량 이름 (REQ-RES-03)
+ */
+data class ResumeForQuestions(
+    val experiences: List<String>,
+    val gapCompetencies: List<String>,
+    val minResumeQuestions: Int,
+    val minGapQuestions: Int,
+)
+
 data class QuestionGenerationInput(
     val jobPostingText: String,
     val competencies: List<CompetencyRef>,
     val questionCount: Int,
     val jobRole: String? = null,
     val yearsOfExperience: Int? = null,
-    /** 이력서 기반 질문(RES)용. 없으면 공고만으로 만든다. */
+    /** 이력서 본문. 없으면 공고만으로 만든다. */
     val resumeText: String? = null,
+    /** 이력서 경험과 부족 역량에 따른 질문 배분. 없으면 모든 질문이 공고 기반(JD)이다 */
+    val resume: ResumeForQuestions? = null,
 )
 
-data class GeneratedQuestion(val competency: String, val text: String)
+/** 질문의 출처. 면접 질문 저장(`questions.source`)에 그대로 쓴다 */
+enum class QuestionSource {
+    /** 공고 요구 역량 */
+    JD,
+
+    /** 이력서의 경험 */
+    RESUME,
+
+    /** 이력서에 근거가 없는 공고 역량(부족 역량) */
+    GAP,
+}
+
+data class GeneratedQuestion(val competency: String, val text: String, val source: QuestionSource = QuestionSource.JD)
 
 data class QuestionGenerationOutput(val questions: List<GeneratedQuestion>)
 
@@ -94,12 +122,16 @@ object QuestionGenerationTask : LlmTask<QuestionGenerationInput, QuestionGenerat
     private const val MAX_QUESTIONS = 10
 
     override val type = LlmTaskType.QUESTION_GENERATION
-    override val promptVersion = "v1"
+    override val promptVersion = "v2"
     override val instructions = """
         작업: 채용 공고와 역량 목록을 바탕으로 면접 질문을 정확히 questionCount 매개변수만큼 만든다.
         - competency: 반드시 competencies 매개변수에 있는 이름 중 하나를 그대로 쓴다
         - text: 지원자에게 던질 질문 한 문장. 같은 질문을 반복하지 않는다
-        이력서 데이터가 있으면 이력서의 경험을 묻는 질문을 섞는다. 직무와 연차 수준에 맞춘다.
+        - source: 질문의 출처. JD(공고 역량), RESUME(이력서 경험), GAP(이력서에 근거가 없는 역량)
+        이력서가 없으면 모든 source는 JD다.
+        이력서가 있으면 <data name="experiences">의 경험을 직접 묻는 RESUME 질문을 minResumeQuestions개 이상,
+        gapCompetencies 매개변수의 역량을 묻는 GAP 질문을 minGapQuestions개 이상 만든다(GAP의 competency는 gapCompetencies 중 하나).
+        직무와 연차 수준에 맞춘다.
     """.trimIndent()
 
     override val outputSchema = Obj(
@@ -109,7 +141,10 @@ object QuestionGenerationTask : LlmTask<QuestionGenerationInput, QuestionGenerat
                     mapOf(
                         "competency" to Str(maxLength = 50, description = "연결된 역량 이름"),
                         "text" to Str(minLength = 5, maxLength = 500, description = "질문"),
+                        "source" to OutputSchema.Enum(QuestionSource.entries.map { it.name }, description = "질문 출처"),
                     ),
+                    // 이력서가 없으면 출처는 JD뿐이라 생략할 수 있다. 이력서가 있으면 배분 검사(consistencyErrors)가 출처를 요구한다
+                    optional = setOf("source"),
                 ),
                 minItems = 1,
                 maxItems = MAX_QUESTIONS,
@@ -121,14 +156,20 @@ object QuestionGenerationTask : LlmTask<QuestionGenerationInput, QuestionGenerat
         add(LlmDataSegment("job_posting", input.jobPostingText))
         add(LlmDataSegment("competencies", input.competencies.joinToString("\n") { "- ${it.name}: ${it.description}" }))
         input.resumeText?.let { add(LlmDataSegment("resume", it)) }
+        input.resume?.let { r -> add(LlmDataSegment("experiences", r.experiences.joinToString("\n") { "- $it" })) }
     }
 
-    override fun parameters(input: QuestionGenerationInput) = mapOf(
-        "questionCount" to input.questionCount,
-        "competencies" to input.competencies.map { it.name },
-        "jobRole" to input.jobRole,
-        "yearsOfExperience" to input.yearsOfExperience,
-    )
+    override fun parameters(input: QuestionGenerationInput) = buildMap {
+        put("questionCount", input.questionCount)
+        put("competencies", input.competencies.map { it.name })
+        put("jobRole", input.jobRole)
+        put("yearsOfExperience", input.yearsOfExperience)
+        input.resume?.let {
+            put("minResumeQuestions", it.minResumeQuestions)
+            put("minGapQuestions", it.minGapQuestions)
+            put("gapCompetencies", it.gapCompetencies)
+        }
+    }
 
     override fun consistencyErrors(input: QuestionGenerationInput, output: QuestionGenerationOutput): List<String> {
         val errors = mutableListOf<String>()
@@ -139,11 +180,147 @@ object QuestionGenerationTask : LlmTask<QuestionGenerationInput, QuestionGenerat
         output.questions.filter { it.competency !in known }
             .forEach { errors += "없는 역량을 참조했습니다: ${it.competency}" }
         errors += duplicates(output.questions.map { it.text }, "질문")
+
+        val bySource = output.questions.groupBy { it.source }
+        val resume = input.resume
+        if (resume == null) {
+            if (output.questions.any { it.source != QuestionSource.JD }) errors += "이력서 없이 만든 질문은 모두 JD여야 합니다"
+        } else {
+            val resumeCount = bySource[QuestionSource.RESUME].orEmpty().size
+            val gapQuestions = bySource[QuestionSource.GAP].orEmpty()
+            if (resumeCount < resume.minResumeQuestions) {
+                errors += "이력서 경험 기반 질문 ${resumeCount}개가 최소 ${resume.minResumeQuestions}개보다 적습니다"
+            }
+            if (gapQuestions.size < resume.minGapQuestions) {
+                errors += "부족 역량 질문 ${gapQuestions.size}개가 최소 ${resume.minGapQuestions}개보다 적습니다"
+            }
+            gapQuestions.filter { it.competency !in resume.gapCompetencies }
+                .forEach { errors += "부족 역량이 아닌 역량을 GAP으로 물었습니다: ${it.competency}" }
+        }
         return errors
     }
 
     override fun toOutput(json: JsonNode) = QuestionGenerationOutput(
-        json.items("questions").map { GeneratedQuestion(it.get("competency").stringValue().trim(), it.get("text").stringValue().trim()) },
+        json.items("questions").map {
+            GeneratedQuestion(
+                it.get("competency").stringValue().trim(),
+                it.get("text").stringValue().trim(),
+                it.get("source")?.stringValue()?.let(QuestionSource::valueOf) ?: QuestionSource.JD,
+            )
+        },
+    )
+}
+
+// ───────────────────────── 경험 추출 (REQ-RES-02) ─────────────────────────
+
+data class ExperienceExtractionInput(val resumeText: String)
+
+data class ExtractedExperience(val title: String, val description: String)
+
+data class ExperienceExtractionOutput(val experiences: List<ExtractedExperience>)
+
+object ExperienceExtractionTask : LlmTask<ExperienceExtractionInput, ExperienceExtractionOutput> {
+    const val MAX_EXPERIENCES = 15
+
+    override val type = LlmTaskType.EXPERIENCE_EXTRACTION
+    override val promptVersion = "v1"
+    override val instructions = """
+        작업: 이력서(<data name="resume">)에서 면접에서 물어볼 만한 프로젝트와 경험을 최대 ${MAX_EXPERIENCES}개 추출한다.
+        경험이 하나도 없으면 빈 목록을 돌려준다.
+        - title: 프로젝트나 경험의 짧은 이름
+        - description: 맡은 역할, 쓴 기술, 결과를 한두 문장으로
+        이력서에 없는 내용을 지어내지 않는다. 가려진 개인정보([이름] 등)는 그대로 둔다.
+    """.trimIndent()
+
+    override val outputSchema = Obj(
+        mapOf(
+            "experiences" to Arr(
+                items = Obj(
+                    mapOf(
+                        "title" to Str(maxLength = 100, description = "경험 이름"),
+                        "description" to Str(maxLength = 500, description = "역할, 기술, 결과"),
+                    ),
+                ),
+                // 경험이 없는 이력서도 실패가 아니라 완료다 (경험 0개면 면접은 공고 기반 질문으로 진행)
+                minItems = 0,
+                maxItems = MAX_EXPERIENCES,
+            ),
+        ),
+    )
+
+    override fun userData(input: ExperienceExtractionInput) = listOf(LlmDataSegment("resume", input.resumeText))
+
+    override fun consistencyErrors(input: ExperienceExtractionInput, output: ExperienceExtractionOutput) =
+        duplicates(output.experiences.map { it.title }, "경험")
+
+    override fun toOutput(json: JsonNode) = ExperienceExtractionOutput(
+        json.items("experiences").map { ExtractedExperience(it.get("title").stringValue().trim(), it.get("description").stringValue().trim()) },
+    )
+}
+
+// ───────────────────────── 부족 역량 분석 (REQ-RES-03) ─────────────────────────
+
+data class GapAnalysisInput(
+    val competencies: List<CompetencyRef>,
+    /** 이력서에서 추출한 경험 ("제목: 설명") */
+    val experiences: List<String>,
+)
+
+/** 역량 하나에 대한 판단. [evidence]는 근거가 된 이력서 경험(근거가 없으면 빈 문자열) */
+data class CompetencyEvidence(val competency: String, val hasEvidence: Boolean, val evidence: String)
+
+data class GapAnalysisOutput(val evidence: List<CompetencyEvidence>)
+
+object GapAnalysisTask : LlmTask<GapAnalysisInput, GapAnalysisOutput> {
+    private const val MAX_COMPETENCIES = 8
+
+    override val type = LlmTaskType.GAP_ANALYSIS
+    override val promptVersion = "v1"
+    override val instructions = """
+        작업: 공고의 역량(<data name="competencies">)마다 이력서 경험(<data name="experiences">)에 근거가 있는지 판단한다.
+        - competency: 역량 이름을 그대로, 모든 역량을 한 번씩
+        - hasEvidence: 그 역량을 보여 주는 경험이 있으면 true
+        - evidence: 근거가 된 경험을 한 문장으로. 근거가 없으면 빈 문자열
+    """.trimIndent()
+
+    override val outputSchema = Obj(
+        mapOf(
+            "evidence" to Arr(
+                items = Obj(
+                    mapOf(
+                        "competency" to Str(maxLength = 50, description = "역량 이름"),
+                        "hasEvidence" to OutputSchema.Bool(description = "이력서에 근거가 있는가"),
+                        "evidence" to Str(minLength = 0, maxLength = 300, description = "근거 경험, 없으면 빈 문자열"),
+                    ),
+                ),
+                minItems = 1,
+                maxItems = MAX_COMPETENCIES,
+            ),
+        ),
+    )
+
+    override fun userData(input: GapAnalysisInput) = listOf(
+        LlmDataSegment("competencies", input.competencies.joinToString("\n") { "- ${it.name}: ${it.description}" }),
+        LlmDataSegment("experiences", input.experiences.joinToString("\n") { "- $it" }),
+    )
+
+    override fun parameters(input: GapAnalysisInput) = mapOf("competencies" to input.competencies.map { it.name })
+
+    override fun consistencyErrors(input: GapAnalysisInput, output: GapAnalysisOutput): List<String> {
+        val errors = mutableListOf<String>()
+        val expected = input.competencies.map { it.name }
+        val actual = output.evidence.map { it.competency }
+        if (actual.size != actual.toSet().size) errors += "같은 역량을 두 번 판단했습니다"
+        if (actual.toSet() != expected.toSet()) errors += "판단한 역량 $actual 가 공고 역량 $expected 와 다릅니다"
+        output.evidence.filter { it.hasEvidence && it.evidence.isBlank() }
+            .forEach { errors += "근거가 있다고 했지만 근거 문장이 없습니다: ${it.competency}" }
+        return errors
+    }
+
+    override fun toOutput(json: JsonNode) = GapAnalysisOutput(
+        json.items("evidence").map {
+            CompetencyEvidence(it.get("competency").stringValue().trim(), it.get("hasEvidence").booleanValue(), it.get("evidence").stringValue().trim())
+        },
     )
 }
 
