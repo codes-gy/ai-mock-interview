@@ -36,7 +36,8 @@ export function useReport(id: number) {
     };
   }, [id, version]);
 
-  const pending = state.kind === "ok" && state.report.status === "PENDING";
+  // 평가 준비 중(평가가 아직 만들어지지 않음, Issue #53)과 채점 중에는 변화를 기다린다
+  const pending = state.kind === "ok" && (state.report.status === "PENDING" || state.report.status === "PREPARING");
 
   useEffect(() => {
     if (!pending) return;

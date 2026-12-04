@@ -45,9 +45,12 @@ data class QuestionFeedbackView(
 /** 답변 분석 지표(REQ-ANA, #15)가 들어갈 자리. 지금은 항상 null이다 */
 data class AnswerMetricsView(val note: String)
 
+/** 리포트 상태. PREPARING은 면접이 끝났지만 평가가 아직 만들어지지 않은 상태다(완료 직후, 또는 복구 대기, Issue #53) */
+enum class ReportStatus { PREPARING, PENDING, EVALUATED, EVAL_FAILED }
+
 data class ReportView(
     val interviewId: Long,
-    val status: EvaluationStatus,
+    val status: ReportStatus,
     /** 사용한 재평가 횟수 */
     val retryCount: Int,
     /** 남은 재평가 횟수 (실패했을 때만 쓸 수 있다) */
@@ -80,8 +83,9 @@ class EvaluationService(
     /** 리포트. 남의 면접은 404, 아직 평가가 시작되지 않은 면접(진행 중 등)은 409 */
     @Transactional(readOnly = true)
     fun report(user: CurrentUser, interviewId: Long): ReportView {
-        interviews.requireOwned(user, interviewId)
-        val evaluation = evaluations.findByInterviewId(interviewId) ?: throw notReady()
+        val interview = interviews.requireOwned(user, interviewId)
+        val evaluation = evaluations.findByInterviewId(interviewId)
+            ?: return if (interview.isCompleted) preparing(interviewId) else throw notReady()
         val evaluated = evaluation.status == EvaluationStatus.EVALUATED
         val resultOf = evaluation.questions.associateBy { it.seq }
         val questions = if (!evaluated) emptyList() else interviews.transcript(interviewId).mapNotNull { t ->
@@ -102,7 +106,7 @@ class EvaluationService(
         }
         return ReportView(
             interviewId = interviewId,
-            status = evaluation.status,
+            status = ReportStatus.valueOf(evaluation.status.name),
             retryCount = evaluation.retryCount,
             retriesLeft = (properties.maxRetries - evaluation.retryCount).coerceAtLeast(0),
             totalScore = evaluation.totalScore,
@@ -130,6 +134,21 @@ class EvaluationService(
         scorer.submit(evaluation, LlmCallContext(userId = user.id, forceFake = user.isDemo))
         return ReportAccepted(interviewId, evaluation.status, evaluation.retryCount)
     }
+
+    private fun preparing(interviewId: Long) = ReportView(
+        interviewId = interviewId,
+        status = ReportStatus.PREPARING,
+        retryCount = 0,
+        retriesLeft = properties.maxRetries,
+        totalScore = null,
+        grade = null,
+        competencyScores = emptyList(),
+        strengths = emptyList(),
+        weaknesses = emptyList(),
+        questions = emptyList(),
+        answerMetrics = null,
+        evaluatedAt = null,
+    )
 
     private fun notReady() = BusinessException(ErrorCode.INVALID_STATE, "면접이 끝나야 리포트를 볼 수 있습니다")
 }

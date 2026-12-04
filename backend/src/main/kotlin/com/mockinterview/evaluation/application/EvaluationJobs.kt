@@ -80,12 +80,47 @@ class EvaluationStarter(
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     fun on(event: InterviewCompleted) {
-        newTransaction.executeWithoutResult {
-            if (!store.insertPendingIfAbsent(event.interviewId, event.userId, clock.instant().dbPrecision())) return@executeWithoutResult
-            val evaluation = checkNotNull(evaluations.findByInterviewId(event.interviewId))
-            scorer.submit(evaluation, LlmCallContext(event.userId, forceFake = auth.me(event.userId).toCurrentUser().isDemo))
-        }
+        startIfAbsent(event.interviewId, event.userId)
     }
+
+    /**
+     * 평가가 없으면 PENDING으로 만들고 채점을 제출한다. 만들었으면 true. 새 트랜잭션에서 하며 멱등이다
+     * (면접당 평가 유일 제약과 ON CONFLICT DO NOTHING이라 동시에 불러도 하나만 만들고 제출도 한 번이다).
+     * 완료 이벤트와 복구([MissingEvaluationHandler])가 함께 쓴다.
+     */
+    fun startIfAbsent(interviewId: Long, userId: Long): Boolean =
+        newTransaction.execute {
+            if (!store.insertPendingIfAbsent(interviewId, userId, clock.instant().dbPrecision())) return@execute false
+            val evaluation = checkNotNull(evaluations.findByInterviewId(interviewId))
+            scorer.submit(evaluation, LlmCallContext(userId, forceFake = auth.me(userId).toCurrentUser().isDemo))
+            true
+        } ?: false
+}
+
+/**
+ * 평가 없이 남은 COMPLETED 면접 복구 (Issue #53, ADR-012 5단계). 완료 이벤트 처리(평가 생성)가 실패하거나 그 사이 서버가
+ * 재시작되면 평가가 없는 면접이 남는다. 오래 멈춘 작업 복구와 같은 주기(시작 시와 1분마다)로 돈다.
+ *
+ * - 대상: 끝난 지 `app.async.stale-after`(5분)가 지났는데 평가가 없는 COMPLETED 면접. 정확히 5분은 정상 처리 중으로 보고 둔다
+ * - 평가를 PENDING으로 만들고 채점을 제출한다. 두 번, 동시에 돌아도 평가는 하나다([EvaluationStarter.startIfAbsent])
+ *
+ * @return 이번에 만든 평가 수
+ */
+@Component
+class MissingEvaluationHandler(
+    private val interviews: InterviewEvaluationPort,
+    private val starter: EvaluationStarter,
+) : StaleJobHandler {
+    private val log = LoggerFactory.getLogger(javaClass)
+
+    override val name = "evaluation-missing"
+
+    override fun failStaleJobs(staleBefore: Instant): Int =
+        interviews.completedEndedBefore(staleBefore).count { interview ->
+            starter.startIfAbsent(interview.id, interview.userId).also {
+                if (it) log.warn("평가 없이 남은 면접의 평가를 만듦 interviewId={}", interview.id)
+            }
+        }
 }
 
 /**

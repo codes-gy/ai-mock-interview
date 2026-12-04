@@ -11,6 +11,7 @@ import { useReport } from "./useReport";
 export const REPORT_MESSAGES = {
   notFound: "리포트를 찾을 수 없습니다.",
   notReady: "면접이 끝나야 리포트를 볼 수 있습니다.",
+  preparing: "평가를 준비하고 있습니다. 잠시만 기다려 주세요.",
   pending: "답변을 채점하고 있습니다. 잠시만 기다려 주세요.",
   failed: "평가를 마치지 못했습니다. 다시 평가를 요청할 수 있으며 이용권은 차감되지 않습니다.",
   noRetries: "재평가 횟수를 모두 사용했습니다.",
@@ -66,6 +67,9 @@ function ReportContent({ id }: { id: number }) {
       </header>
 
       <section role="status" aria-live="polite" aria-label="평가 상태">
+        {report.status === "PREPARING" && (
+          <p className="rounded-lg bg-amber-50 p-4 text-amber-900 dark:bg-amber-950 dark:text-amber-200">{REPORT_MESSAGES.preparing}</p>
+        )}
         {report.status === "PENDING" && (
           <p className="rounded-lg bg-amber-50 p-4 text-amber-900 dark:bg-amber-950 dark:text-amber-200">{REPORT_MESSAGES.pending}</p>
         )}

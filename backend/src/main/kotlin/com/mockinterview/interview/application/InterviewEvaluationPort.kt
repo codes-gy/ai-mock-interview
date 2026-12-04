@@ -19,7 +19,10 @@ data class InterviewForEvaluation(
     val jobPostingId: Long,
     val status: InterviewStatus,
     val questionCount: Int,
-)
+) {
+    /** 면접이 끝났고 아직 평가 결과가 없는 상태(COMPLETED) */
+    val isCompleted: Boolean get() = status == InterviewStatus.COMPLETED
+}
 
 /** 질문과 답변 한 쌍 (답변은 마스킹본, 건너뛰었으면 빈 문자열) */
 data class Exchange(val questionId: Long, val followUpIndex: Int, val question: String, val answer: String?, val skipped: Boolean, val timedOut: Boolean)
@@ -61,6 +64,15 @@ class InterviewEvaluationPort(
     fun find(interviewId: Long): InterviewForEvaluation? =
         interviews.findById(interviewId).orElse(null)
             ?.let { InterviewForEvaluation(it.id, it.userId, it.jobPostingId, it.status, it.questionCount) }
+
+    /**
+     * [before]보다 먼저 끝났는데 아직 COMPLETED인 면접 (Issue #53). 평가 모듈이 평가가 없는 것을 골라 복구한다.
+     * 정상이면 완료 직후 평가가 시작되어 곧 EVALUATED나 EVAL_FAILED로 바뀌므로 대상은 많지 않다.
+     */
+    @Transactional(readOnly = true)
+    fun completedEndedBefore(before: Instant): List<InterviewForEvaluation> =
+        interviews.findByStatusAndEndedAtBefore(InterviewStatus.COMPLETED, before)
+            .map { InterviewForEvaluation(it.id, it.userId, it.jobPostingId, it.status, it.questionCount) }
 
     /** 본 질문 순서대로, 각 본 질문에 꼬리 질문과 답변을 묶어 돌려준다 */
     @Transactional(readOnly = true)
