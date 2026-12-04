@@ -620,7 +620,7 @@ export interface components {
             /** Format: int32 */
             retryCount: number;
             /** @enum {string} */
-            status: "PENDING" | "EVALUATED" | "EVAL_FAILED";
+            status: "PREPARING" | "PENDING" | "EVALUATED" | "EVAL_FAILED";
             strengths: string[];
             totalScore?: number | null;
             weaknesses: string[];

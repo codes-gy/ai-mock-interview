@@ -26,6 +26,9 @@ interface InterviewRepository : JpaRepository<Interview, Long> {
 
     fun existsByJobPostingId(jobPostingId: Long): Boolean
 
+    /** 평가 복구(#53)용: 이 시각 전에 끝난 COMPLETED 면접 */
+    fun findByStatusAndEndedAtBefore(status: InterviewStatus, before: Instant): List<Interview>
+
     /**
      * 하루 시작 상한 (REQ-LLM-06): 구간 안에 시작한 면접 수. 시스템 실패(`FAILED`)한 면접은 사용자 탓이 아니므로 세지 않고,
      * 포기와 만료를 포함한 나머지는 센다 (사용자 결정, 기획서 REQ-LLM-06)

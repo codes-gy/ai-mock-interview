@@ -99,6 +99,20 @@ describe("리포트", () => {
     await waitFor(() => expect(source.closed).toBe(true));
   });
 
+  it("[REQ-EVAL-04] 평가가 아직 만들어지지 않았으면 평가 준비 중을 보여 주고, 평가가 시작되면(SSE) 채점 중으로 바뀐다", async () => {
+    const empty = { totalScore: null, grade: null, competencyScores: [], questions: [], strengths: [], weaknesses: [] };
+    const api = serve(report({ status: "PREPARING", ...empty }));
+    render(<ReportPage id={5} />);
+
+    expect(await screen.findByText(REPORT_MESSAGES.preparing)).toBeInTheDocument();
+    const source = await subscribed();
+    api.set(report({ status: "PENDING", ...empty }));
+    act(() => source.emit(STATUS_CHANGED, { type: STATUS_CHANGED, resourceType: "INTERVIEW_REPORT", resourceId: 5, status: "PENDING" }));
+
+    expect(await screen.findByText(REPORT_MESSAGES.pending)).toBeInTheDocument();
+    expect(screen.queryByText(REPORT_MESSAGES.preparing)).not.toBeInTheDocument();
+  });
+
   it("[REQ-EVAL-04] 다른 면접의 이벤트에는 다시 조회하지 않는다", async () => {
     let calls = 0;
     server.use(
