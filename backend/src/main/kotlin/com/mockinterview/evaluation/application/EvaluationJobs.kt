@@ -224,6 +224,7 @@ class EvaluationScorer(
         )
         val idOf = transcript.associate { it.competencyName to it.competencyId }
         return EvaluationResult(
+            promptVersion = if (output == null) null else AnswerScoringTask.promptVersion,
             total = calculated.total,
             grade = calculated.grade,
             competencies = calculated.competencies.map { NewCompetencyScore(idOf[it.key], it.key, it.weight, it.average, it.questionCount) },
