@@ -5,7 +5,7 @@ import { useParams } from "next/navigation";
 import { useLayoutEffect, useState } from "react";
 import { RequireAuth } from "@/features/auth/RequireAuth";
 import { toUserMessage } from "@/lib/errors";
-import { type QuestionFeedback, type Report, retryReport } from "./api";
+import { type AnswerMetrics, type MetricsSummary, type QuestionFeedback, type Report, retryReport } from "./api";
 import { useReport } from "./useReport";
 
 export const REPORT_MESSAGES = {
@@ -15,7 +15,7 @@ export const REPORT_MESSAGES = {
   pending: "답변을 채점하고 있습니다. 잠시만 기다려 주세요.",
   failed: "평가를 마치지 못했습니다. 다시 평가를 요청할 수 있으며 이용권은 차감되지 않습니다.",
   noRetries: "재평가 횟수를 모두 사용했습니다.",
-  metricsPending: "답변 분석 지표는 준비 중입니다.",
+  metricsEmpty: "분석할 답변이 없습니다. 모든 질문을 건너뛰었습니다.",
 } as const;
 
 /** /interviews/[id]/report 경로에서 id를 읽는다 */
@@ -168,9 +168,7 @@ function Evaluated({ report }: { report: Report }) {
         </ol>
       </section>
 
-      <section aria-label="답변 분석 지표" className="rounded-lg bg-zinc-50 p-4 text-sm text-zinc-500 dark:bg-zinc-900">
-        {report.answerMetrics ? null : REPORT_MESSAGES.metricsPending}
-      </section>
+      {report.answerMetrics && <SummarySection summary={report.answerMetrics} />}
     </>
   );
 }
@@ -217,6 +215,7 @@ function QuestionItem({ q }: { q: QuestionFeedback }) {
           ))}
         </ul>
       )}
+      {q.metrics && <MetricsLine metrics={q.metrics} label={`질문 ${q.seq} 답변 지표`} />}
       <dl className="flex flex-col gap-1 text-sm">
         <dt className="font-semibold">근거</dt>
         <dd>{q.rationale}</dd>
@@ -234,5 +233,60 @@ function QuestionItem({ q }: { q: QuestionFeedback }) {
         )}
       </dl>
     </li>
+  );
+}
+
+export const LENGTH_LABEL: Record<AnswerMetrics["lengthStatus"], string> = { SHORT: "짧음", OK: "적정", LONG: "김" };
+
+function fillerText(counts: Record<string, number>) {
+  const entries = Object.entries(counts);
+  return entries.length === 0 ? "없음" : entries.map(([word, n]) => `${word} ${n}회`).join(", ");
+}
+
+/** 답변 분석 요약 (REQ-ANA-01~04). LLM 없이 계산한 값이다 */
+function SummarySection({ summary }: { summary: MetricsSummary }) {
+  const missing = Object.entries(summary.starMissingCounts).filter(([, n]) => n > 0);
+  return (
+    <section aria-label="답변 분석 지표" className="flex flex-col gap-2 rounded-xl border border-zinc-200 p-4 text-sm dark:border-zinc-800">
+      <h2 className="text-lg font-semibold">답변 분석</h2>
+      {summary.answerCount === 0 ? (
+        <p className="text-zinc-500">{REPORT_MESSAGES.metricsEmpty}</p>
+      ) : (
+        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
+          <dt>분석한 답변</dt>
+          <dd>{summary.answerCount}개</dd>
+          <dt>평균 길이</dt>
+          <dd>
+            공백 제외 {Number(summary.averageCharCount).toFixed(1)}자 (권장 {summary.recommendedMinLength.toLocaleString("ko-KR")}–
+            {summary.recommendedMaxLength.toLocaleString("ko-KR")}자, 짧음 {summary.shortCount}개, 김 {summary.longCount}개)
+          </dd>
+          <dt>습관어</dt>
+          <dd>{fillerText(summary.fillerCounts)}</dd>
+          <dt>수치 근거</dt>
+          <dd>{summary.quantitativeCount}회</dd>
+          <dt>STAR</dt>
+          <dd>{missing.length === 0 ? "모든 답변에 네 요소가 있습니다" : missing.map(([el, n]) => `${el} 빠짐 ${n}개`).join(", ")}</dd>
+        </dl>
+      )}
+    </section>
+  );
+}
+
+/** 답변 하나의 지표와 빠진 STAR 요소 안내 */
+function MetricsLine({ metrics, label }: { metrics: AnswerMetrics; label: string }) {
+  return (
+    <div aria-label={label} className="flex flex-col gap-1 rounded-lg bg-zinc-50 p-3 text-sm dark:bg-zinc-900">
+      <p>
+        공백 제외 {metrics.charCount}자 ({LENGTH_LABEL[metrics.lengthStatus]}), 문장 {metrics.sentenceCount}개, 습관어{" "}
+        {fillerText(metrics.fillerCounts)}, 수치 근거 {metrics.quantitativeCount}회
+      </p>
+      {metrics.starGuides.length > 0 && (
+        <ul aria-label={`${label} STAR 안내`} className="list-disc pl-5 text-zinc-600 dark:text-zinc-400">
+          {metrics.starGuides.map((g) => (
+            <li key={g}>{g}</li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }

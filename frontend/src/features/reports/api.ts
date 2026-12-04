@@ -2,6 +2,8 @@ import { api, type Schemas } from "@/lib/api/client";
 
 export type Report = Schemas["ReportView"];
 export type QuestionFeedback = Schemas["QuestionFeedbackView"];
+export type AnswerMetrics = Schemas["AnswerMetricsView"];
+export type MetricsSummary = Schemas["AnswerMetricsSummaryView"];
 
 /** SSE 이벤트의 resourceType (백엔드 evaluation.application.REPORT_RESOURCE). resourceId는 면접 ID */
 export const REPORT_RESOURCE = "INTERVIEW_REPORT";

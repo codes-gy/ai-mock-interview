@@ -96,6 +96,10 @@ test.describe("면접", () => {
     await expect(page.getByRole("list", { name: "역량별 점수" }).getByRole("listitem")).toHaveCount(3);
     await expect(page.getByRole("list", { name: "질문 1의 꼬리 질문" }).getByRole("listitem")).toHaveCount(2);
     await expect(page.getByText("건너뛴 질문")).toHaveCount(2);
+
+    // 답변 분석 지표 (REQ-ANA): 1번 본 질문과 꼬리 질문 2개, LLM 없이 계산
+    await expect(page.getByRole("region", { name: "답변 분석 지표" })).toContainText("분석한 답변3개");
+    await expect(page.getByLabel("질문 1 답변 지표", { exact: true })).toContainText(/공백 제외 \d+자 \(짧음\)/);
   });
 
   test("[S1][REQ-EVAL-05] 평가가 끝내 실패하면 실패 안내를 보여 주고, 다시 평가하면 리포트가 나온다 (이용권 그대로)", async ({ page, request }) => {

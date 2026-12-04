@@ -1,5 +1,9 @@
 package com.mockinterview.evaluation.application
 
+import com.mockinterview.analysis.application.AnswerMetricsService
+import com.mockinterview.analysis.application.AnswerMetricsSummaryView
+import com.mockinterview.analysis.application.AnswerMetricsView
+import com.mockinterview.analysis.application.AnswerText
 import com.mockinterview.auth.application.CurrentUser
 import com.mockinterview.common.error.BusinessException
 import com.mockinterview.common.error.ErrorCode
@@ -23,7 +27,13 @@ data class CompetencyScoreView(
     val questionCount: Int,
 )
 
-data class FollowUpView(val question: String, val answer: String?, val skipped: Boolean)
+data class FollowUpView(
+    val question: String,
+    val answer: String?,
+    val skipped: Boolean,
+    /** 답변 분석 지표 (건너뛰었으면 null) */
+    val metrics: AnswerMetricsView?,
+)
 
 data class QuestionFeedbackView(
     /** 본 질문 번호 */
@@ -40,10 +50,9 @@ data class QuestionFeedbackView(
     val rationale: String,
     val feedback: String,
     val improvedAnswer: String,
+    /** 본 질문 답변의 분석 지표 (REQ-ANA). 건너뛰었으면 null */
+    val metrics: AnswerMetricsView?,
 )
-
-/** 답변 분석 지표(REQ-ANA, #15)가 들어갈 자리. 지금은 항상 null이다 */
-data class AnswerMetricsView(val note: String)
 
 /** 리포트 상태. PREPARING은 면접이 끝났지만 평가가 아직 만들어지지 않은 상태다(완료 직후, 또는 복구 대기, Issue #53) */
 enum class ReportStatus { PREPARING, PENDING, EVALUATED, EVAL_FAILED }
@@ -63,8 +72,8 @@ data class ReportView(
     val strengths: List<String>,
     val weaknesses: List<String>,
     val questions: List<QuestionFeedbackView>,
-    /** 답변 분석 지표 (#15에서 채운다) */
-    val answerMetrics: AnswerMetricsView?,
+    /** 건너뛰지 않은 모든 답변(꼬리 질문 포함)의 지표 요약 (REQ-ANA). 평가가 끝나야 있다 */
+    val answerMetrics: AnswerMetricsSummaryView?,
     val evaluatedAt: Instant?,
 )
 
@@ -77,6 +86,7 @@ class EvaluationService(
     private val evaluations: EvaluationRepository,
     private val interviews: InterviewEvaluationPort,
     private val scorer: EvaluationScorer,
+    private val analysis: AnswerMetricsService,
     private val properties: EvaluationProperties,
     private val clock: Clock,
 ) {
@@ -88,7 +98,11 @@ class EvaluationService(
             ?: return if (interview.isCompleted) preparing(interviewId) else throw notReady()
         val evaluated = evaluation.status == EvaluationStatus.EVALUATED
         val resultOf = evaluation.questions.associateBy { it.seq }
-        val questions = if (!evaluated) emptyList() else interviews.transcript(interviewId).mapNotNull { t ->
+        val transcript = if (evaluated) interviews.transcript(interviewId) else emptyList()
+        val answered = transcript.flatMap { it.exchanges }
+            .mapNotNull { e -> e.answerId?.takeUnless { e.skipped }?.let { AnswerText(it, e.answer.orEmpty()) } }
+        val metricsOf = analysis.metricsFor(answered)
+        val questions = transcript.mapNotNull { t ->
             val r = resultOf[t.seq] ?: return@mapNotNull null
             QuestionFeedbackView(
                 seq = t.seq,
@@ -97,11 +111,14 @@ class EvaluationService(
                 answer = t.main.answer?.takeUnless { t.main.skipped },
                 skipped = r.skipped,
                 timedOut = t.main.timedOut,
-                followUps = t.exchanges.drop(1).map { FollowUpView(it.question, it.answer?.takeUnless { _ -> it.skipped }, it.skipped) },
+                followUps = t.exchanges.drop(1).map {
+                    FollowUpView(it.question, it.answer?.takeUnless { _ -> it.skipped }, it.skipped, it.answerId?.let(metricsOf::get))
+                },
                 score = r.score,
                 rationale = r.rationale,
                 feedback = r.feedback,
                 improvedAnswer = r.improvedAnswer,
+                metrics = t.main.answerId?.let(metricsOf::get),
             )
         }
         return ReportView(
@@ -115,7 +132,7 @@ class EvaluationService(
             strengths = evaluation.strengths,
             weaknesses = evaluation.weaknesses,
             questions = questions,
-            answerMetrics = null,
+            answerMetrics = if (evaluated) analysis.summary(answered) else null,
             evaluatedAt = evaluation.evaluatedAt,
         )
     }
