@@ -12,6 +12,7 @@ export const ADMIN_MESSAGES = {
   forbidden: "운영자만 볼 수 있는 화면입니다.",
   costNote: "추정 비용은 모델별 기본 단가(입력, 출력)로 계산한 값이며 캐시와 배치 할인은 반영하지 않습니다. 단가가 없는 모델(가짜 LLM)은 0원입니다.",
   noRuns: "이 기간에 실행된 파기 작업이 없습니다.",
+  noInjections: "이 기간에 탐지된 인젝션이 없습니다.",
 } as const;
 
 async function getMetrics(from: string, to: string): Promise<AdminMetrics> {
@@ -120,8 +121,9 @@ function Metrics({ metrics }: { metrics: AdminMetrics }) {
         <Stat label="인젝션 탐지" value={t.injectionDetections} />
       </section>
 
-      <section className="overflow-x-auto">
-        <table className="w-full text-left text-sm">
+      {/* 좁은 화면에서는 칸이 겹치지 않도록 표가 최소 너비를 유지하고 가로로 스크롤된다 */}
+      <section className="overflow-x-auto" tabIndex={0} aria-label="일별 지표 표 (가로 스크롤)">
+        <table className="w-full min-w-[760px] whitespace-nowrap text-left text-sm">
           <caption className="text-left font-semibold">
             일별 지표 ({metrics.from} – {metrics.to}, {metrics.timeZone})
           </caption>
@@ -216,6 +218,11 @@ function Metrics({ metrics }: { metrics: AdminMetrics }) {
         <table className="w-full text-left">
           <caption className="text-left font-semibold">인젝션 탐지 (출처별)</caption>
           <tbody>
+            {metrics.injectionBySource.length === 0 && (
+              <tr>
+                <td className="text-zinc-500">{ADMIN_MESSAGES.noInjections}</td>
+              </tr>
+            )}
             {metrics.injectionBySource.map((s) => (
               <tr key={s.source}>
                 <th scope="row">{s.source}</th>

@@ -90,4 +90,21 @@ describe("운영 대시보드", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent(ADMIN_MESSAGES.forbidden);
   });
+
+  it("[REQ-ADM-03] 기간에 인젝션 탐지가 없으면 없다고 보여 준다", async () => {
+    asAdmin();
+    server.use(http.get("*/api/admin/metrics", () => HttpResponse.json({ ...METRICS, injectionBySource: [] })));
+    render(<AdminDashboard />);
+
+    expect(await screen.findByText(ADMIN_MESSAGES.noInjections)).toBeInTheDocument();
+  });
+
+  it("[TECH] 좁은 화면에서 칸이 겹치지 않도록 일별 지표 표는 최소 너비를 두고 가로로 스크롤한다", async () => {
+    asAdmin();
+    render(<AdminDashboard />);
+
+    const scroller = await screen.findByRole("region", { name: "일별 지표 표 (가로 스크롤)" });
+    expect(scroller).toHaveAttribute("tabindex", "0"); // 키보드로도 스크롤할 수 있다
+    expect(within(scroller).getByRole("table").className).toContain("min-w-");
+  });
 });
