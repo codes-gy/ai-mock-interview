@@ -10,6 +10,11 @@ import java.time.Instant
 
 interface JobPostingRepository : JpaRepository<JobPosting, Long> {
 
+    /** 데이터 삭제: 숨긴 공고까지 모두 (역량, 부족 역량 분석은 외래 키로 함께 지워진다) */
+    @org.springframework.data.jpa.repository.Modifying
+    @Query(value = "DELETE FROM job_postings WHERE user_id = :userId", nativeQuery = true)
+    fun deleteAllByUser(@Param("userId") userId: Long): Int
+
     /** 목록: 삭제(soft delete)한 공고는 빼고 최신순 */
     fun findByUserIdAndDeletedAtIsNullOrderByCreatedAtDescIdDesc(userId: Long): List<JobPosting>
 

@@ -14,6 +14,11 @@ import java.util.UUID
 interface UserRepository : JpaRepository<User, Long> {
     fun findByEmail(email: String): User?
 
+    /** 회원 탈퇴: 행을 지우고 나머지는 외래 키가 지우거나 익명화한다 (REQ-RET-02) */
+    @Modifying
+    @Query(value = "DELETE FROM users WHERE id = :id", nativeQuery = true)
+    fun deleteHard(@Param("id") id: Long): Int
+
     fun existsByEmail(email: String): Boolean
 
     /** 데모 계정을 없을 때만 만든다. 동시에 실행돼도 email 유일 제약으로 하나만 남는다. */
@@ -42,4 +47,11 @@ interface RefreshTokenRepository : JpaRepository<RefreshToken, Long> {
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("UPDATE RefreshToken t SET t.revokedAt = :now WHERE t.familyId = :familyId AND t.revokedAt IS NULL")
     fun revokeFamily(@Param("familyId") familyId: UUID, @Param("now") now: Instant): Int
+}
+
+/** 요청마다 부르는 가벼운 존재 확인 (기본 키 조회 한 번) */
+@org.springframework.stereotype.Component
+class JdbcActiveUserChecker(private val jdbc: org.springframework.jdbc.core.JdbcTemplate) : com.mockinterview.auth.application.ActiveUserChecker {
+    override fun isActive(userId: Long): Boolean =
+        jdbc.queryForObject("SELECT EXISTS (SELECT 1 FROM users WHERE id = ? AND deleted_at IS NULL)", Boolean::class.java, userId) == true
 }

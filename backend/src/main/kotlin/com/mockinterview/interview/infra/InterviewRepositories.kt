@@ -26,6 +26,15 @@ interface InterviewRepository : JpaRepository<Interview, Long> {
 
     fun existsByJobPostingId(jobPostingId: Long): Boolean
 
+    /** 면접 기록 삭제 (REQ-RET-03). 질문, 답변, 답변 지표, 평가는 외래 키로 함께 지워진다 */
+    @org.springframework.data.jpa.repository.Modifying
+    @Query(value = "DELETE FROM interviews WHERE id = :id", nativeQuery = true)
+    fun deleteHard(@Param("id") id: Long): Int
+
+    @org.springframework.data.jpa.repository.Modifying
+    @Query(value = "DELETE FROM interviews WHERE user_id = :userId", nativeQuery = true)
+    fun deleteAllByUser(@Param("userId") userId: Long): Int
+
     /** 평가 복구(#53)용: 이 시각 전에 끝난 COMPLETED 면접 */
     fun findByStatusAndEndedAtBefore(status: InterviewStatus, before: Instant): List<Interview>
 
