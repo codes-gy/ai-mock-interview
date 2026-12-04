@@ -246,11 +246,16 @@ export interface components {
             balance: number;
             entries: components["schemas"]["LedgerEntryResponse"][];
         };
+        InjectionWarningView: {
+            /** Format: int32 */
+            blockedCount: number;
+        };
         JobPostingAccepted: {
             /** @enum {string} */
             analysisStatus: "PENDING" | "DONE" | "FAILED";
             /** Format: int64 */
             id: number;
+            injectionWarning: components["schemas"]["InjectionWarningView"];
         };
         JobPostingDetail: {
             /** @enum {string} */
@@ -262,6 +267,7 @@ export interface components {
             createdAt: string;
             /** Format: int64 */
             id: number;
+            injectionWarning: components["schemas"]["InjectionWarningView"];
             jobRole?: string | null;
             rawText: string;
             /** Format: int32 */

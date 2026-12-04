@@ -9,6 +9,7 @@ import com.mockinterview.jobposting.domain.AnalysisStatus
 import com.mockinterview.jobposting.domain.JobPosting
 import com.mockinterview.jobposting.domain.JobPostingPolicy
 import com.mockinterview.jobposting.infra.JobPostingRepository
+import com.mockinterview.llm.application.InjectionGuard
 import com.mockinterview.llm.application.LlmCallContext
 import org.springframework.data.repository.findByIdOrNull
 import org.springframework.stereotype.Service
@@ -18,8 +19,18 @@ import java.time.Instant
 
 data class RegisterJobPostingCommand(val rawText: String, val jobRole: String?, val yearsOfExperience: Int?)
 
+/**
+ * 공고 본문에서 지시문처럼 보여 AI 분석에서 뺀 문장 수 (REQ-INJ-02, 시나리오 S4). 원문은 싣지 않는다.
+ * 0이면 화면에 경고를 띄우지 않는다.
+ */
+data class InjectionWarningView(val blockedCount: Int)
+
 /** 등록과 재분석 요청의 응답 (202 Accepted) */
-data class JobPostingAccepted(val id: Long, val analysisStatus: AnalysisStatus)
+data class JobPostingAccepted(
+    val id: Long,
+    val analysisStatus: AnalysisStatus,
+    val injectionWarning: InjectionWarningView,
+)
 
 data class CompetencyView(val id: Long, val name: String, val description: String, val weight: Int)
 
@@ -43,6 +54,7 @@ data class JobPostingDetail(
     val competencies: List<CompetencyView>,
     val createdAt: Instant,
     val analyzedAt: Instant?,
+    val injectionWarning: InjectionWarningView,
 )
 
 /**
@@ -53,6 +65,7 @@ class JobPostingService(
     private val postings: JobPostingRepository,
     private val jobs: BackgroundJobs,
     private val analyzer: JobPostingAnalyzer,
+    private val injectionGuard: InjectionGuard,
     private val clock: Clock,
 ) {
     @Transactional
@@ -72,7 +85,7 @@ class JobPostingService(
             ),
         )
         submitAnalysis(user, posting)
-        return JobPostingAccepted(posting.id, posting.analysisStatus)
+        return accepted(posting)
     }
 
     /** 분석이 실패한 공고를 다시 분석한다. 대기 중이거나 완료된 공고는 409 */
@@ -83,7 +96,7 @@ class JobPostingService(
             throw BusinessException(ErrorCode.INVALID_STATE, "분석에 실패한 공고만 다시 분석할 수 있습니다")
         }
         submitAnalysis(user, posting)
-        return JobPostingAccepted(posting.id, posting.analysisStatus)
+        return accepted(posting)
     }
 
     @Transactional(readOnly = true)
@@ -114,6 +127,7 @@ class JobPostingService(
             competencies = posting.competencies.map { CompetencyView(it.id, it.name, it.description, it.weight) },
             createdAt = posting.createdAt,
             analyzedAt = posting.analyzedAt,
+            injectionWarning = injectionWarning(posting),
         )
     }
 
@@ -121,6 +135,16 @@ class JobPostingService(
     fun delete(user: CurrentUser, id: Long) {
         postings.delete(postings.findByIdOrNull(id).ownedBy(user) { it.userId })
     }
+
+    private fun accepted(posting: JobPosting) =
+        JobPostingAccepted(posting.id, posting.analysisStatus, injectionWarning(posting))
+
+    /**
+     * 경고는 저장하지 않고 응답할 때마다 본문을 검사해서 만든다(마이그레이션 없음). 탐지 규칙이 바뀌면 지난 공고의 경고도 새 규칙을 따른다.
+     * 탐지 기록(injection_events)은 분석 작업이 게이트웨이를 지날 때 한 번 남는다.
+     */
+    private fun injectionWarning(posting: JobPosting) =
+        InjectionWarningView(injectionGuard.inspect(posting.rawText).blockedCount)
 
     /** 커밋된 뒤 작업 실행기에 제출한다. 작업 스레드에는 로그인 정보가 없으므로 호출 정보를 미리 담는다. */
     private fun submitAnalysis(user: CurrentUser, posting: JobPosting) {

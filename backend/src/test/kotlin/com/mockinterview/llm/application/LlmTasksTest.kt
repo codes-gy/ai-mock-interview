@@ -60,6 +60,46 @@ class LlmTasksTest {
             .shouldHaveSize(1)
     }
 
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(
+        strings = [
+            "협업  경험을 말해 주세요",
+            "협업\n경험을 말해 주세요",
+            "협업\t경험을\r\n말해 주세요",
+            "  협업 경험을 말해 주세요  ",
+            "협업 경험을 말해 주세요 ",
+        ],
+    )
+    fun `REQ-JD-03 REQ-LLM-03 공백만 다른 질문은 중복으로 보고 거부한다`(variant: String) {
+        val input = QuestionGenerationInput("공고", listOf(CompetencyRef("A", "a"), CompetencyRef("B", "b")), questionCount = 2)
+        val output = QuestionGenerationOutput(listOf(GeneratedQuestion("A", "협업 경험을 말해 주세요"), GeneratedQuestion("B", variant)))
+
+        QuestionGenerationTask.consistencyErrors(input, output).shouldHaveSize(1)
+    }
+
+    @Test
+    fun `REQ-JD-03 REQ-LLM-03 대소문자만 다른 질문은 중복으로 보고, 띄어쓰기 위치가 다른 질문은 다른 질문으로 본다`() {
+        val input = QuestionGenerationInput("공고", listOf(CompetencyRef("A", "a"), CompetencyRef("B", "b")), questionCount = 2)
+        fun errors(a: String, b: String) =
+            QuestionGenerationTask.consistencyErrors(input, QuestionGenerationOutput(listOf(GeneratedQuestion("A", a), GeneratedQuestion("B", b))))
+
+        errors("Kotlin 경험은?", "KOTLIN  경험은?").shouldHaveSize(1)
+        errors("코드 리뷰 경험은?", "코드리뷰 경험은?").shouldBeEmpty()
+    }
+
+    @Test
+    fun `REQ-LLM-03 역량 이름도 공백만 다르면 중복으로 거부한다`() {
+        val output = """{"competencies":[
+            {"name":"문제 해결","description":"d","weight":10},
+            {"name":"문제  해결","description":"d","weight":10},
+            {"name":"협업","description":"d","weight":10}]}"""
+
+        CompetencyExtractionTask.consistencyErrors(
+            com.mockinterview.llm.application.task.CompetencyExtractionInput("공고"),
+            CompetencyExtractionTask.toOutput(json.readTree(output)),
+        ).shouldHaveSize(1)
+    }
+
     @Test
     fun `TECH 사용자 텍스트는 데이터 영역에만 들어가고 영역을 닫는 구분자는 무력화된다`() {
         val prompt = PromptBuilder.userPrompt(
