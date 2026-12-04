@@ -25,6 +25,13 @@ import java.util.HexFormat
 
 class AuthIntegrationTest : IntegrationTest() {
 
+    @org.springframework.beans.factory.annotation.Autowired
+    lateinit var authProperties: com.mockinterview.auth.application.AuthProperties
+
+    private companion object {
+        val REUSE_GRACE: Duration = Duration.ofSeconds(10)
+    }
+
     // ── REQ-AUTH-01 가입 ─────────────────────────────────────────────
 
     @Test
@@ -204,7 +211,8 @@ class AuthIntegrationTest : IntegrationTest() {
         val rotated = mockMvc.post("/api/auth/refresh") { cookie(session.refreshCookie) }
             .andReturn().response.session()
 
-        // 탈취된 이전 토큰이 다시 쓰인다
+        // 탈취된 이전 토큰이 유예 시간(10초)이 지난 뒤 다시 쓰인다
+        clock.advance(REUSE_GRACE.plusMillis(1))
         mockMvc.post("/api/auth/refresh") { cookie(session.refreshCookie) }.andExpect {
             status { isUnauthorized() }
             jsonPath("$.code") { value("UNAUTHENTICATED") }
@@ -219,9 +227,85 @@ class AuthIntegrationTest : IntegrationTest() {
         val first = mockMvc.signupSession("family@example.com")
         val second = mockMvc.login("family@example.com").session()
         mockMvc.post("/api/auth/refresh") { cookie(first.refreshCookie) }
+        clock.advance(REUSE_GRACE.plusMillis(1))
         mockMvc.post("/api/auth/refresh") { cookie(first.refreshCookie) }.andExpect { status { isUnauthorized() } }
 
         mockMvc.post("/api/auth/refresh") { cookie(second.refreshCookie) }.andExpect { status { isNoContent() } }
+    }
+
+    // ── REQ-AUTH-02 동시 갱신 유예 (Issue #31) ─────────────────────────
+
+    private fun refresh(session: com.mockinterview.support.AuthSupport.Session) =
+        mockMvc.post("/api/auth/refresh") { cookie(session.refreshCookie) }.andReturn().response
+
+    private fun activeTokens() = jdbc.queryForObject("SELECT count(*) FROM refresh_tokens WHERE revoked_at IS NULL", Int::class.java)
+
+    @Test
+    fun `REQ-AUTH-02 교체된 지 10초 이내의 토큰이 다시 오면 같은 계열에 새 토큰을 발급하고 계열을 폐기하지 않는다`() {
+        val session = mockMvc.signupSession("grace@example.com")
+        val first = refresh(session).also { it.status shouldBe 204 }.session()
+
+        clock.advance(Duration.ofSeconds(3))
+        val second = refresh(session).also { it.status shouldBe 204 }.session()
+
+        second.refresh shouldNotBe first.refresh
+        mockMvc.get("/api/me") { cookie(second.accessCookie) }.andExpect { status { isOk() } }
+        // 먼저 갱신한 탭의 토큰도 그대로 쓸 수 있다
+        refresh(first).status shouldBe 204
+        refresh(second).status shouldBe 204
+        jdbc.queryForObject("SELECT count(DISTINCT family_id) FROM refresh_tokens", Int::class.java) shouldBe 1
+    }
+
+    @Test
+    fun `REQ-AUTH-02 경계 교체 후 정확히 10초에 다시 오면 유예로 새 토큰을 발급한다`() {
+        val session = mockMvc.signupSession("grace-edge@example.com")
+        val rotated = refresh(session).session()
+
+        clock.advance(REUSE_GRACE)
+
+        refresh(session).status shouldBe 204
+        refresh(rotated).status shouldBe 204
+    }
+
+    @Test
+    fun `REQ-AUTH-02 경계 교체 후 10초 1ms에 다시 오면 재사용으로 보고 계열을 폐기하고 401`() {
+        val session = mockMvc.signupSession("grace-over@example.com")
+        val rotated = refresh(session).session()
+
+        clock.advance(REUSE_GRACE.plusMillis(1))
+
+        refresh(session).status shouldBe 401
+        refresh(rotated).status shouldBe 401
+        activeTokens() shouldBe 0
+    }
+
+    @Test
+    fun `REQ-AUTH-02 로그아웃한 토큰은 유예 시간 안이어도 401`() {
+        val session = mockMvc.signupSession("grace-logout@example.com")
+        val rotated = refresh(session).session()
+        mockMvc.post("/api/auth/logout") { cookie(rotated.accessCookie, rotated.refreshCookie) }.andExpect { status { isNoContent() } }
+
+        clock.advance(Duration.ofSeconds(1))
+
+        refresh(session).status shouldBe 401
+        refresh(rotated).status shouldBe 401
+        activeTokens() shouldBe 0
+    }
+
+    @Test
+    fun `REQ-AUTH-02 만료된 토큰은 교체 후 유예 시간 안이어도 401`() {
+        val session = mockMvc.signupSession("grace-expired@example.com")
+        clock.advance(Duration.ofDays(14).minusSeconds(5))
+        refresh(session).status shouldBe 204
+
+        clock.advance(Duration.ofSeconds(5)) // 교체 후 5초(유예 안), 발급 후 정확히 14일(만료)
+
+        refresh(session).status shouldBe 401
+    }
+
+    @Test
+    fun `REQ-AUTH-02 유예 시간 기본값은 10초다`() {
+        authProperties.refreshReuseGrace shouldBe REUSE_GRACE
     }
 
     @Test

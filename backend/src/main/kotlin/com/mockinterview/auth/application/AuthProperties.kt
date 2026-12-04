@@ -16,6 +16,11 @@ data class AuthProperties(
     val jwtSecret: String,
     val accessTokenTtl: Duration = Duration.ofMinutes(15),
     val refreshTokenTtl: Duration = Duration.ofDays(14),
+    /**
+     * 교체된 리프레시 토큰을 다시 받아 주는 유예 시간 (Issue #31). 같은 브라우저의 여러 탭이 동시에 갱신해도
+     * 재사용 탐지로 모두 로그아웃되지 않게 한다. 이 시간이 지나 다시 오면 탈취로 본다.
+     */
+    val refreshReuseGrace: Duration = Duration.ofSeconds(10),
     /** 쿠키 Secure 속성. 로컬 http 개발(local 프로필)에서만 끈다. */
     val cookieSecure: Boolean = true,
     /** 이 이메일로 가입, 로그인한 사용자는 ADMIN (환경변수 ADMIN_EMAILS, 쉼표 구분) */

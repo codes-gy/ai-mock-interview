@@ -42,7 +42,8 @@ class TokenService(
 
     /**
      * 리프레시 토큰을 새 토큰으로 교체한다.
-     * 이미 교체, 폐기된 토큰이면 탈취로 보고 같은 계열을 모두 폐기한 뒤 401을 던진다.
+     * 교체된 지 [AuthProperties.refreshReuseGrace] 이내의 토큰이면 여러 탭의 동시 갱신으로 보고 같은 계열에 새 토큰을 발급한다.
+     * 폐기된 토큰이나 유예 시간이 지난 교체 토큰이면 탈취로 보고 같은 계열을 모두 폐기한 뒤 401을 던진다.
      * 폐기는 예외와 함께 커밋되어야 하므로 BusinessException으로는 롤백하지 않는다.
      */
     @Transactional(noRollbackFor = [BusinessException::class])
@@ -50,16 +51,16 @@ class TokenService(
         val now = clock.instant()
         val token = rawToken?.takeIf { it.isNotBlank() }?.let { refreshTokens.findByHashForUpdate(hash(it)) }
             ?: throw unauthenticated()
-        when (token.status(now)) {
+        when (token.status(now, props.refreshReuseGrace)) {
             RefreshToken.Status.REUSED -> {
                 refreshTokens.revokeFamily(token.familyId, now)
                 throw unauthenticated()
             }
             RefreshToken.Status.EXPIRED -> throw unauthenticated()
-            RefreshToken.Status.ACTIVE -> Unit
+            RefreshToken.Status.ACTIVE, RefreshToken.Status.GRACE -> Unit
         }
         val user = users.findById(token.userId).orElse(null)?.takeIf { it.isActive } ?: throw unauthenticated()
-        token.markReplaced(now)
+        token.markReplaced(now) // 유예 상태면 처음 교체 시각을 유지한다(유예 시간이 늘어나지 않음)
         return issue(user, token.familyId)
     }
 
