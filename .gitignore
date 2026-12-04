@@ -38,3 +38,6 @@ load/results/
 e2e/.logs/
 frontend/.api-check.d.ts
 frontend/next-env.d.ts
+
+# k6 결과 (scripts/load.sh)
+load/results/
