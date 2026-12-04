@@ -195,6 +195,24 @@ data:{"type":"STATUS_CHANGED","resourceType":"JOB_POSTING","resourceId":12,"stat
 - 조회, 답변, 포기 요청은 먼저 별도 트랜잭션에서 만료를 판단한다. 뒤의 요청이 409로 롤백되어도 만료와 환불은 남는다
 - 공고 삭제: 공고 모듈의 포트 `JobPostingUsage`를 면접 모듈이 구현한다. 면접에 쓴 공고는 `deleted_at`만 채워 목록, 상세, 새 면접 선택에서 숨기고, 면접 화면은 `JobPostingService.findForInterview`로 내용을 계속 보여 준다
 
+### 3.3.3 평가와 리포트 (Issue #10)
+
+| 구성 요소 | 위치 | 역할 |
+|-----------|------|------|
+| `ScoreCalculator` | `evaluation.domain` | 총점과 등급의 순수 계산 (변이 테스트 대상) |
+| `EvaluationStarter` | `evaluation.application` | `InterviewCompleted`를 AFTER_COMMIT으로 받아 새 트랜잭션에서 평가를 PENDING으로 만들고 채점을 제출한다 |
+| `EvaluationScorer` | `evaluation.application` | 작업 실행기에서 `AnswerScoringTask`로 채점하고 EVALUATED 또는 EVAL_FAILED로 바꾼다 |
+| `EvaluationStaleJobHandler` | `evaluation.application` | 5분 넘게 PENDING인 채점을 EVAL_FAILED로 (재평가 가능) |
+| `InterviewEvaluationPort` | `interview.application` | 평가 모듈이 쓰는 면접 입구: 소유권, 채점할 질문과 답변, 면접 상태 전이(EVALUATED, EVAL_FAILED) |
+
+- 채점 단위: 꼬리 질문은 본 질문과 묶어 본 질문 하나당 한 번 채점한다. 본 질문을 건너뛴 질문은 LLM에 보내지 않고 1점이다. 전부 건너뛰면 LLM을 부르지 않는다
+- 총점: 역량별 평균(질문이 없는 역량은 제외)을 가중치로 가중 평균하고, 가중치 합이 0이면 역량 평균의 단순 평균이다. (평균 - 1) / 4 x 100으로 0–100에 놓고 소수 둘째 자리에서 HALF_UP 반올림한다. 등급은 반올림한 값으로 정한다(89.995는 90.00이라 S)
+- 점수 검증: 1–5 정수가 아닌 값(0, 6, 3.5, "4점")은 게이트웨이의 출력 스키마가 먼저 거부하고 재요청한다. `ScoreCalculator`도 한 번 더 확인한다
+- 재평가는 EVAL_FAILED에서만, `app.evaluation.max-retries`(2)회까지, 이용권은 건드리지 않는다. 재평가가 또 실패하면 면접은 EVAL_FAILED 그대로다
+- 리포트에 저장하는 LLM 문장(근거, 피드백, 개선 답안, 강점, 약점)은 `PiiMaskingService`로 마스킹한다. 답변은 이미 마스킹본이다
+- SSE: `resourceType` `INTERVIEW_REPORT`, `resourceId`는 면접 ID, `status`는 평가 상태
+- 답변 분석 지표(ANA)는 #15에서 채운다. 리포트 응답의 `answerMetrics`는 지금 null이다
+
 ### 3.4 동시성과 정합성
 
 | 대상 | 방법 | 관련 요구사항 |
@@ -249,8 +267,8 @@ data:{"type":"STATUS_CHANGED","resourceType":"JOB_POSTING","resourceId":12,"stat
 | POST | `/interviews/{id}/answers` | 답변 제출 (`Idempotency-Key` 헤더) | ITV-02–05 |
 | POST | `/interviews/{id}/abandon` | 면접 포기 | ITV-07, CRD-04 |
 | GET | `/interviews/{id}/stream` | 질문, 꼬리 질문 스트리밍 (SSE) | RT-01–03 |
-| GET | `/interviews/{id}/report` | 리포트 | EVAL-04, ANA |
-| POST | `/interviews/{id}/report/retry` | 재평가 | EVAL-05 |
+| GET | `/interviews/{id}/report` | 리포트 (평가 중, 실패, 완료). 진행 중 면접은 409 | EVAL-04, ANA |
+| POST | `/interviews/{id}/report/retry` | 재평가 (202, EVAL_FAILED에서만 최대 2회, 그 외 409) | EVAL-05 |
 | GET | `/credits/ledger` | 이용권 내역 | CRD-05 |
 | POST | `/credits/purchases` | 모의 결제 충전 (`Idempotency-Key`) | CRD-02 |
 | POST, DELETE | `/interviews/{id}/share-links`, `/share-links/{id}` | 공유 링크 생성, 취소 | SHR-01, 03 |
@@ -277,8 +295,10 @@ data:{"type":"STATUS_CHANGED","resourceType":"JOB_POSTING","resourceId":12,"stat
 | `questions` | id, interview_id, seq, follow_up_index, competency_id, competency_name, parent_id, text, source(JD/RESUME/GAP/WEAKNESS), asked_at, created_at | (interview_id, seq, follow_up_index) 유일, parent_id는 꼬리 질문의 본 질문 |
 | `answers` | id, interview_id, question_id, text_masked, submitted_at, timed_out, skipped, idempotency_key | question_id 유일, (interview_id, idempotency_key) 유일 |
 | `answer_metrics` | answer_id, char_count, sentence_count, filler_counts(jsonb), star(jsonb), numeric_count | |
-| `evaluations` | id, interview_id, status, total_score, grade, retry_count, feedback(jsonb) | interview_id 유일 |
-| `competency_scores` | evaluation_id, competency_id, score, rationale | score 1–5 CHECK 제약 |
+| `evaluations` | id, interview_id, user_id, status(PENDING, EVALUATED, EVAL_FAILED), requested_at, evaluated_at, retry_count, total_score, grade, version, created_at | interview_id 유일, EVALUATED일 때만 총점과 등급 |
+| `competency_scores` | evaluation_id, seq, competency_id, competency_name, weight, score(역량 평균), question_count | score 1–5 CHECK 제약 |
+| `evaluation_questions` | evaluation_id, seq, question_id, competency_name, skipped, score, rationale, feedback, improved_answer | (evaluation_id, seq) 유일, score 1–5, 텍스트는 마스킹본 |
+| `evaluation_strengths`, `evaluation_weaknesses` | evaluation_id, seq, text | 각 최대 3개, 마스킹본 |
 | `share_links` | id, evaluation_id, token_hash, expires_at, revoked_at, view_count, last_viewed_at | 토큰은 해시로만 저장 |
 | `llm_call_logs` | id, task, prompt_version, input_tokens, output_tokens, latency_ms, success, error_type, created_at | 본문 저장 안 함 |
 | `injection_events` | id, user_id, source, pattern_id, created_at | |
