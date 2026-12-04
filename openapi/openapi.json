@@ -12,6 +12,31 @@
         ],
         "type": "object"
       },
+      "CompetencyView": {
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "weight": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "description",
+          "id",
+          "name",
+          "weight"
+        ],
+        "type": "object"
+      },
       "CreditLedgerResponse": {
         "properties": {
           "balance": {
@@ -28,6 +53,132 @@
         "required": [
           "balance",
           "entries"
+        ],
+        "type": "object"
+      },
+      "JobPostingAccepted": {
+        "properties": {
+          "analysisStatus": {
+            "enum": [
+              "PENDING",
+              "DONE",
+              "FAILED"
+            ],
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "analysisStatus",
+          "id"
+        ],
+        "type": "object"
+      },
+      "JobPostingDetail": {
+        "properties": {
+          "analysisStatus": {
+            "enum": [
+              "PENDING",
+              "DONE",
+              "FAILED"
+            ],
+            "type": "string"
+          },
+          "analyzedAt": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "competencies": {
+            "items": {
+              "$ref": "#/components/schemas/CompetencyView"
+            },
+            "type": "array"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "jobRole": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "rawText": {
+            "type": "string"
+          },
+          "yearsOfExperience": {
+            "format": "int32",
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "analysisStatus",
+          "competencies",
+          "createdAt",
+          "id",
+          "rawText"
+        ],
+        "type": "object"
+      },
+      "JobPostingSummary": {
+        "properties": {
+          "analysisStatus": {
+            "enum": [
+              "PENDING",
+              "DONE",
+              "FAILED"
+            ],
+            "type": "string"
+          },
+          "competencyCount": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "excerpt": {
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "jobRole": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "yearsOfExperience": {
+            "format": "int32",
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "analysisStatus",
+          "competencyCount",
+          "createdAt",
+          "excerpt",
+          "id"
         ],
         "type": "object"
       },
@@ -131,6 +282,38 @@
         ],
         "type": "object"
       },
+      "RegisterJobPostingRequest": {
+        "properties": {
+          "jobRole": {
+            "description": "지원 직무 (선택)",
+            "maxLength": 50,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "rawText": {
+            "description": "공고 본문. 앞뒤 공백을 뺀 길이가 50자 이상 10000자 이하",
+            "maxLength": 10000,
+            "minLength": 50,
+            "type": "string"
+          },
+          "yearsOfExperience": {
+            "description": "연차 (선택)",
+            "format": "int32",
+            "maximum": 50,
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "rawText"
+        ],
+        "type": "object"
+      },
       "SignupRequest": {
         "properties": {
           "email": {
@@ -149,6 +332,15 @@
           "email",
           "password"
         ],
+        "type": "object"
+      },
+      "SseEmitter": {
+        "properties": {
+          "timeout": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
         "type": "object"
       },
       "SystemInfoResponse": {
@@ -344,6 +536,167 @@
         "summary": "이용권 잔액과 원장 내역 (REQ-CRD-05). 내역은 시간순",
         "tags": [
           "credit-controller"
+        ]
+      }
+    },
+    "/api/events": {
+      "get": {
+        "operationId": "stream",
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/SseEmitter"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "내 작업 상태 변화 스트림 (SSE). 15초마다 heartbeat 주석을 보낸다",
+        "tags": [
+          "event-stream-controller"
+        ]
+      }
+    },
+    "/api/job-postings": {
+      "get": {
+        "operationId": "list",
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/JobPostingSummary"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "내 공고 목록 (최신순)",
+        "tags": [
+          "job-posting-controller"
+        ]
+      },
+      "post": {
+        "operationId": "register",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterJobPostingRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobPostingAccepted"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "공고 등록 (REQ-JD-01). 202로 바로 응답하고 역량 추출은 비동기로 진행한다 (상태 변화는 /api/events)",
+        "tags": [
+          "job-posting-controller"
+        ]
+      }
+    },
+    "/api/job-postings/{id}": {
+      "delete": {
+        "operationId": "delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "summary": "공고 삭제",
+        "tags": [
+          "job-posting-controller"
+        ]
+      },
+      "get": {
+        "operationId": "get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobPostingDetail"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "공고 상세와 추출된 역량 (REQ-JD-02). 분석 상태도 여기서 확인한다",
+        "tags": [
+          "job-posting-controller"
+        ]
+      }
+    },
+    "/api/job-postings/{id}/analysis": {
+      "post": {
+        "operationId": "restartAnalysis",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobPostingAccepted"
+                }
+              }
+            },
+            "description": "Accepted"
+          }
+        },
+        "summary": "분석에 실패한 공고를 다시 분석 (202). 대기 중이거나 완료된 공고는 409",
+        "tags": [
+          "job-posting-controller"
         ]
       }
     },

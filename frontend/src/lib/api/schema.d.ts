@@ -123,6 +123,76 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 내 작업 상태 변화 스트림 (SSE). 15초마다 heartbeat 주석을 보낸다 */
+        get: operations["stream"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/job-postings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 내 공고 목록 (최신순) */
+        get: operations["list"];
+        put?: never;
+        /** 공고 등록 (REQ-JD-01). 202로 바로 응답하고 역량 추출은 비동기로 진행한다 (상태 변화는 /api/events) */
+        post: operations["register"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/job-postings/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 공고 상세와 추출된 역량 (REQ-JD-02). 분석 상태도 여기서 확인한다 */
+        get: operations["get"];
+        put?: never;
+        post?: never;
+        /** 공고 삭제 */
+        delete: operations["delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/job-postings/{id}/analysis": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 분석에 실패한 공고를 다시 분석 (202). 대기 중이거나 완료된 공고는 409 */
+        post: operations["restartAnalysis"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/me": {
         parameters: {
             query?: never;
@@ -163,10 +233,53 @@ export interface components {
         AdminPingResponse: {
             status: string;
         };
+        CompetencyView: {
+            description: string;
+            /** Format: int64 */
+            id: number;
+            name: string;
+            /** Format: int32 */
+            weight: number;
+        };
         CreditLedgerResponse: {
             /** Format: int32 */
             balance: number;
             entries: components["schemas"]["LedgerEntryResponse"][];
+        };
+        JobPostingAccepted: {
+            /** @enum {string} */
+            analysisStatus: "PENDING" | "DONE" | "FAILED";
+            /** Format: int64 */
+            id: number;
+        };
+        JobPostingDetail: {
+            /** @enum {string} */
+            analysisStatus: "PENDING" | "DONE" | "FAILED";
+            /** Format: date-time */
+            analyzedAt?: string | null;
+            competencies: components["schemas"]["CompetencyView"][];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: int64 */
+            id: number;
+            jobRole?: string | null;
+            rawText: string;
+            /** Format: int32 */
+            yearsOfExperience?: number | null;
+        };
+        JobPostingSummary: {
+            /** @enum {string} */
+            analysisStatus: "PENDING" | "DONE" | "FAILED";
+            /** Format: int32 */
+            competencyCount: number;
+            /** Format: date-time */
+            createdAt: string;
+            excerpt: string;
+            /** Format: int64 */
+            id: number;
+            jobRole?: string | null;
+            /** Format: int32 */
+            yearsOfExperience?: number | null;
         };
         LedgerEntryResponse: {
             /** Format: int32 */
@@ -196,9 +309,24 @@ export interface components {
             /** @enum {string} */
             role: "USER" | "ADMIN";
         };
+        RegisterJobPostingRequest: {
+            /** @description 지원 직무 (선택) */
+            jobRole?: string | null;
+            /** @description 공고 본문. 앞뒤 공백을 뺀 길이가 50자 이상 10000자 이하 */
+            rawText: string;
+            /**
+             * Format: int32
+             * @description 연차 (선택)
+             */
+            yearsOfExperience?: number | null;
+        };
         SignupRequest: {
             email: string;
             password: string;
+        };
+        SseEmitter: {
+            /** Format: int64 */
+            timeout?: number;
         };
         SystemInfoResponse: {
             llmProvider: string;
@@ -357,6 +485,134 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["CreditLedgerResponse"];
+                };
+            };
+        };
+    };
+    stream: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": components["schemas"]["SseEmitter"];
+                };
+            };
+        };
+    };
+    list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["JobPostingSummary"][];
+                };
+            };
+        };
+    };
+    register: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegisterJobPostingRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["JobPostingAccepted"];
+                };
+            };
+        };
+    };
+    get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["JobPostingDetail"];
+                };
+            };
+        };
+    };
+    delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    restartAnalysis: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["JobPostingAccepted"];
                 };
             };
         };

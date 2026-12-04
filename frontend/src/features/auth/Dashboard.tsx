@@ -33,6 +33,11 @@ export function Dashboard() {
               </p>
             )}
           </section>
+          <nav aria-label="바로 가기" className="flex gap-3 text-sm">
+            <Link href="/job-postings" className="font-semibold underline">
+              채용 공고
+            </Link>
+          </nav>
         </main>
       )}
     </RequireAuth>

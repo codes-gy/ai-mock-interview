@@ -5,6 +5,7 @@ import com.mockinterview.auth.infra.JwtAccessTokenCodec
 import com.mockinterview.common.error.ErrorCode
 import com.mockinterview.common.error.GlobalExceptionHandler
 import com.mockinterview.common.security.OriginCheckFilter
+import jakarta.servlet.DispatcherType
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
 import org.springframework.beans.factory.annotation.Value
@@ -48,6 +49,8 @@ class SecurityConfig {
             .addFilterBefore(originCheck, UsernamePasswordAuthenticationFilter::class.java)
             .addFilterAfter(AccessTokenAuthenticationFilter(accessTokens), OriginCheckFilter::class.java)
             .authorizeHttpRequests {
+                // SSE 등 비동기 응답이 끝날 때의 재디스패치는 이미 인증을 통과한 요청이다 (ADR-012)
+                it.dispatcherTypeMatchers(DispatcherType.ASYNC).permitAll()
                 it.requestMatchers(*PUBLIC_PATHS).permitAll()
                 it.requestMatchers(ADMIN_PATHS).hasRole("ADMIN")
                 it.anyRequest().authenticated()
