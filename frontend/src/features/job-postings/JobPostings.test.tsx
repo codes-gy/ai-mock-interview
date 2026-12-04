@@ -34,6 +34,7 @@ function detail(overrides: Partial<Detail> = {}): Detail {
     competencies: [],
     createdAt: "2026-12-05T00:00:00Z",
     analyzedAt: null,
+    injectionWarning: { blockedCount: 0 },
     ...overrides,
   };
 }
@@ -133,7 +134,7 @@ describe("공고 등록", () => {
     server.use(
       http.post("*/api/job-postings", async ({ request }) => {
         body = await request.json();
-        return HttpResponse.json({ id: 7, analysisStatus: "PENDING" }, { status: 202 });
+        return HttpResponse.json({ id: 7, analysisStatus: "PENDING", injectionWarning: { blockedCount: 0 } }, { status: 202 });
       }),
     );
     render(<JobPostingForm />);
@@ -203,6 +204,23 @@ describe("공고 상세", () => {
     await waitFor(() => expect(source.closed).toBe(true)); // 끝나면 스트림을 닫는다
   });
 
+  it("[REQ-INJ-02] 공고 본문에서 지시문처럼 보이는 문장을 뺐으면 상세 화면에 경고를 보여 준다", async () => {
+    serve(detail({ analysisStatus: "DONE", competencies: COMPETENCIES, injectionWarning: { blockedCount: 2 } }));
+    render(<JobPostingDetail id={7} />);
+
+    const warning = await screen.findByRole("status", { name: "인젝션 경고" });
+    expect(warning).toHaveTextContent("공고에서 2개 문장을 AI 분석에서 제외했습니다.");
+    expect(screen.getByRole("list", { name: "요구 역량" })).toBeInTheDocument();
+  });
+
+  it("[REQ-INJ-02] 뺀 문장이 없으면 경고를 보여 주지 않는다", async () => {
+    serve(detail({ analysisStatus: "DONE", competencies: COMPETENCIES }));
+    render(<JobPostingDetail id={7} />);
+
+    expect(await screen.findByRole("list", { name: "요구 역량" })).toBeInTheDocument();
+    expect(screen.queryByRole("status", { name: "인젝션 경고" })).not.toBeInTheDocument();
+  });
+
   it("[REQ-JD-02] 다른 공고의 이벤트에는 다시 조회하지 않는다", async () => {
     const api = serve(detail());
     render(<JobPostingDetail id={7} />);
@@ -250,7 +268,7 @@ describe("공고 상세", () => {
     server.use(
       http.post("*/api/job-postings/7/analysis", () => {
         retried = true;
-        return HttpResponse.json({ id: 7, analysisStatus: "PENDING" }, { status: 202 });
+        return HttpResponse.json({ id: 7, analysisStatus: "PENDING", injectionWarning: { blockedCount: 0 } }, { status: 202 });
       }),
     );
     render(<JobPostingDetail id={7} />);

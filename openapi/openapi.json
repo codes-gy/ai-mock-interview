@@ -56,6 +56,18 @@
         ],
         "type": "object"
       },
+      "InjectionWarningView": {
+        "properties": {
+          "blockedCount": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "blockedCount"
+        ],
+        "type": "object"
+      },
       "JobPostingAccepted": {
         "properties": {
           "analysisStatus": {
@@ -69,11 +81,15 @@
           "id": {
             "format": "int64",
             "type": "integer"
+          },
+          "injectionWarning": {
+            "$ref": "#/components/schemas/InjectionWarningView"
           }
         },
         "required": [
           "analysisStatus",
-          "id"
+          "id",
+          "injectionWarning"
         ],
         "type": "object"
       },
@@ -108,6 +124,9 @@
             "format": "int64",
             "type": "integer"
           },
+          "injectionWarning": {
+            "$ref": "#/components/schemas/InjectionWarningView"
+          },
           "jobRole": {
             "type": [
               "string",
@@ -130,6 +149,7 @@
           "competencies",
           "createdAt",
           "id",
+          "injectionWarning",
           "rawText"
         ],
         "type": "object"
