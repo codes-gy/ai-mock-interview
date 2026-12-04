@@ -3,6 +3,7 @@ package com.mockinterview.llm.application.pipeline
 import com.mockinterview.llm.application.LlmCallContext
 import com.mockinterview.llm.application.task.LlmDataSegment
 import com.mockinterview.llm.application.task.LlmTaskType
+import com.mockinterview.privacy.application.PiiMaskingService
 import org.springframework.core.Ordered
 import org.springframework.stereotype.Component
 
@@ -35,12 +36,14 @@ object LlmFilterOrder {
 }
 
 /**
- * 1단계 개인정보 마스킹 자리 (REQ-PII-01–06). **Issue #5에서 구현한다.** 지금은 그대로 통과시킨다.
+ * 1단계 개인정보 마스킹 (REQ-PII-01부터 06까지). 규칙은 privacy 모듈의 [PiiMaskingService]에 있다.
+ * 데이터 영역을 한꺼번에 넘겨서 한 영역의 이름 항목에서 찾은 이름을 다른 영역에서도 가리게 한다.
  */
 @Component
-class PiiMaskingInputFilter : LlmInputFilter {
+class PiiMaskingInputFilter(private val masking: PiiMaskingService) : LlmInputFilter {
     override fun getOrder() = LlmFilterOrder.PII_MASKING
-    override fun filter(task: LlmTaskType, data: List<LlmDataSegment>, context: LlmCallContext) = data
+    override fun filter(task: LlmTaskType, data: List<LlmDataSegment>, context: LlmCallContext): List<LlmDataSegment> =
+        data.zip(masking.maskAll(data.map { it.text })) { segment, masked -> segment.copy(text = masked) }
 }
 
 /**

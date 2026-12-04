@@ -112,7 +112,8 @@
 구현 위치와 규칙 (Issue #4)
 
 - 입구는 `llm.application.LlmGateway.execute(task, input, LlmCallContext(userId, forceFake))` 하나다. 작업 정의(`CompetencyExtractionTask`, `QuestionGenerationTask`, `FollowUpQuestionTask`, `AnswerScoringTask`)와 입력·출력 타입은 `llm.application.task`에 있다.
-- 1·2단계와 6단계는 `LlmInputFilter`·`LlmOutputFilter` 빈의 `order` 순서로 끼어든다. 지금은 통과만 하는 자리(`PiiMaskingInputFilter` 100, `InjectionGuardInputFilter` 200, `OutputGuardFilter`)이고 마스킹은 #5, 인젝션 방어는 #6에서 채운다.
+- 1, 2단계와 6단계는 `LlmInputFilter`, `LlmOutputFilter` 빈의 `order` 순서로 끼어든다. `PiiMaskingInputFilter`(100)는 `privacy.application.PiiMaskingService`로 데이터 영역 전체를 함께 가린다(#5). `InjectionGuardInputFilter`(200)와 `OutputGuardFilter`는 아직 통과만 하는 자리이고 #6에서 채운다.
+- 마스킹 규칙은 `privacy.domain.PiiMasker`(순수 함수)에 있다. 다른 모듈이 저장용 마스킹본이 필요하면 `PiiMaskingService.mask`나 `maskAll`을 부른다(REQ-PII-07).
 - `forceFake=true`면 `LLM_PROVIDER`와 관계없이 가짜 LLM을 쓴다 (데모 계정).
 - 최종 실패는 `LlmUnavailableException`(`code: LLM_UNAVAILABLE`, 503)으로 알린다. 면접 `FAILED`·이용권 환불(REQ-LLM-04)은 이 예외를 받은 면접(#9)·이용권(#7) 모듈이 한다.
 - 실제 클라이언트 요청: `output_config.effort`를 작업별로 명시(`app.llm.tasks.*`), 구조화된 출력(`output_config.format` JSON 스키마)을 쓰되 받은 뒤 우리 스키마로 다시 검증, `thinking`은 보내지 않음(이 모델의 기본은 adaptive, `disabled`·`budget_tokens`는 400), 강제 `tool_choice` 미사용, 서버 측 폴백 `fallbacks: "default"`(beta `server-side-fallback-2026-07-01`). `stop_reason`이 `refusal`이거나 `max_tokens`면 재시도하지 않는 실패. SDK 재시도는 0으로 꺼서 게이트웨이와 이중 재시도하지 않는다.
