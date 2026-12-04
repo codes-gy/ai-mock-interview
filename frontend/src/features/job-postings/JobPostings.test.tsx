@@ -1,4 +1,4 @@
-import { act, render, screen, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -177,12 +177,18 @@ describe("공고 상세", () => {
     };
   }
 
+  /**
+   * SSE 구독이 시작될 때까지 기다린다. 구독과 해제는 effect에서 일어나므로 화면 문구가 보인 직후에는
+   * 아직 실행되지 않았을 수 있다 (Issue #38). 문구 확인만으로 구독을 가정하지 않는다.
+   */
+  const subscribed = () => waitFor(() => FakeEventSource.latest());
+
   it("[REQ-JD-02] 분석 중이면 안내를 보여 주고 SSE로 완료 이벤트가 오면 역량을 보여 준다", async () => {
     const api = serve(detail());
     render(<JobPostingDetail id={7} />);
 
     expect(await screen.findByText(DETAIL_MESSAGES.pending)).toBeInTheDocument();
-    const source = FakeEventSource.latest();
+    const source = await subscribed();
     expect(source.url).toBe("/api/events");
     expect(source.withCredentials).toBe(true);
 
@@ -194,16 +200,17 @@ describe("공고 상세", () => {
     expect(list).toHaveTextContent("문제 해결");
     expect(list).toHaveTextContent("중요도 40");
     expect(screen.queryByText(DETAIL_MESSAGES.pending)).not.toBeInTheDocument();
-    expect(source.closed).toBe(true); // 끝나면 스트림을 닫는다
+    await waitFor(() => expect(source.closed).toBe(true)); // 끝나면 스트림을 닫는다
   });
 
   it("[REQ-JD-02] 다른 공고의 이벤트에는 다시 조회하지 않는다", async () => {
     const api = serve(detail());
     render(<JobPostingDetail id={7} />);
     await screen.findByText(DETAIL_MESSAGES.pending);
+    const source = await subscribed();
     const before = api.calls();
 
-    act(() => FakeEventSource.latest().emit(STATUS_CHANGED, { type: STATUS_CHANGED, resourceType: "JOB_POSTING", resourceId: 99, status: "DONE" }));
+    act(() => source.emit(STATUS_CHANGED, { type: STATUS_CHANGED, resourceType: "JOB_POSTING", resourceId: 99, status: "DONE" }));
     await new Promise((r) => setTimeout(r, 20));
 
     expect(api.calls()).toBe(before);
@@ -214,8 +221,9 @@ describe("공고 상세", () => {
     render(<JobPostingDetail id={7} />);
     await screen.findByText(DETAIL_MESSAGES.pending);
 
+    const source = await subscribed();
     vi.useFakeTimers({ shouldAdvanceTime: true });
-    act(() => FakeEventSource.latest().fail());
+    act(() => source.fail());
     api.set(detail({ analysisStatus: "DONE", competencies: COMPETENCIES }));
     await act(async () => {
       await vi.advanceTimersByTimeAsync(FALLBACK_POLL_MS + 10);
@@ -229,8 +237,9 @@ describe("공고 상세", () => {
     render(<JobPostingDetail id={7} />);
     await screen.findByText(DETAIL_MESSAGES.pending);
 
+    const source = await subscribed();
     api.set(detail({ analysisStatus: "DONE", competencies: COMPETENCIES }));
-    act(() => FakeEventSource.latest().open());
+    act(() => source.open());
 
     expect(await screen.findByRole("list", { name: "요구 역량" })).toBeInTheDocument();
   });
