@@ -85,6 +85,36 @@ test.describe("인증", () => {
     await expect(page.getByLabel("내 정보")).toContainText(email);
   });
 
+  test("[REQ-AUTH-02] 두 탭이 동시에 리프레시 토큰을 갱신해도 둘 다 로그인이 유지된다", async ({ page, context }) => {
+    const email = uniqueEmail("two-tabs");
+    await page.goto("/signup");
+    await submitAuthForm(page, email, PASSWORD, "가입하기");
+    await expect(page.getByLabel("내 정보")).toContainText(email);
+    const other = await context.newPage(); // 같은 쿠키를 쓰는 두 번째 탭
+    await other.goto("/dashboard");
+    await expect(other.getByLabel("내 정보")).toContainText(email);
+
+    await page.waitForTimeout(ACCESS_TOKEN_TTL_MS + 1_000); // 액세스 토큰(쿠키) 만료를 기다린다
+    const refreshes: number[] = [];
+    for (const tab of [page, other]) {
+      tab.on("response", (r) => {
+        if (r.url().endsWith("/api/auth/refresh")) refreshes.push(r.status());
+      });
+    }
+    await Promise.all([page.reload(), other.reload()]);
+
+    for (const tab of [page, other]) {
+      await expect(tab).toHaveURL(/\/dashboard$/);
+      await expect(tab.getByLabel("내 정보")).toContainText(email);
+    }
+    expect(refreshes.length).toBeGreaterThanOrEqual(1);
+    expect(refreshes.every((status) => status === 204)).toBe(true);
+
+    // 갱신 뒤에도 두 탭 모두 다시 불러올 수 있다 (계열이 폐기되지 않았다)
+    await page.reload();
+    await expect(page.getByLabel("내 정보")).toContainText(email);
+  });
+
   test("[REQ-AUTH-05] 데모 계정 버튼 한 번으로 로그인하고 데모 계정임을 표시한다", async ({ page }) => {
     await page.goto("/login");
     await page.getByRole("button", { name: "데모 계정으로 바로 시작" }).click();
