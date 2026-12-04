@@ -1,4 +1,6 @@
 # 로컬 개발과 E2E용 PostgreSQL (운영 Heroku Postgres와 같은 메이저 버전)
+# 로컬 개발: docker compose up -d --wait db (프로젝트 ai-mock-interview, 포트 5433)
+# E2E: scripts/e2e.sh가 작업 폴더마다 다른 프로젝트 이름(-p)과 DB_PORT로 띄운다 (Issue #45)
 name: ai-mock-interview
 services:
   db:
@@ -8,7 +10,7 @@ services:
       POSTGRES_USER: mock
       POSTGRES_PASSWORD: mock
     ports:
-      - "5433:5432"
+      - "${DB_PORT:-5433}:5432"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U mock -d mockinterview"]
       interval: 2s

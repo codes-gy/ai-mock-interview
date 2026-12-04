@@ -121,7 +121,7 @@ test('[S1] 가입부터 리포트 확인까지', ...)
 | API 계약 검사 | `node scripts/openapi.mjs --check` (백엔드 통합 테스트가 만든 문서와 비교) |
 | 문구 규칙 검사 | `python scripts/text/plain_text.py repo` (AGENTS.md 문구 규칙) |
 | API 문서, 프론트 타입 갱신 | `node scripts/openapi.mjs --update && (cd frontend && npm run gen:api)` |
-| E2E | `scripts/e2e.sh`: PostgreSQL(docker compose) + Spring + Next.js를 띄우고 Playwright 실행. `KEEP_UP=1`이면 실행 후 서버를 남김. 포트(기본 3000, 8080)가 이미 쓰이고 있으면 바로 실패하며 `E2E_FRONTEND_PORT`, `E2E_BACKEND_PORT`로 바꿀 수 있다. 액세스 토큰 만료는 `E2E_ACCESS_TOKEN_TTL`(기본 `5s`)로 짧게 두어 자동 갱신을 검증한다 |
+| E2E | `scripts/e2e.sh`: PostgreSQL(docker compose) + Spring + Next.js를 띄우고 Playwright 실행. `KEEP_UP=1`이면 실행 후 서버를 남김. 작업 폴더 경로의 해시로 compose 프로젝트 이름(`ai-mock-interview-e2e-<해시>`)과 포트(DB 25400, 백엔드 18000, 프론트 13000에 0부터 99 사이의 슬롯을 더한 값)를 정해 여러 작업 폴더에서 동시에 실행해도 서로 영향이 없다. CI는 예전 값(`ai-mock-interview`, 5433, 8080, 3000)을 쓴다. 포트가 이미 쓰이고 있으면 어느 포트인지 알리고 바로 실패하며 `E2E_DB_PORT`, `E2E_BACKEND_PORT`, `E2E_FRONTEND_PORT`, `E2E_COMPOSE_PROJECT`로 바꿀 수 있다. 액세스 토큰 만료는 `E2E_ACCESS_TOKEN_TTL`(기본 `5s`)로 짧게 두어 자동 갱신을 검증한다 |
 | 백엔드 변이 | (테스트 고도화 Issue에서 추가) `cd backend && ./gradlew pitest` |
 | 부하 | (테스트 고도화 Issue에서 추가) `k6 run load/interview-start.js` |
 

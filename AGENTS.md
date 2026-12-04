@@ -30,7 +30,7 @@ AI 모의면접 플랫폼. 채용 공고와 이력서로 맞춤 질문을 만들
 | 프론트 테스트 | `cd frontend && npm test` |
 | 프론트 lint, 타입 검사 | `cd frontend && npm run lint && npm run typecheck` |
 | API를 바꾼 뒤 | `cd backend && ./gradlew integrationTest`, 이어서 `node scripts/openapi.mjs --update`, 마지막으로 `cd frontend && npm run gen:api`를 실행하고 세 결과를 함께 커밋 |
-| E2E | `scripts/e2e.sh` (로그는 `e2e/.logs/`, 포트가 겹치면 `E2E_FRONTEND_PORT=3100 E2E_BACKEND_PORT=8180`) |
+| E2E | `scripts/e2e.sh` (로그는 `e2e/.logs/`. 작업 폴더마다 compose 프로젝트와 DB, 백엔드, 프론트 포트를 따로 정해서 여러 작업 폴더에서 동시에 돌려도 된다. 직접 정하려면 `E2E_DB_PORT`, `E2E_BACKEND_PORT`, `E2E_FRONTEND_PORT`, `E2E_COMPOSE_PROJECT`) |
 | 로컬 DB만 띄우기 | `docker compose up -d --wait db` (포트 5433) |
 | 문구 검사 | `python scripts/text/plain_text.py repo` (저장소 전체), `python scripts/text/plain_text.py check <파일...>` (파일 지정) |
 | CI 실패 로그 | `gh run view <run-id> --log-failed` |
