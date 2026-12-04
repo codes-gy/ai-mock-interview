@@ -1,0 +1,152 @@
+"use client";
+
+import { useEffect, useId, useState } from "react";
+import { api, type Schemas } from "@/lib/api/client";
+import { toUserMessage } from "@/lib/errors";
+
+export type Growth = Schemas["GrowthView"];
+
+export const GROWTH_MESSAGES = {
+  empty: "평가가 끝난 면접이 아직 없습니다. 면접을 마치면 점수 추이가 여기에 나옵니다.",
+  noWeak: "최근 면접에서 3점 미만인 역량이 없습니다.",
+  weakIntro: "최근 면접 평균이 3점 미만인 역량입니다. 다음 면접에서 이 역량을 묻는 질문이 먼저 나옵니다.",
+} as const;
+
+async function getGrowth(): Promise<Growth> {
+  const { data, error, response } = await api.GET("/api/growth");
+  if (response.ok) return data as Growth;
+  throw error ?? new Error(`HTTP ${response.status}`);
+}
+
+const WIDTH = 320;
+const HEIGHT = 140;
+const PAD = 24;
+
+/**
+ * 회차별 총점 추이 (REQ-GRW-01). 차트 라이브러리 없이 SVG로 그린다.
+ * 차트는 보조 수단이라 같은 값을 표로도 보여 준다(화면 낭독기는 표를 읽는다, 차트에는 요약 문장).
+ */
+function TrendChart({ sessions }: { sessions: Growth["sessions"] }) {
+  const n = sessions.length;
+  const x = (i: number) => (n === 1 ? WIDTH / 2 : PAD + (i * (WIDTH - PAD * 2)) / (n - 1));
+  const y = (score: number) => HEIGHT - PAD - (score / 100) * (HEIGHT - PAD * 2);
+  const points = sessions.map((s, i) => `${x(i)},${y(Number(s.totalScore))}`).join(" ");
+  const first = Number(sessions[0].totalScore).toFixed(2);
+  const last = Number(sessions[n - 1].totalScore).toFixed(2);
+  return (
+    <svg
+      viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
+      role="img"
+      aria-label={`총점 추이: ${n}회, 1회차 ${first}점에서 ${n}회차 ${last}점`}
+      className="w-full max-w-md text-zinc-900 dark:text-zinc-100"
+    >
+      <line x1={PAD} y1={y(0)} x2={WIDTH - PAD} y2={y(0)} stroke="currentColor" strokeOpacity={0.2} />
+      <line x1={PAD} y1={y(100)} x2={WIDTH - PAD} y2={y(100)} stroke="currentColor" strokeOpacity={0.1} />
+      {n > 1 && <polyline points={points} fill="none" stroke="currentColor" strokeWidth={2} />}
+      {sessions.map((s, i) => (
+        <circle key={s.interviewId} cx={x(i)} cy={y(Number(s.totalScore))} r={3.5} fill="currentColor" />
+      ))}
+    </svg>
+  );
+}
+
+/** 대시보드의 성장 추적 (REQ-GRW-01, 02): 총점 추이 차트와 표, 역량별 추이, 약한 역량 */
+export function GrowthPanel() {
+  const [growth, setGrowth] = useState<Growth | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const titleId = useId();
+
+  useEffect(() => {
+    let active = true;
+    getGrowth()
+      .then((g) => active && setGrowth(g))
+      .catch((e: unknown) => active && setError(toUserMessage(e)));
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  return (
+    <section aria-labelledby={titleId} className="flex flex-col gap-4 rounded-xl border border-zinc-200 p-4 dark:border-zinc-800">
+      <h2 id={titleId} className="text-lg font-semibold">
+        점수 추이
+      </h2>
+      {error && (
+        <p role="alert" className="text-sm text-red-600">
+          {error}
+        </p>
+      )}
+      {!growth && !error && <p className="text-sm text-zinc-500">불러오고 있습니다…</p>}
+      {growth && growth.sessions.length === 0 && <p className="text-sm text-zinc-500">{GROWTH_MESSAGES.empty}</p>}
+      {growth && growth.sessions.length > 0 && (
+        <>
+          <TrendChart sessions={growth.sessions} />
+          <table className="w-full text-left text-sm">
+            <caption className="sr-only">회차별 총점과 등급</caption>
+            <thead>
+              <tr className="text-zinc-500">
+                <th scope="col">회차</th>
+                <th scope="col">총점</th>
+                <th scope="col">등급</th>
+                <th scope="col">면접 종료</th>
+              </tr>
+            </thead>
+            <tbody>
+              {growth.sessions.map((s) => (
+                <tr key={s.interviewId}>
+                  <th scope="row">{s.round}회차</th>
+                  <td>{Number(s.totalScore).toFixed(2)}</td>
+                  <td>{s.grade}</td>
+                  <td>{new Date(s.completedAt).toLocaleDateString("ko-KR", { timeZone: "Asia/Seoul" })}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+
+          <table className="w-full text-left text-sm">
+            <caption className="text-left font-medium">역량별 점수 (1–5)</caption>
+            <thead>
+              <tr className="text-zinc-500">
+                <th scope="col">역량</th>
+                {growth.sessions.map((s) => (
+                  <th key={s.round} scope="col">
+                    {s.round}회차
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {growth.competencyTrends.map((t) => (
+                <tr key={t.competencyName}>
+                  <th scope="row">{t.competencyName}</th>
+                  {growth.sessions.map((s) => {
+                    const p = t.points.find((q) => q.round === s.round);
+                    return <td key={s.round}>{p ? Number(p.score).toFixed(2) : "-"}</td>;
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+
+          <div aria-label="약한 역량" role="region" className="flex flex-col gap-1 text-sm">
+            <h3 className="font-medium">약한 역량</h3>
+            {growth.weakCompetencies.length === 0 ? (
+              <p className="text-zinc-500">{GROWTH_MESSAGES.noWeak}</p>
+            ) : (
+              <>
+                <p className="text-zinc-500">{GROWTH_MESSAGES.weakIntro}</p>
+                <ul className="list-disc pl-5">
+                  {growth.weakCompetencies.map((w) => (
+                    <li key={w.competencyName}>
+                      {w.competencyName}: 최근 {w.sampleCount}회 평균 {Number(w.average).toFixed(2)}점
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+          </div>
+        </>
+      )}
+    </section>
+  );
+}

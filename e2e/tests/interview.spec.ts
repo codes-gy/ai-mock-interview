@@ -321,4 +321,32 @@ test.describe("면접", () => {
     await expect(page.getByLabel("피드백", { exact: true }).first()).toHaveText(String(feedback[0].data.text));
     await expect(page.getByLabel("피드백", { exact: true }).first()).toHaveAttribute("aria-busy", "false");
   });
+
+  test("[REQ-GRW-01][REQ-GRW-02] 면접을 두 번 마치면 대시보드에 점수 추이와 약한 역량이 보이고, 두 번째 면접은 약한 역량을 먼저 묻는다", async ({ page }) => {
+    await signupWithPosting(page, "growth");
+
+    async function interviewSkippingAll(expectWeaknessFirst: boolean) {
+      await page.goto("/interviews/new");
+      await page.getByLabel("질문 수").fill("3");
+      await page.getByRole("button", { name: "면접 시작" }).click();
+      await expect(page.getByText(/질문 1 \/ 3/)).toBeVisible();
+      if (expectWeaknessFirst) await expect(page.getByText("지난 면접에서 아쉬웠던", { exact: false })).toBeVisible();
+      for (const n of [1, 2, 3]) {
+        await expect(page.getByText(new RegExp(`질문 ${n} / 3`))).toBeVisible();
+        await page.getByRole("button", { name: "건너뛰기" }).click();
+      }
+      await page.getByRole("link", { name: "리포트 보기" }).click();
+      await expect(page.getByLabel("등급")).toHaveText("D"); // 평가가 끝나야 추이에 들어간다
+    }
+
+    await interviewSkippingAll(false);
+    await interviewSkippingAll(true); // 1회차에 모두 1점이라 모든 역량이 약하다
+
+    await page.goto("/dashboard");
+    await expect(page.getByRole("img", { name: /총점 추이: 2회/ })).toBeVisible();
+    const rows = page.getByRole("table", { name: "회차별 총점과 등급" }).getByRole("row");
+    await expect(rows).toHaveCount(3);
+    await expect(rows.nth(2)).toContainText("2회차");
+    await expect(page.getByRole("region", { name: "약한 역량" })).toContainText("최근 2회 평균 1.00점");
+  });
 });
