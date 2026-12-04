@@ -50,8 +50,8 @@ test("[REQ-CRD-06][REQ-CRD-07] 운영자가 부여하면 사용자 잔액이 늘
   await panel.getByRole("button", { name: "찾기" }).click();
   await expect(panel.getByRole("region", { name: "찾은 사용자" })).toContainText("현재 잔액 3개");
 
-  await panel.getByLabel("수량").fill("5");
-  await panel.getByLabel("사유").fill("이벤트 보상");
+  await panel.getByLabel("수량", { exact: true }).fill("5");
+  await panel.getByLabel("사유", { exact: true }).fill("이벤트 보상");
   await panel.getByRole("button", { name: "부여하기" }).click();
   await expect(panel.getByRole("status")).toContainText("현재 잔액 8개");
 
@@ -62,14 +62,14 @@ test("[REQ-CRD-06][REQ-CRD-07] 운영자가 부여하면 사용자 잔액이 늘
   await expect(rows.nth(2)).toContainText("이벤트 보상");
   await expect(rows.nth(2)).toContainText("+5");
 
-  await panel.getByLabel("처리").selectOption("REVOKE");
-  await panel.getByLabel("수량").fill("2");
-  await panel.getByLabel("사유").fill("잘못 지급");
+  await panel.getByLabel("처리", { exact: true }).selectOption("REVOKE");
+  await panel.getByLabel("수량", { exact: true }).fill("2");
+  await panel.getByLabel("사유", { exact: true }).fill("잘못 지급");
   await panel.getByRole("button", { name: "회수하기" }).click();
   await expect(panel.getByRole("status")).toContainText("현재 잔액 6개");
   // 잔액보다 많이 회수하면 거부되고 잔액은 그대로다
-  await panel.getByLabel("수량").fill("7");
-  await panel.getByLabel("사유").fill("확인");
+  await panel.getByLabel("수량", { exact: true }).fill("7");
+  await panel.getByLabel("사유", { exact: true }).fill("확인");
   await panel.getByRole("button", { name: "회수하기" }).click();
   await expect(panel.getByRole("alert")).toContainText("잔액(6개)보다 많이 회수할 수 없습니다");
   await admin.close();
