@@ -135,6 +135,7 @@ class InterviewService(
     private val questionGenerator: InterviewQuestionGenerator,
     private val followUpGenerator: FollowUpQuestionGenerator,
     private val streamSender: ChunkedTextSender,
+    private val streamCloser: InterviewStreamCloser,
     private val snapshotSources: List<StreamSnapshotSource>,
     private val jobs: BackgroundJobs,
     private val rules: InterviewRules,
@@ -269,6 +270,7 @@ class InterviewService(
         val postingId = interview.jobPostingId
         interviews.keepStartRecord(id)
         interviews.deleteHard(id)
+        streamCloser.closeAfterCommit(listOf(id)) // 열린 면접 스트림도 끊는다 (Issue #72)
         jobPostings.purgeIfHiddenAndUnused(postingId)
     }
 
@@ -279,6 +281,7 @@ class InterviewService(
             throw BusinessException(ErrorCode.INVALID_STATE, "진행 중인 면접이 있습니다. 면접을 끝내거나 포기한 뒤 지워 주세요")
         }
         interviews.keepStartRecordsOfUser(user.id)
+        streamCloser.closeAllOfUserAfterCommit(user.id) // 지우기 전에 ID를 읽어 둔다 (Issue #72)
         interviews.deleteAllByUser(user.id)
     }
 
