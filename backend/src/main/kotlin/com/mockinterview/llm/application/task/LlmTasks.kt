@@ -99,6 +99,11 @@ data class QuestionGenerationInput(
     val resumeText: String? = null,
     /** 이력서 경험과 부족 역량에 따른 질문 배분. 없으면 모든 질문이 공고 기반(JD)이다 */
     val resume: ResumeForQuestions? = null,
+    /**
+     * 지난 면접에서 약했던 역량 (REQ-GRW-02). 역량마다 WEAKNESS 질문을 하나씩 넣는다. 이름은 [competencies] 중 하나다.
+     * 이력서 배분을 채우고 남은 자리 수만큼만 넘어온다
+     */
+    val weakCompetencies: List<String> = emptyList(),
 )
 
 /** 질문의 출처. 면접 질문 저장(`questions.source`)에 그대로 쓴다 */
@@ -111,6 +116,9 @@ enum class QuestionSource {
 
     /** 이력서에 근거가 없는 공고 역량(부족 역량) */
     GAP,
+
+    /** 지난 면접에서 약했던 역량 (REQ-GRW-02) */
+    WEAKNESS,
 }
 
 data class GeneratedQuestion(val competency: String, val text: String, val source: QuestionSource = QuestionSource.JD)
@@ -122,13 +130,14 @@ object QuestionGenerationTask : LlmTask<QuestionGenerationInput, QuestionGenerat
     private const val MAX_QUESTIONS = 10
 
     override val type = LlmTaskType.QUESTION_GENERATION
-    override val promptVersion = "v2"
+    override val promptVersion = "v3"
     override val instructions = """
         작업: 채용 공고와 역량 목록을 바탕으로 면접 질문을 정확히 questionCount 매개변수만큼 만든다.
         - competency: 반드시 competencies 매개변수에 있는 이름 중 하나를 그대로 쓴다
         - text: 지원자에게 던질 질문 한 문장. 같은 질문을 반복하지 않는다
-        - source: 질문의 출처. JD(공고 역량), RESUME(이력서 경험), GAP(이력서에 근거가 없는 역량)
-        이력서가 없으면 모든 source는 JD다.
+        - source: 질문의 출처. JD(공고 역량), RESUME(이력서 경험), GAP(이력서에 근거가 없는 역량), WEAKNESS(지난 면접에서 약했던 역량)
+        weakCompetencies 매개변수가 있으면 그 역량마다 source가 WEAKNESS인 질문을 하나씩 만든다(그 외에는 WEAKNESS를 쓰지 않는다).
+        이력서가 없으면 WEAKNESS가 아닌 질문의 source는 JD다.
         이력서가 있으면 <data name="experiences">의 경험을 직접 묻는 RESUME 질문을 minResumeQuestions개 이상,
         gapCompetencies 매개변수의 역량을 묻는 GAP 질문을 minGapQuestions개 이상 만든다(GAP의 competency는 gapCompetencies 중 하나).
         직무와 연차 수준에 맞춘다.
@@ -164,6 +173,7 @@ object QuestionGenerationTask : LlmTask<QuestionGenerationInput, QuestionGenerat
         put("competencies", input.competencies.map { it.name })
         put("jobRole", input.jobRole)
         put("yearsOfExperience", input.yearsOfExperience)
+        if (input.weakCompetencies.isNotEmpty()) put("weakCompetencies", input.weakCompetencies)
         input.resume?.let {
             put("minResumeQuestions", it.minResumeQuestions)
             put("minGapQuestions", it.minGapQuestions)
@@ -182,9 +192,16 @@ object QuestionGenerationTask : LlmTask<QuestionGenerationInput, QuestionGenerat
         errors += duplicates(output.questions.map { it.text }, "질문")
 
         val bySource = output.questions.groupBy { it.source }
+        val weakness = bySource[QuestionSource.WEAKNESS].orEmpty()
+        input.weakCompetencies.filter { w -> weakness.none { it.competency == w } }
+            .forEach { errors += "약한 역량 질문이 없습니다: $it" }
+        weakness.filter { it.competency !in input.weakCompetencies }
+            .forEach { errors += "약한 역량이 아닌 역량을 WEAKNESS로 물었습니다: ${it.competency}" }
         val resume = input.resume
         if (resume == null) {
-            if (output.questions.any { it.source != QuestionSource.JD }) errors += "이력서 없이 만든 질문은 모두 JD여야 합니다"
+            if (output.questions.any { it.source != QuestionSource.JD && it.source != QuestionSource.WEAKNESS }) {
+                errors += "이력서 없이 만든 질문은 JD나 WEAKNESS여야 합니다"
+            }
         } else {
             val resumeCount = bySource[QuestionSource.RESUME].orEmpty().size
             val gapQuestions = bySource[QuestionSource.GAP].orEmpty()

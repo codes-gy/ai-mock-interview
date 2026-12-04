@@ -73,6 +73,8 @@ class QuestionSetService(
         questionCount: Int = QuestionSetPolicy.DEFAULT_COUNT,
         /** 이력서 기반 질문(REQ-RES-04). 있으면 경험 기반 40% 이상(올림)과 부족 역량 질문 1개 이상을 요구한다 */
         resume: ResumeQuestionContext? = null,
+        /** 지난 면접에서 약했던 역량 이름, 약한 순서대로 (REQ-GRW-02). 이력서 배분을 채운 남은 자리에 하나씩 넣는다 */
+        weakCompetencies: List<String> = emptyList(),
     ): QuestionSet {
         QuestionSetPolicy.countViolation(questionCount)?.let { throw BusinessException(ErrorCode.VALIDATION_FAILED, it) }
 
@@ -83,6 +85,14 @@ class QuestionSetService(
             }
             PostingSnapshot(p.rawText, p.jobRole, p.yearsOfExperience, p.competencies.map { CompetencySnapshot(it.id, it.name, it.description) })
         }!!
+
+        val minResume = if (resume == null) 0 else QuestionSetPolicy.minResumeQuestions(questionCount)
+        val minGap = if (resume == null) 0 else QuestionSetPolicy.minGapQuestions(resume.gapCompetencies)
+        val weak = QuestionSetPolicy.pickWeakCompetencies(
+            weakCompetencies,
+            posting.competencies.map { it.name },
+            QuestionSetPolicy.weaknessSlots(questionCount, minResume, minGap),
+        )
 
         val output = gateway.execute(
             QuestionGenerationTask,
@@ -101,6 +111,7 @@ class QuestionSetService(
                         minGapQuestions = QuestionSetPolicy.minGapQuestions(it.gapCompetencies),
                     )
                 },
+                weakCompetencies = weak,
             ),
             LlmCallContext(userId = owner.id, forceFake = owner.isDemo),
         )
@@ -117,9 +128,12 @@ class QuestionSetService(
                 val gaps = output.questions.filter { it.source == QuestionSource.GAP }
                 if (gaps.size < QuestionSetPolicy.minGapQuestions(resume.gapCompetencies)) add("부족 역량 질문 부족: ${gaps.size}")
                 gaps.filter { it.competency !in resume.gapCompetencies }.forEach { add("부족 역량이 아닌 GAP 질문: ${it.competency}") }
-            } else if (output.questions.any { it.source != QuestionSource.JD }) {
-                add("이력서 없이 만든 질문의 출처가 JD가 아님")
+            } else if (output.questions.any { it.source != QuestionSource.JD && it.source != QuestionSource.WEAKNESS }) {
+                add("이력서 없이 만든 질문의 출처가 JD나 WEAKNESS가 아님")
             }
+            val weakness = output.questions.filter { it.source == QuestionSource.WEAKNESS }
+            weak.filter { w -> weakness.none { it.competency == w } }.forEach { add("약한 역량 질문 없음: $it") }
+            weakness.filter { it.competency !in weak }.forEach { add("약한 역량이 아닌 WEAKNESS 질문: ${it.competency}") }
         }
         if (problems.isNotEmpty()) {
             log.warn("질문 세트 규칙 위반 postingId={} problems={}", jobPostingId, problems)

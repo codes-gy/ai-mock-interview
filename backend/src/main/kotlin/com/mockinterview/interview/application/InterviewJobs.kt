@@ -35,6 +35,7 @@ class InterviewQuestionGenerator(
     private val interviews: InterviewRepository,
     private val questionSets: QuestionSetService,
     private val resumes: ResumeService,
+    private val growth: com.mockinterview.growth.application.GrowthService,
     private val lifecycle: InterviewLifecycle,
     private val transactions: TransactionTemplate,
     private val clock: Clock,
@@ -56,7 +57,9 @@ class InterviewQuestionGenerator(
             val resume = input.resumeId
                 ?.let { resumes.forInterview(owner, it, input.jobPostingId) }
                 ?.let { ResumeQuestionContext(it.maskedText, it.experiences, it.gapCompetencies) }
-            questionSets.generateQuestionSet(owner, input.jobPostingId, input.questionCount, resume).questions
+            // 지난 면접에서 약했던 역량을 우선 넣는다 (REQ-GRW-02). 이력서 배분이 먼저이고 남은 자리에 들어간다
+            val weak = growth.weakCompetencyNames(owner.id)
+            questionSets.generateQuestionSet(owner, input.jobPostingId, input.questionCount, resume, weak).questions
                 .map { NewQuestion(it.competencyId, it.competencyName, it.text, it.source) }
         } catch (e: LlmUnavailableException) {
             log.warn("질문 생성 최종 실패 interviewId={} reason={}", interviewId, e.reason)

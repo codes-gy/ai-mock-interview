@@ -63,6 +63,21 @@ object QuestionSetPolicy {
     /** 부족 역량 질문의 최소 개수: 부족 역량이 있으면 1개, 없으면 0개 (REQ-RES-04) */
     fun minGapQuestions(gapCompetencies: List<String>): Int = if (gapCompetencies.isEmpty()) 0 else 1
 
+    /**
+     * 약한 역량 질문(REQ-GRW-02)에 줄 자리: 이력서 배분(경험 기반, 부족 역량 최소 개수)을 먼저 채운 나머지.
+     * 이력서 규칙(REQ-RES-04)은 개수가 정해진 요구라서 약한 역량보다 먼저 지킨다
+     */
+    fun weaknessSlots(count: Int, minResume: Int, minGap: Int): Int = (count - minResume - minGap).coerceAtLeast(0)
+
+    /**
+     * 이번 질문 세트에 넣을 약한 역량. [weakest]는 약한 순서대로 온 역량 이름(다른 공고의 이름일 수 있다)이고,
+     * 지금 공고에 있는 역량만 공고의 이름으로 바꿔 [slots]개까지 돌려준다. 이름은 공백, 대소문자 차이를 무시하고 맞춘다
+     */
+    fun pickWeakCompetencies(weakest: List<String>, postingCompetencies: List<String>, slots: Int): List<String> {
+        val byKey = postingCompetencies.associateBy(::normalizeForComparison)
+        return weakest.mapNotNull { byKey[normalizeForComparison(it)] }.distinct().take(slots.coerceAtLeast(0))
+    }
+
     /** 비교용 키: 대소문자와 공백 차이를 무시한다 */
     fun normalizeForComparison(text: String): String = text.trim().lowercase().replace(Regex("\\s+"), " ")
 
