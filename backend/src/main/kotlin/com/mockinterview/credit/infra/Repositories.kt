@@ -46,8 +46,9 @@ interface CreditLedgerRepository : JpaRepository<CreditLedgerEntry, Long> {
     @Modifying
     @Query(
         value = """
-            INSERT INTO credit_ledger (user_id, type, amount, interview_id, reason, idempotency_key, created_at)
-            VALUES (:userId, :type, :amount, CAST(:interviewId AS BIGINT), CAST(:reason AS VARCHAR), :key, :now)
+            INSERT INTO credit_ledger (user_id, type, amount, interview_id, reason, idempotency_key, created_at, actor_id, note)
+            VALUES (:userId, :type, :amount, CAST(:interviewId AS BIGINT), CAST(:reason AS VARCHAR), :key, :now,
+                    CAST(:actorId AS BIGINT), CAST(:note AS VARCHAR))
             ON CONFLICT (idempotency_key) DO NOTHING
         """,
         nativeQuery = true,
@@ -60,7 +61,16 @@ interface CreditLedgerRepository : JpaRepository<CreditLedgerEntry, Long> {
         @Param("reason") reason: String?,
         @Param("key") key: String,
         @Param("now") now: Instant,
+        @Param("actorId") actorId: Long? = null,
+        @Param("note") note: String? = null,
     ): Int
+
+    /** 운영자 부여, 회수 기록 최신순 (운영 대시보드) */
+    @Query(
+        "SELECT e FROM CreditLedgerEntry e WHERE e.type IN (com.mockinterview.credit.domain.LedgerType.ADMIN_GRANT, " +
+            "com.mockinterview.credit.domain.LedgerType.ADMIN_REVOKE) ORDER BY e.createdAt DESC, e.id DESC LIMIT :limit",
+    )
+    fun findRecentAdminAdjustments(@Param("limit") limit: Int): List<CreditLedgerEntry>
 }
 
 interface CreditPurchaseRepository : JpaRepository<CreditPurchase, Long> {

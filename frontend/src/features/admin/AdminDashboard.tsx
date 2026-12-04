@@ -5,6 +5,7 @@ import { type FormEvent, useCallback, useEffect, useId, useState } from "react";
 import { RequireAuth } from "@/features/auth/RequireAuth";
 import { api, type Schemas } from "@/lib/api/client";
 import { toUserMessage } from "@/lib/errors";
+import { AdminCredits } from "./AdminCredits";
 
 export type AdminMetrics = Schemas["AdminMetricsView"];
 
@@ -102,6 +103,7 @@ function MetricsContent() {
         </p>
       )}
       {metrics && <Metrics metrics={metrics} />}
+      <AdminCredits />
     </main>
   );
 }

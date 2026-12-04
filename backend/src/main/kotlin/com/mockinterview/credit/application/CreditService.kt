@@ -4,6 +4,8 @@ import com.mockinterview.auth.application.CreditBalanceReader
 import com.mockinterview.auth.application.UserRegistered
 import com.mockinterview.common.error.BusinessException
 import com.mockinterview.common.error.ErrorCode
+import com.mockinterview.credit.domain.AdminCreditAction
+import com.mockinterview.credit.domain.AdminCreditPolicy
 import com.mockinterview.credit.domain.CreditPurchase
 import com.mockinterview.credit.domain.CreditWallet
 import com.mockinterview.credit.domain.LedgerKeys
@@ -37,6 +39,10 @@ data class CreditProperties(
     @field:Min(1) val interviewCost: Int = 1,
     /** 모의 결제 충전 묶음 (기획서 7장: 5, 10, 30개) */
     @field:NotEmpty val purchaseBundles: List<Int> = listOf(5, 10, 30),
+    /** 운영자 부여, 회수 1회 최대 수량 (REQ-CRD-06, 07) */
+    @field:Min(1) val adminAdjustMax: Int = 100,
+    /** 운영자 처리 사유 최대 길이 */
+    @field:Min(1) val adminReasonMaxLength: Int = 200,
 )
 
 @Configuration(proxyBeanMethods = false)
@@ -70,6 +76,32 @@ data class LedgerEntryView(
     val interviewId: Long?,
     val reason: RefundReason?,
     val createdAt: Instant,
+    /** 운영자 부여, 회수의 사유 (개인정보를 가린 값) */
+    val note: String? = null,
+)
+
+/** 운영자 부여, 회수 결과 */
+data class AdminAdjustmentResult(
+    val ledgerEntryId: Long,
+    val userId: Long,
+    val action: AdminCreditAction,
+    val amount: Int,
+    /** 처리 뒤 잔액 (같은 키 재전송이면 지금 잔액) */
+    val balance: Int,
+    /** 같은 Idempotency-Key로 다시 보낸 요청이라 다시 반영하지 않았으면 true */
+    val replayed: Boolean,
+)
+
+/** 운영 대시보드의 최근 처리 내역. 이메일 같은 개인 식별 정보는 넣지 않는다 */
+data class AdminAdjustmentView(
+    val id: Long,
+    /** 탈퇴한 사용자면 null (익명화) */
+    val userId: Long?,
+    val action: AdminCreditAction,
+    val amount: Int,
+    val reason: String,
+    val adminId: Long,
+    val createdAt: Instant,
 )
 
 /**
@@ -80,6 +112,7 @@ data class LedgerEntryView(
  * - 면접 환불: [refundForInterview]. 환불할지는 면접 모듈이 판단한다(시스템 실패면 환불, 포기와 만료는 답변 0개일 때만).
  *   이 서비스는 "면접당 환불 최대 1회"와 "차감한 만큼만 환불"을 보장한다. 여러 번 불러도 안전하다(멱등)
  * - 충전: [purchase] (모의 결제, Idempotency-Key)
+ * - 운영자 부여, 회수: [adjustByAdmin] (REQ-CRD-06, 07, Idempotency-Key)
  * - 조회: [balance], [ledger]
  */
 @Service
@@ -196,6 +229,63 @@ class CreditService(
 
     private fun declined() = BusinessException(ErrorCode.PAYMENT_DECLINED, "결제가 거절되어 충전하지 않았습니다")
 
+    /**
+     * 운영자의 이용권 부여, 회수 (REQ-CRD-06, 07). 원장은 추가 전용이라 회수도 음수 기록(ADMIN_REVOKE)을 더한다.
+     * 지갑 행을 잠근 뒤 1. 같은 멱등 키의 처리가 있으면 같은 내용일 때 다시 반영하지 않고 지금 잔액을 돌려주고,
+     * 다른 내용이면 `DUPLICATE`(409) 2. 회수는 잠금 안에서 잔액을 확인해 모자라면 `INVALID_STATE`(409)
+     * 3. 원장 기록과 잔액 반영을 같은 트랜잭션에서 한다. 면접 시작 차감과 같은 잠금으로 줄을 서므로 잔액은 음수가 되지 않는다.
+     * [note]는 부르는 쪽(운영 모듈)이 개인정보를 가린 값이다.
+     */
+    @Transactional
+    fun adjustByAdmin(
+        userId: Long, adminId: Long, action: AdminCreditAction, amount: Int?, note: String?, idempotencyKey: String?,
+    ): AdminAdjustmentResult {
+        val key = idempotencyKey?.trim().orEmpty()
+        if (key.isEmpty() || key.length > MAX_IDEMPOTENCY_KEY_LENGTH) {
+            throw BusinessException(ErrorCode.VALIDATION_FAILED, "Idempotency-Key 헤더가 필요합니다 (1–${MAX_IDEMPOTENCY_KEY_LENGTH}자)")
+        }
+        AdminCreditPolicy(props.adminAdjustMax, props.adminReasonMaxLength).violation(amount, note)
+            ?.let { throw BusinessException(ErrorCode.VALIDATION_FAILED, it) }
+        val size = amount!!
+        val reason = note!!.trim()
+        val ledgerKey = LedgerKeys.adminAdjustment(adminId, key)
+        if (ledgerKey.length > MAX_LEDGER_KEY_LENGTH) {
+            throw BusinessException(ErrorCode.VALIDATION_FAILED, "Idempotency-Key가 너무 깁니다")
+        }
+
+        val wallet = lockWallet(userId)
+        ledgerEntries.findByIdempotencyKey(ledgerKey)?.let { existing ->
+            val same = existing.userId == userId && existing.type == action.ledgerType &&
+                existing.amount == action.delta(size) && existing.note == reason
+            if (!same) throw BusinessException(ErrorCode.DUPLICATE, "이 멱등 키는 다른 처리에 이미 쓰였습니다")
+            return AdminAdjustmentResult(existing.id, userId, action, size, wallet.balance, replayed = true)
+        }
+        if (!action.allows(wallet.balance, size)) {
+            throw BusinessException(ErrorCode.INVALID_STATE, "잔액(${wallet.balance}개)보다 많이 회수할 수 없습니다")
+        }
+        check(record(userId, action.ledgerType, action.delta(size), null, null, ledgerKey, adminId, reason)) {
+            "같은 키의 처리가 잠금 안에서 생겼습니다: $ledgerKey"
+        }
+        wallet.apply(action.delta(size), clock.instant())
+        val entry = requireNotNull(ledgerEntries.findByIdempotencyKey(ledgerKey))
+        return AdminAdjustmentResult(entry.id, userId, action, size, wallet.balance, replayed = false)
+    }
+
+    /** 운영자 부여, 회수 기록 최신순 [limit]건 */
+    @Transactional(readOnly = true)
+    fun recentAdminAdjustments(limit: Int): List<AdminAdjustmentView> =
+        ledgerEntries.findRecentAdminAdjustments(limit).map {
+            AdminAdjustmentView(
+                id = it.id,
+                userId = it.userId,
+                action = if (it.type == LedgerType.ADMIN_GRANT) AdminCreditAction.GRANT else AdminCreditAction.REVOKE,
+                amount = kotlin.math.abs(it.amount),
+                reason = it.note.orEmpty(),
+                adminId = requireNotNull(it.actorId),
+                createdAt = it.createdAt,
+            )
+        }
+
     /** 잔액. 지갑이 없으면(아직 지급이나 차감이 없으면) 0 */
     @Transactional(readOnly = true)
     fun balance(userId: Long): Int = wallets.findById(userId).map { it.balance }.orElse(0)
@@ -204,7 +294,7 @@ class CreditService(
     @Transactional(readOnly = true)
     fun ledger(userId: Long): List<LedgerEntryView> =
         ledgerEntries.findByUserIdOrderByCreatedAtAscIdAsc(userId).map {
-            LedgerEntryView(it.id, it.type, it.amount, it.interviewId, it.reason, it.createdAt)
+            LedgerEntryView(it.id, it.type, it.amount, it.interviewId, it.reason, it.createdAt, it.note)
         }
 
     /** 지갑이 없으면 만들고 `SELECT … FOR UPDATE`로 잠근다. 같은 사용자의 잔액 변경은 여기서 차례를 기다린다. */
@@ -216,12 +306,16 @@ class CreditService(
     /** 원장에 추가한다. 같은 멱등 키가 이미 있으면 false. */
     private fun record(
         userId: Long, type: LedgerType, amount: Int, interviewId: Long?, reason: RefundReason?, key: String,
-    ): Boolean = ledgerEntries.insertIfAbsent(userId, type.name, amount, interviewId, reason?.name, key, clock.instant()) == 1
+        actorId: Long? = null, note: String? = null,
+    ): Boolean = ledgerEntries.insertIfAbsent(userId, type.name, amount, interviewId, reason?.name, key, clock.instant(), actorId, note) == 1
 
     override fun balanceOf(userId: Long): Int = balance(userId)
 
     companion object {
         const val MAX_IDEMPOTENCY_KEY_LENGTH = 100
+
+        /** 원장 idempotency_key 열 길이 */
+        const val MAX_LEDGER_KEY_LENGTH = 100
     }
 }
 

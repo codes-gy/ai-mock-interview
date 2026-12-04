@@ -12,6 +12,8 @@ export const handlers = [
   http.get("*/api/growth", () => HttpResponse.json({ sessions: [], competencyTrends: [], weakCompetencies: [], weakThreshold: 3, window: 3 })),
   // 이력서가 없는 사용자 (면접 시작 화면이 이력서 목록을 함께 읽는다)
   http.get("*/api/resumes", () => HttpResponse.json([])),
+  // 운영 대시보드의 이용권 최근 처리 내역 (Issue #83). 운영자 화면을 그리는 테스트가 따로 정하지 않으면 비어 있다
+  http.get("*/api/admin/credits/adjustments", () => HttpResponse.json([])),
 ];
 
 /** 테스트용 로그인 사용자 (형식만 맞춘 가짜 값) */

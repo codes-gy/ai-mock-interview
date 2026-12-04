@@ -21,6 +21,36 @@ enum class LedgerType {
 
     /** 면접 환불 */
     REFUND,
+
+    /** 운영자 부여 (REQ-CRD-06, Issue #83) */
+    ADMIN_GRANT,
+
+    /** 운영자 회수 (REQ-CRD-07). 음수로 기록한다 */
+    ADMIN_REVOKE,
+}
+
+/** 운영자의 이용권 처리 (REQ-CRD-06, 07). 원장에는 부여는 양수, 회수는 음수로 추가한다 */
+enum class AdminCreditAction(val ledgerType: LedgerType) {
+    GRANT(LedgerType.ADMIN_GRANT),
+    REVOKE(LedgerType.ADMIN_REVOKE),
+    ;
+
+    /** 원장과 잔액에 반영할 증감 */
+    fun delta(amount: Int): Int = if (this == GRANT) amount else -amount
+
+    /** 회수는 잔액 이하만 할 수 있다. 잔액은 음수가 되지 않는다 */
+    fun allows(balance: Int, amount: Int): Boolean = this == GRANT || amount <= balance
+}
+
+/** 운영자 처리의 입력 규칙 (기획서 7장 정책 값: 수량 1–100, 사유 필수) */
+class AdminCreditPolicy(private val maxAmount: Int, private val maxReasonLength: Int) {
+    /** 위반이면 안내 문구, 아니면 null */
+    fun violation(amount: Int?, reason: String?): String? = when {
+        amount == null || amount < 1 || amount > maxAmount -> "수량은 1개부터 ${maxAmount}개까지입니다"
+        reason.isNullOrBlank() -> "사유를 입력해 주세요"
+        reason.trim().length > maxReasonLength -> "사유는 ${maxReasonLength}자 이하로 써 주세요"
+        else -> null
+    }
 }
 
 /**
@@ -47,6 +77,9 @@ object LedgerKeys {
 
     /** 승인된 결제 한 건의 충전 (REQ-CRD-02). 결제 건마다 하나라서 같은 결제가 두 번 충전되지 않는다 */
     fun purchase(purchaseId: Long) = "purchase:$purchaseId"
+
+    /** 운영자 부여, 회수 (REQ-CRD-06, 07). 운영자마다 따로 세는 Idempotency-Key */
+    fun adminAdjustment(adminId: Long, key: String) = "admin:$adminId:$key"
 }
 
 /**
@@ -112,4 +145,12 @@ class CreditLedgerEntry(
 
     @Column(name = "created_at", nullable = false)
     val createdAt: Instant,
+
+    /** 처리한 운영자의 사용자 번호 (운영자 부여, 회수만) */
+    @Column(name = "actor_id")
+    val actorId: Long?,
+
+    /** 운영자가 남긴 사유, 개인정보를 가린 값 (운영자 부여, 회수만) */
+    @Column(length = 200)
+    val note: String?,
 )
