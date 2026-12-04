@@ -6,6 +6,7 @@ export const ERROR_MESSAGES = {
   VALIDATION_FAILED: "입력한 내용을 다시 확인해 주세요.",
   UNAUTHENTICATED: "로그인이 필요합니다.",
   CREDIT_INSUFFICIENT: "이용권이 부족합니다. 충전 후 다시 시도해 주세요.",
+  PAYMENT_DECLINED: "결제가 거절되었습니다. 충전되지 않았으니 다시 시도해 주세요.",
   FORBIDDEN: "이 작업을 할 권한이 없습니다.",
   NOT_FOUND: "요청한 내용을 찾을 수 없습니다.",
   INVALID_STATE: "지금은 할 수 없는 작업입니다. 화면을 새로고침해 주세요.",
@@ -13,6 +14,7 @@ export const ERROR_MESSAGES = {
   SHARE_EXPIRED: "만료되었거나 취소된 링크입니다.",
   RATE_LIMITED: "요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.",
   LLM_UNAVAILABLE: "AI 응답이 지연되고 있습니다. 잠시 후 다시 시도해 주세요.",
+  PAYMENT_TIMEOUT: "결제 응답이 늦어 충전되지 않았습니다. 다시 시도해도 두 번 결제되지 않습니다.",
   INTERNAL_ERROR: "일시적인 오류가 발생했습니다.",
 } as const;
 

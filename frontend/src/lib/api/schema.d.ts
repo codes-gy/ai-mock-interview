@@ -123,6 +123,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/credits/purchases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 모의 결제 충전 (REQ-CRD-02). 승인되면 이용권이 묶음만큼 늘고 원장에 PURCHASE가 남는다
+         * @description 같은 Idempotency-Key로 다시 보내면 처음 결과를 돌려주고 다시 충전하지 않는다(시간 초과였던 요청만 다시 결제). 묶음이 5, 10, 30이 아니거나 키가 없으면 400, 거절 402 PAYMENT_DECLINED, 시간 초과 504 PAYMENT_TIMEOUT(원장 변화 없음), 같은 키를 다른 묶음에 쓰면 409 DUPLICATE
+         */
+        post: operations["purchase"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/events": {
         parameters: {
             query?: never;
@@ -530,6 +550,27 @@ export interface components {
             /** @enum {string} */
             role: "USER" | "ADMIN";
         };
+        PurchaseRequest: {
+            /**
+             * Format: int32
+             * @description 충전 묶음 (5, 10, 30 중 하나, app.credit.purchase-bundles)
+             */
+            bundle?: number | null;
+        };
+        PurchaseResponse: {
+            /** Format: int32 */
+            balance: number;
+            /** Format: int32 */
+            bundle: number;
+            /** Format: int64 */
+            purchaseId: number;
+            replayed: boolean;
+            /**
+             * @description 결제 상태. 성공 응답은 항상 APPROVED
+             * @enum {string}
+             */
+            status: "APPROVED";
+        };
         QuestionFeedbackView: {
             answer?: string | null;
             competencyName: string;
@@ -770,6 +811,33 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["CreditLedgerResponse"];
+                };
+            };
+        };
+    };
+    purchase: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 재전송을 구별하는 키 (1–100자). 같은 결제를 다시 보낼 때는 같은 값을 쓴다 */
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PurchaseRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PurchaseResponse"];
                 };
             };
         };

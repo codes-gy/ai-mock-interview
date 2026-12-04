@@ -88,6 +88,9 @@ app:
   credit:
     signup-grant: 3       # 가입 시 무료 이용권
     interview-cost: 1     # 면접 1회 차감
+    purchase-bundles: [5, 10, 30]   # 모의 결제 충전 묶음 (REQ-CRD-02)
+    fake-payment:
+      control-enabled: ${PAYMENT_FAKE_CONTROL_ENABLED:false}   # E2E에서만 true (결제 거절, 시간 초과 재현)
   # 면접 정책 값 (기획서 7장, REQ-ITV-03, 04, 06, REQ-LLM-06)
   interview:
     max-follow-ups: 2             # 꼬리 질문: 질문당 최대 횟수
