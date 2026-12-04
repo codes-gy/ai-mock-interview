@@ -91,6 +91,10 @@ app:
   demo:
     enabled: ${DEMO_ACCOUNT_ENABLED:false}
     email: demo@mock-interview.app
+  # 질문 실시간 표시 (REQ-RT-01, Issue #16): 저장된 질문을 조각으로 나눠 SSE로 보낸다
+  realtime:
+    chunk-size: 6             # 조각 하나의 글자 수
+    chunk-interval: 40ms      # 조각 사이 간격 (200자 질문이면 약 1.3초)
   # 개인정보 파기 (REQ-RET-01, 04). 보관 기간 30일은 privacy.domain.RetentionPolicy에 있다
   retention:
     purge-interval: 1h          # 이력서 원본 파기 작업 주기

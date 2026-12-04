@@ -89,6 +89,17 @@ class UserEventHub(
         connections.remove(userId)?.forEach { runCatching { it.complete() } }
     }
 
+    /** [key]의 모든 연결에 이름 있는 이벤트를 바로 보낸다 (면접 질문 조각 등). 연결이 없으면 아무것도 하지 않는다 */
+    fun sendNamed(key: Long, name: String, payload: Any) {
+        val list = connections[key] ?: return
+        val data = jsonMapper.writeValueAsString(payload)
+        list.forEach { send(key, it, SseEmitter.event().name(name).data(data)) }
+    }
+
+    /** 연결 하나에만 보낸다 (재연결한 쪽에 완성본을 다시 보낼 때) */
+    fun sendTo(key: Long, emitter: SseEmitter, name: String, payload: Any): Boolean =
+        send(key, emitter, SseEmitter.event().name(name).data(jsonMapper.writeValueAsString(payload)))
+
     /** 모든 연결을 닫는다. 종료 시와 테스트 정리에 쓴다. */
     fun closeAll() {
         connections.values.flatten().forEach { runCatching { it.complete() } }

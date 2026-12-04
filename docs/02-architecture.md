@@ -247,6 +247,32 @@ PDF 추출 라이브러리로 PDFBox 3.0.8을 고른 이유: 순수 자바라 �
 | 회원 탈퇴 (RET-02) | `DELETE /api/me`: 사용자 행을 지우면 외래 키(ON DELETE CASCADE)로 이력서와 원본, 공고(숨긴 것 포함), 면접, 질문, 답변, 평가, 지갑, 리프레시 토큰이 한 문장에서 지워지고, 이용권 원장, 결제, 인젝션 탐지 기록은 사용자 열만 NULL(익명화)로 남는다. 인증 필터는 요청마다 사용자가 남아 있는지 확인해 탈퇴 직후의 액세스 토큰도 막는다. 탈퇴하면 그 사용자의 열린 SSE 연결도 끊는다(#67). 데모 계정은 403 |
 | 직접 삭제 (RET-03) | 이력서 하나(`DELETE /api/resumes/{id}`), 면접 기록 하나(`DELETE /api/interviews/{id}`, 그 면접에만 쓰여 숨긴 공고도 함께 지움), 내 데이터 전체(`DELETE /api/me/data`, privacy가 각 모듈의 application 서비스로 지움). 진행 중인 면접은 먼저 포기해야 한다(409). 시스템 실패가 아닌 면접을 지우면 사용자와 시작 시각만 `deleted_interview_starts`에 남겨 하루 시작 상한(REQ-LLM-06)에 계속 센다(#67). 공유 링크 무효화는 #18 |
 
+### 3.3.6 실시간 표시 (Issue #16, ADR-013)
+
+검사를 통과해 저장된 질문, 꼬리 질문, 질문별 피드백을 커밋 뒤에 조각으로 나눠 면접 스트림으로 보낸다. 실제 생성 대기 시간은 줄지 않는다(ADR-013 결과).
+
+| 구성 요소 | 위치 | 역할 |
+|-----------|------|------|
+| `interviewStreamHub` | `common.config.AsyncConfig` | 면접 ID를 키로 하는 두 번째 `UserEventHub`. 사용자 이벤트 허브(`@Primary`)와 따로 둔다. heartbeat는 모든 허브에 15초마다 보낸다 |
+| `ChunkedTextSender` | `common.events` | `TextChunks.split`(코드 포인트 단위, 조각을 이으면 원문)으로 나눠 `app.realtime.chunk-interval` 간격으로 보낸다. 연결이 없으면 보내지 않는다 |
+| `StreamSnapshotSource` | `common.events` | 연결할 때 먼저 보낼 완성본을 모듈마다 더하는 인터페이스. 평가 모듈이 구현하므로 면접 모듈은 평가 모듈을 모른다 |
+| `QuestionStreamer` | `interview.application` | `InterviewLifecycle.publish`에서 지금 질문이 새로 정해졌으면 커밋 뒤 `question-chunk`를 보낸다. 같은 질문은 한 번만 보낸다 |
+| `FeedbackStreamer` | `evaluation.application` | 채점 결과가 저장되면 커밋 뒤 본 질문 번호 순서로 `feedback-chunk`를 보낸다. 평가가 끝난 면접에 연결하면 `feedback-snapshot`을 준다 |
+| `InterviewController` | `interview.api` | `GET /api/interviews/{id}/stream`. 남의 면접은 404. 프록시가 버퍼링하지 않도록 `/api/events`와 같은 헤더를 붙인다 |
+
+| 이벤트 | 데이터 | 언제 |
+|--------|--------|------|
+| `question-snapshot` | `{questionId, text}` | 연결 직후, 지금 질문이 있으면 |
+| `question-chunk` | `{questionId, index, total, text}` | 질문, 꼬리 질문이 저장된 뒤 |
+| `feedback-snapshot` | `{seq, text}` | 연결 직후, 평가가 끝났으면 질문마다 |
+| `feedback-chunk` | `{seq, index, total, text}` | 채점 결과가 저장된 뒤 (재평가 성공 포함) |
+
+- 실패한 생성과 채점은 저장되지 않으므로 보낼 것이 없다 (REQ-RT-03)
+- 화면(`frontend/src/lib/chunked-text.ts`)은 (키, 순서 번호)로 조각을 한 번만 받는다. 완성본을 받거나 연결이 끊기면 그 텍스트는 조회 API 값으로 보인다. 조회로 이미 다 보인 텍스트의 조각은 무시해서 글자가 줄어들지 않는다 (REQ-RT-02)
+- 답변 제출과 리포트 내용의 기준은 언제나 조회 API다. 스트림이 열리지 않아도 지금처럼 동작한다
+- 면접 화면은 진행 중일 때, 리포트 화면은 채점 중인 리포트를 본 뒤부터 화면을 떠날 때까지 연결한다
+- 통합 테스트는 `app.realtime.chunk-interval=0ms`로 기다리지 않는다. SSE 본문은 브라우저처럼 UTF-8로 읽는다(MockMvc 기본값은 ISO-8859-1)
+
 ### 3.4 동시성과 정합성
 
 | 대상 | 방법 | 관련 요구사항 |
@@ -306,7 +332,7 @@ PDF 추출 라이브러리로 PDFBox 3.0.8을 고른 이유: 순수 자바라 �
 | POST | `/interviews/{id}/answers` | 답변 제출 (`Idempotency-Key` 헤더) | ITV-02–05 |
 | POST | `/interviews/{id}/abandon` | 면접 포기 | ITV-07, CRD-04 |
 | DELETE | `/interviews/{id}` | 면접 기록 삭제 (질문, 답변, 평가, 리포트 포함). 진행 중이면 409 | RET-03 |
-| GET | `/interviews/{id}/stream` | 질문, 꼬리 질문 스트리밍 (SSE) | RT-01–03 |
+| GET | `/interviews/{id}/stream` | 저장된 질문, 꼬리 질문, 질문별 피드백을 조각으로 보내는 스트림 (SSE, 15초 heartbeat, 연결하면 완성본 먼저) | RT-01–03, ADR-013 |
 | GET | `/interviews/{id}/report` | 리포트 (평가 중, 실패, 완료). 진행 중 면접은 409 | EVAL-04, ANA |
 | POST | `/interviews/{id}/report/retry` | 재평가 (202, EVAL_FAILED에서만 최대 2회, 그 외 409) | EVAL-05 |
 | GET | `/credits/ledger` | 이용권 내역 | CRD-05 |

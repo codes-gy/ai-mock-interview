@@ -4,13 +4,15 @@ import { http, HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { InterviewSession } from "@/features/interviews/InterviewSession";
 import type { InterviewView } from "@/features/interviews/api";
+import { interviewStreamPath } from "@/lib/chunked-text";
 import { STATUS_CHANGED } from "@/lib/events";
 import { FakeEventSource } from "@/test/fake-event-source";
 import { problem, TEST_ME } from "@/test/msw/handlers";
 import { server } from "@/test/msw/server";
-import type { AnswerMetrics, MetricsSummary, Report } from "./api";
+import { type AnswerMetrics, type MetricsSummary, type Report, REPORT_RESOURCE } from "./api";
 import { REPORT_MESSAGES, ReportPage } from "./ReportPage";
 import { FALLBACK_POLL_MS } from "./useReport";
+import { FEEDBACK_CHUNK, FEEDBACK_SNAPSHOT } from "./useFeedbackStream";
 
 const router = { replace: vi.fn(), push: vi.fn() };
 vi.mock("next/navigation", () => ({ useRouter: () => router, useParams: () => ({ id: "5" }) }));
@@ -248,5 +250,81 @@ describe("리포트", () => {
     render(<InterviewSession id={5} />);
 
     expect(await screen.findByRole("link", { name: "리포트 보기" })).toHaveAttribute("href", "/interviews/5/report");
+  });
+});
+
+describe("피드백 실시간 표시", () => {
+  const FEEDBACK = "수치를 더하면 좋습니다.";
+  const PARTS = ["수치를 ", "더하면 ", "좋습니다."];
+  const chunk = (index: number, seq = 1) => ({ seq, index, total: PARTS.length, text: PARTS[index] });
+  const stream = () => waitFor(() => FakeEventSource.latest(interviewStreamPath(5)));
+  const statusChanged = (source: FakeEventSource) =>
+    act(() => source.emit(STATUS_CHANGED, { type: STATUS_CHANGED, resourceType: REPORT_RESOURCE, resourceId: 5, status: "EVALUATED" }));
+  const feedbackOf = (seq: number) =>
+    within(within(screen.getByRole("list", { name: "질문별 피드백" })).getAllByRole("listitem", { name: "" })[seq - 1]).getByLabelText("피드백");
+
+  /** 채점 중인 리포트에서 시작한다 */
+  async function pending() {
+    const api = serve(report({ status: "PENDING", totalScore: null, grade: null, competencyScores: [], strengths: [], weaknesses: [], questions: [], answerMetrics: null, evaluatedAt: null }));
+    render(<ReportPage id={5} />);
+    await screen.findByText(REPORT_MESSAGES.pending);
+    return { api, source: await stream(), events: await subscribed() };
+  }
+
+  it("[REQ-RT-01] 채점 중이면 면접 스트림에 연결하고, 저장된 피드백을 조각이 오는 대로 늘려 보여 준다", async () => {
+    const { api, source, events } = await pending();
+
+    act(() => source.emit(FEEDBACK_CHUNK, chunk(0)));
+    expect(await screen.findByLabelText("받고 있는 피드백")).toHaveTextContent("질문 1 피드백: 수치를");
+
+    api.set(report());
+    statusChanged(events);
+    await waitFor(() => expect(feedbackOf(1)).toHaveTextContent(/^수치를$/));
+    expect(feedbackOf(1)).toHaveAttribute("aria-busy", "true");
+    act(() => source.emit(FEEDBACK_CHUNK, chunk(1)));
+    act(() => source.emit(FEEDBACK_CHUNK, chunk(2)));
+
+    await waitFor(() => expect(feedbackOf(1)).toHaveTextContent(FEEDBACK));
+    expect(feedbackOf(1)).toHaveAttribute("aria-busy", "false");
+    expect(screen.queryByLabelText("받고 있는 피드백")).not.toBeInTheDocument();
+  });
+
+  it("[REQ-RT-02] 다시 연결해 완성본을 받으면 전체 피드백을 한 번만 보여 주고, 다시 온 조각을 두 번 붙이지 않는다", async () => {
+    const { api, source, events } = await pending();
+    act(() => source.emit(FEEDBACK_CHUNK, chunk(0)));
+    act(() => source.emit(FEEDBACK_CHUNK, chunk(0)));
+    api.set(report());
+    statusChanged(events);
+    await waitFor(() => expect(feedbackOf(1)).toHaveTextContent(/^수치를$/));
+
+    act(() => source.open());
+    act(() => source.emit(FEEDBACK_SNAPSHOT, { seq: 1, text: FEEDBACK }));
+    act(() => source.emit(FEEDBACK_CHUNK, chunk(1)));
+
+    await waitFor(() => expect(feedbackOf(1)).toHaveTextContent(FEEDBACK));
+    expect(screen.getAllByText(FEEDBACK)).toHaveLength(1);
+  });
+
+  it("[REQ-RT-03] 스트림이 중간에 끊기면 덜 받은 피드백을 남기지 않고 조회한 전체 피드백을 보여 준다", async () => {
+    const { api, source, events } = await pending();
+    act(() => source.emit(FEEDBACK_CHUNK, chunk(0)));
+    await screen.findByLabelText("받고 있는 피드백");
+
+    act(() => source.fail());
+
+    expect(screen.queryByLabelText("받고 있는 피드백")).not.toBeInTheDocument();
+    api.set(report());
+    statusChanged(events);
+    await waitFor(() => expect(feedbackOf(1)).toHaveTextContent(FEEDBACK));
+    expect(feedbackOf(1)).toHaveAttribute("aria-busy", "false");
+  });
+
+  it("[REQ-RT-01] 처음부터 평가가 끝난 리포트는 면접 스트림에 연결하지 않는다", async () => {
+    serve(report());
+    render(<ReportPage id={5} />);
+    await screen.findByLabelText("등급");
+
+    expect(FakeEventSource.instances.some((s) => s.url === interviewStreamPath(5))).toBe(false);
+    expect(feedbackOf(1)).toHaveTextContent(FEEDBACK);
   });
 });

@@ -169,7 +169,7 @@ export interface paths {
             cookie?: never;
         };
         /** 내 작업 상태 변화 스트림 (SSE). 15초마다 heartbeat 주석을 보낸다 */
-        get: operations["stream"];
+        get: operations["stream_1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -306,6 +306,26 @@ export interface paths {
          * @description 평가가 끝난 내 면접만. 기간은 1, 7, 30일(기본 7일), 그 외 400. 남의 면접 404, 평가 전 409
          */
         post: operations["create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/interviews/{id}/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 질문 실시간 표시 스트림 (SSE, REQ-RT-01–03). 연결하면 지금 질문의 완성본(question-snapshot), 새 질문이 정해지면 조각(question-chunk)
+         * @description 검사를 통과해 저장된 질문만 보낸다. 15초마다 heartbeat 주석. 남의 면접은 404
+         */
+        get: operations["stream"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1261,7 +1281,7 @@ export interface operations {
             };
         };
     };
-    stream: {
+    stream_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -1506,6 +1526,28 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["CreatedShareLink"];
+                };
+            };
+        };
+    };
+    stream: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": components["schemas"]["SseEmitter"];
                 };
             };
         };

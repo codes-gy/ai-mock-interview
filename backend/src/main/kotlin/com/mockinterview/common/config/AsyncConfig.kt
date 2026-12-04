@@ -12,6 +12,7 @@ import org.springframework.boot.context.event.ApplicationReadyEvent
 import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
+import org.springframework.context.annotation.Primary
 import org.springframework.context.event.EventListener
 import org.springframework.scheduling.annotation.EnableScheduling
 import org.springframework.scheduling.annotation.Scheduled
@@ -29,8 +30,14 @@ class AsyncConfig {
     @Bean
     fun backgroundJobs(executor: JobExecutor) = BackgroundJobs(executor)
 
+    /** 사용자별 상태 변화 스트림(`/api/events`). 같은 타입의 빈이 둘이라 기본으로 주입되는 쪽이다 */
     @Bean(destroyMethod = "closeAll")
+    @Primary
     fun userEventHub(jsonMapper: JsonMapper, properties: AsyncProperties) = UserEventHub(jsonMapper, properties.sseTimeout)
+
+    /** 면접별 질문 텍스트 스트림(`/api/interviews/{id}/stream`, Issue #16). 키는 면접 ID다 */
+    @Bean("interviewStreamHub", destroyMethod = "closeAll")
+    fun interviewStreamHub(jsonMapper: JsonMapper, properties: AsyncProperties) = UserEventHub(jsonMapper, properties.sseTimeout)
 
     @Bean
     fun staleJobRecovery(handlers: List<StaleJobHandler>, properties: AsyncProperties, clock: Clock) =
@@ -44,12 +51,13 @@ class AsyncConfig {
 @EnableScheduling
 @ConditionalOnProperty("app.async.scheduling-enabled", havingValue = "true", matchIfMissing = true)
 class AsyncSchedules(
-    private val hub: UserEventHub,
+    private val hubs: List<UserEventHub>,
     private val recovery: StaleJobRecovery,
 ) {
+    /** 모든 SSE 스트림(상태 변화, 면접 질문)에 보낸다. Heroku는 55초 동안 아무것도 오지 않으면 연결을 끊는다 */
     @Scheduled(fixedDelayString = "\${app.async.sse-heartbeat:15s}")
     fun heartbeat() {
-        hub.sendHeartbeats()
+        hubs.forEach { it.sendHeartbeats() }
     }
 
     @Scheduled(fixedDelayString = "\${app.async.stale-check-interval:1m}", initialDelayString = "\${app.async.stale-check-interval:1m}")

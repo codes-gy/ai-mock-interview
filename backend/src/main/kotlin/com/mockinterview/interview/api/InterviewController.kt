@@ -24,6 +24,9 @@ import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
 import java.net.URI
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter
+import jakarta.servlet.http.HttpServletResponse
+import org.springframework.http.MediaType
 
 data class StartInterviewRequest(
     @field:Schema(description = "면접에 쓸 공고 (역량 분석이 끝난 내 공고)")
@@ -81,6 +84,18 @@ class InterviewController(private val service: InterviewService) {
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun delete(@AuthenticationPrincipal user: CurrentUser, @PathVariable id: Long) = service.delete(user, id)
+
+    @Operation(
+        summary = "질문 실시간 표시 스트림 (SSE, REQ-RT-01–03). 연결하면 지금 질문의 완성본(question-snapshot), 새 질문이 정해지면 조각(question-chunk)",
+        description = "검사를 통과해 저장된 질문만 보낸다. 15초마다 heartbeat 주석. 남의 면접은 404",
+    )
+    @GetMapping("/{id}/stream", produces = [MediaType.TEXT_EVENT_STREAM_VALUE])
+    fun stream(@AuthenticationPrincipal user: CurrentUser, @PathVariable id: Long, response: HttpServletResponse): SseEmitter {
+        // 프록시(Next.js rewrites, Vercel)가 압축하거나 버퍼링하지 않도록 한다
+        response.setHeader("Cache-Control", "no-cache, no-transform")
+        response.setHeader("X-Accel-Buffering", "no")
+        return service.openStream(user, id)
+    }
 
     @Operation(summary = "면접 포기 (REQ-ITV-07). 답변 0개면 이용권을 돌려준다. 진행 중이 아니면 409")
     @PostMapping("/{id}/abandon")

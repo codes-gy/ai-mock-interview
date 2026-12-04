@@ -12,6 +12,7 @@ import type { CurrentQuestion, InterviewView } from "./api";
 import { InterviewSession, SESSION_MESSAGES } from "./InterviewSession";
 import { InterviewStartForm, START_MESSAGES } from "./InterviewStartForm";
 import { FALLBACK_POLL_MS } from "./useInterview";
+import { QUESTION_CHUNK, QUESTION_SNAPSHOT, questionStreamPath } from "./useQuestionStream";
 
 const router = { replace: vi.fn(), push: vi.fn() };
 vi.mock("next/navigation", () => ({ useRouter: () => router, useParams: () => ({ id: "5" }) }));
@@ -431,5 +432,98 @@ describe("면접 진행", () => {
     render(<InterviewSession id={5} />);
 
     expect(await screen.findByRole("alert")).toHaveTextContent(SESSION_MESSAGES.notFound);
+  });
+});
+
+describe("질문 실시간 표시", () => {
+  const FOLLOW_UP = question({ id: 12, followUpIndex: 1, text: "그때 가장 먼저 무엇을 확인했나요?" });
+  const PARTS = ["그때 가장 ", "먼저 무엇을", " 확인했나요?"];
+
+  function serve(initial: InterviewView) {
+    let current = initial;
+    server.use(http.get("*/api/interviews/5", () => HttpResponse.json(current)));
+    return { set: (next: InterviewView) => (current = next) };
+  }
+
+  const chunk = (index: number, questionId = FOLLOW_UP.id) => ({ questionId, index, total: PARTS.length, text: PARTS[index] });
+  const stream = () => waitFor(() => FakeEventSource.latest(questionStreamPath(5)));
+  const statusChanged = (source: FakeEventSource) =>
+    act(() => source.emit(STATUS_CHANGED, { type: STATUS_CHANGED, resourceType: "INTERVIEW", resourceId: 5, status: "IN_PROGRESS" }));
+
+  /** 꼬리 질문을 만드는 중인 화면에서 시작한다 */
+  async function generatingFollowUp() {
+    const api = serve(interview({ step: "GENERATING_FOLLOW_UP", currentQuestion: null, answerCount: 1 }));
+    render(<InterviewSession id={5} />);
+    await screen.findByText(SESSION_MESSAGES.generatingFollowUp);
+    return { api, source: await stream(), events: await subscribed() };
+  }
+
+  it("[REQ-RT-01] 진행 중인 면접은 질문 스트림에 연결하고, 만들어진 꼬리 질문을 조각이 오는 대로 늘려 보여 준다", async () => {
+    const { api, source, events } = await generatingFollowUp();
+    expect(source.withCredentials).toBe(true);
+
+    act(() => source.emit(QUESTION_CHUNK, chunk(0)));
+    expect(await screen.findByLabelText("받고 있는 질문")).toHaveTextContent(/^그때 가장$/);
+    act(() => source.emit(QUESTION_CHUNK, chunk(1)));
+    expect(screen.getByLabelText("받고 있는 질문")).toHaveTextContent("그때 가장 먼저 무엇을");
+
+    api.set(interview({ currentQuestion: FOLLOW_UP, answerCount: 1 }));
+    statusChanged(events);
+    const heading = await screen.findByRole("heading", { name: "그때 가장 먼저 무엇을" });
+    expect(heading).toHaveAttribute("aria-busy", "true");
+    act(() => source.emit(QUESTION_CHUNK, chunk(2)));
+
+    expect(await screen.findByRole("heading", { name: FOLLOW_UP.text })).toHaveAttribute("aria-busy", "false");
+    expect(screen.queryByLabelText("받고 있는 질문")).not.toBeInTheDocument();
+  });
+
+  it("[REQ-RT-02] 다시 연결해 완성본을 받으면 전체 질문을 한 번만 보여 주고, 다시 온 조각을 두 번 붙이지 않는다", async () => {
+    const { api, source, events } = await generatingFollowUp();
+    act(() => source.emit(QUESTION_CHUNK, chunk(0)));
+    act(() => source.emit(QUESTION_CHUNK, chunk(0))); // 같은 조각이 다시 온다
+    expect(await screen.findByLabelText("받고 있는 질문")).toHaveTextContent(/^그때 가장$/);
+    api.set(interview({ currentQuestion: FOLLOW_UP, answerCount: 1 }));
+    statusChanged(events);
+    await screen.findByRole("heading", { name: "그때 가장" });
+
+    act(() => source.open()); // 다시 연결
+    act(() => source.emit(QUESTION_SNAPSHOT, { questionId: FOLLOW_UP.id, text: FOLLOW_UP.text }));
+    act(() => source.emit(QUESTION_CHUNK, chunk(1))); // 끊기기 전에 보낸 조각이 늦게 온다
+
+    expect(await screen.findByRole("heading", { name: FOLLOW_UP.text })).toBeInTheDocument();
+    expect(screen.getAllByText(FOLLOW_UP.text)).toHaveLength(1);
+  });
+
+  it("[REQ-RT-03] 스트림이 중간에 끊기면 덜 받은 텍스트를 남기지 않고 조회한 전체 질문을 보여 준다", async () => {
+    const { api, source, events } = await generatingFollowUp();
+    act(() => source.emit(QUESTION_CHUNK, chunk(0)));
+    await screen.findByLabelText("받고 있는 질문");
+
+    act(() => source.fail());
+
+    expect(screen.queryByLabelText("받고 있는 질문")).not.toBeInTheDocument();
+    expect(screen.getByText(SESSION_MESSAGES.generatingFollowUp)).toBeInTheDocument();
+    api.set(interview({ currentQuestion: FOLLOW_UP, answerCount: 1 }));
+    statusChanged(events);
+    expect(await screen.findByRole("heading", { name: FOLLOW_UP.text })).toHaveAttribute("aria-busy", "false");
+  });
+
+  it("[REQ-RT-01] 조회로 이미 다 보인 질문은 조각이 늦게 와도 글자가 줄어들지 않는다", async () => {
+    serve(interview({ currentQuestion: FOLLOW_UP, answerCount: 1 }));
+    render(<InterviewSession id={5} />);
+    await screen.findByRole("heading", { name: FOLLOW_UP.text });
+    const source = await stream();
+
+    act(() => source.emit(QUESTION_CHUNK, chunk(0)));
+
+    expect(screen.getByRole("heading", { name: FOLLOW_UP.text })).toBeInTheDocument();
+  });
+
+  it("[REQ-RT-01] 끝난 면접은 질문 스트림에 연결하지 않는다", async () => {
+    serve(interview({ status: "COMPLETED", step: "ENDED", currentQuestion: null, answerCount: 3 }));
+    render(<InterviewSession id={5} />);
+    await screen.findByText(SESSION_MESSAGES.completed);
+
+    expect(FakeEventSource.instances.some((s) => s.url === questionStreamPath(5))).toBe(false);
   });
 });

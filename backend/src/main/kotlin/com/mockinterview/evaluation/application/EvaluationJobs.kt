@@ -144,6 +144,7 @@ class EvaluationScorer(
     private val jobs: BackgroundJobs,
     private val transactions: TransactionTemplate,
     private val clock: Clock,
+    private val feedbackStreamer: FeedbackStreamer,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
 
@@ -183,6 +184,8 @@ class EvaluationScorer(
                 evaluation.fail(requestedAt, now).also { if (it) interviews.markEvaluationFailed(interviewId, now) }
             }
             if (changed) events.publish(evaluation.userId, UserEvent.statusChanged(REPORT_RESOURCE, interviewId, evaluation.status.name))
+            // 저장한 피드백만 커밋 뒤에 조각으로 보낸다 (REQ-RT-01, 03)
+            if (changed && result != null) feedbackStreamer.announce(interviewId, result.questions.map { it.seq to it.feedback })
         }
     }
 
