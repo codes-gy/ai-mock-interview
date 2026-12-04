@@ -101,7 +101,7 @@ test('[S1] 가입부터 리포트 확인까지', ...)
 |------|------|-----------|------------------|
 | 백엔드 | JaCoCo (단위 + 통합 합산) | `backend/src/main/kotlin` | 설정 클래스, DTO, `main` 함수 (로직이 없음) |
 | 프론트 | Vitest v8 coverage | `frontend/src` | `src/lib/api`(생성된 코드), `src/app/**/layout.tsx`, Next.js 설정 파일 |
-| 변이 점수 | PIT | 백엔드 `domain` 패키지 | 그 외 계층은 실행 시간이 길어 제외 |
+| 변이 점수 | PIT | 백엔드 `domain` 패키지 (단위 테스트만) | 그 외 계층은 실행 시간이 길어 제외. 결과는 11.2절 |
 
 최소 커버리지는 강제하지 않는다. 대신 CI 요약에 수치를 남기고, 측정값과 해석을 README에 정리한다.
 
@@ -122,8 +122,9 @@ test('[S1] 가입부터 리포트 확인까지', ...)
 | 문구 규칙 검사 | `python scripts/text/plain_text.py repo` (AGENTS.md 문구 규칙) |
 | API 문서, 프론트 타입 갱신 | `node scripts/openapi.mjs --update && (cd frontend && npm run gen:api)` |
 | E2E | `scripts/e2e.sh`: PostgreSQL(docker compose) + Spring + Next.js를 띄우고 Playwright 실행. `KEEP_UP=1`이면 실행 후 서버를 남김. 작업 폴더 경로의 해시로 compose 프로젝트 이름(`ai-mock-interview-e2e-<해시>`)과 포트(DB 25400, 백엔드 18000, 프론트 13000에 0부터 99 사이의 슬롯을 더한 값)를 정해 여러 작업 폴더에서 동시에 실행해도 서로 영향이 없다. CI는 예전 값(`ai-mock-interview`, 5433, 8080, 3000)을 쓴다. 포트가 이미 쓰이고 있으면 어느 포트인지 알리고 바로 실패하며 `E2E_DB_PORT`, `E2E_BACKEND_PORT`, `E2E_FRONTEND_PORT`, `E2E_COMPOSE_PROJECT`로 바꿀 수 있다. 액세스 토큰 만료는 `E2E_ACCESS_TOKEN_TTL`(기본 `5s`)로 짧게 두어 자동 갱신을 검증한다 |
-| 백엔드 변이 | (테스트 고도화 Issue에서 추가) `cd backend && ./gradlew pitest` |
-| 부하 | (테스트 고도화 Issue에서 추가) `k6 run load/interview-start.js` |
+| 백엔드 변이 | `cd backend && ./gradlew pitest` (domain 패키지, 단위 테스트만, 약 2분 30초). 결과: `backend/build/reports/pitest/index.html`. Windows에서 경로에 한글이 있으면 동작하지 않으므로(11장) 영문 경로의 작업 폴더에서 실행한다: `git worktree add C:/work/pit HEAD`. CI에서는 수동 워크플로 `gh workflow run mutation.yml` |
+| 부하 | `KEEP_UP=1 scripts/e2e.sh`로 서버를 띄운 뒤 `scripts/load.sh http://localhost:<백엔드 포트>` (k6가 없으면 Docker 이미지 `grafana/k6`로 실행). `VUS`, `PARALLEL`, `P95_MS`로 조절 |
+| 요구사항-테스트 대응표 | `python scripts/traceability.py` (결과: `docs/08-traceability.md`), 최신인지 확인만: `--check` |
 
 ## 9. CI와 병합 차단
 
@@ -148,8 +149,47 @@ test('[S1] 가입부터 리포트 확인까지', ...)
 
 ## 11. 결과 기록 (개발 중 채움)
 
-- 요구사항-테스트 대응표: `scripts/traceability`로 테스트 이름에서 생성해 이 절에 첨부
-- 테스트 실행 결과와 CI 링크
-- 커버리지 수치
-- 변이 테스트 점수와 살아남은 변이 분석
-- 부하 테스트 결과
+### 11.1 요구사항-테스트 대응표
+
+[요구사항과 테스트 대응표](08-traceability.md)를 `python scripts/traceability.py`로 테스트 이름에서 만든다. 2026-12-04 기준 요구사항 75개 중 39개에 테스트가 있고, 없는 36개는 모두 아직 구현하지 않은 모듈(EVAL, RES, ANA, RT, RET, SHR, ADM, GRW, VOI와 CRD-02 모의 결제)이다. 구현된 모듈인데 테스트가 없는 요구사항과 기획서에 없는 REQ-ID를 쓴 테스트는 0개다.
+
+### 11.2 변이 테스트 (PIT)
+
+| 항목 | 값 |
+|------|-----|
+| 도구 | PIT 1.30.2, Gradle 플러그인 `info.solidsoft.pitest` 1.19.0, `pitest-junit5-plugin` 1.2.3 (JUnit 6.1, Kotlin 2.4에서 동작 확인) |
+| 대상 | `com.mockinterview.*.domain.*` (단위 테스트만, `integration` 태그 제외), 변이 524개 |
+| 실행 시간 | 약 2분 30초 (로컬, 스레드 4개) |
+
+| 시점 | 제거(KILLED) | 생존(SURVIVED) | 테스트 없음(NO_COVERAGE) | 변이 점수 | 테스트 강도(도달한 변이 중 제거) |
+|------|---:|---:|---:|---:|---:|
+| 보강 전 | 277 | 65 | 182 | 52.9% | 81.0% |
+| 보강 후 | 286 | 57 | 181 | 54.6% | 83.4% |
+
+살아남은 변이 분석
+
+| 위치 | 내용 | 판단 |
+|------|------|------|
+| `PiiMasker.maskName` 한글 이름 판정(`'가'..'힣'`) | 경계와 조건 제거 변이 5개가 살아남음. 이름이 다른 한글 단어 속에 있을 때 가리지 않는다는 테스트가 없었다 | 테스트 보강: "고민수" 속 "민수", '가'로 시작하는 이름. PiiMasker 44%에서 69% |
+| `InjectionDetector.sentenceAround` | 문장 시작을 앞으로 찾는 반복과 줄 끝 공백 처리 변이가 살아남음. 공격이 문장 맨 앞에 있는 경우만 테스트했다 | 테스트 보강: 문장 중간에서 시작한 공격, 줄바꿈 앞 공백. InjectionDetector 67%에서 74% |
+| `OutputGuardRules.scoreViolation` | 8개 생존. 대부분 `all {}`, `count {}`처럼 인라인된 표준 라이브러리 코드와 빈 목록 조기 반환(결과가 같음) | 동등 변이. 보강하지 않음 |
+| `InterviewRules` | 13개 생존. 대부분 Kotlin 널 검사 호출 제거(동등 변이)와 생성자의 설정 값 검증 경계, `answerLengthMessage` 문구 | interview 패키지라 이번에는 보고만 한다 (설정 값 경계 테스트 보강 후보) |
+| `PiiMasker.maskAll` 반복 횟수 | 반복을 한 번 더 돌거나 덜 돌아도 결과가 같음 | 동등 변이 |
+| 엔티티(`Interview`, `Answer`, `Question`, `User`, `CreditLedgerEntry` 등) | NO_COVERAGE 181개의 대부분. 통합 테스트로만 검증되는 JPA 엔티티라 PIT 범위(단위 테스트)에서 보이지 않는다 | 의도된 범위 밖 |
+
+알려진 제한: Windows에서 작업 폴더 경로에 ASCII가 아닌 글자(이 저장소의 `공모전` 폴더)가 있으면 PIT 하위 JVM이 테스트 클래스를 불러오지 못해(`ClassNotFoundException`) 모든 변이가 NO_COVERAGE, 점수 0%로 나온다. `useClasspathJar`로도 해결되지 않았다. 잘못된 점수가 남지 않도록 `pitest` 작업은 이 경우 바로 실패하고, 빌드 캐시에서 결과를 복원하지 않는다(캐시 때문에 영문 경로에서 돌려도 이전의 잘못된 결과가 나온 일이 있었다). 영문 경로의 작업 폴더나 CI(Linux)에서 실행한다.
+
+### 11.3 부하와 동시성 (k6)
+
+시나리오 `load/interview-start.js`: 사용자마다 새 테스트 계정(이용권 3개)과 분석이 끝난 공고를 준비한 뒤, 모든 사용자가 같은 순간에 면접 시작을 5번씩 동시에 보낸다. 사용자마다 시작 성공은 정확히 1건(나머지는 409, 진행 중 면접은 하나), 잔액은 음수가 아니고 원장 합계와 같으며 사용(USE) 건수가 성공 수와 같은지 확인한다. 대상은 `KEEP_UP=1 scripts/e2e.sh`로 띄운 로컬 서버(가짜 LLM, PostgreSQL 컨테이너), 실행은 Docker `grafana/k6:1.0.0`.
+
+| 사용자 수 x 동시 요청 | 시작 요청 | 성공(202) | 409 | 그 외 | 이용권 불일치 | 면접 시작 p95 | 최대 |
+|------|---:|---:|---:|---:|---:|---:|---:|
+| 20 x 5 | 100 | 20 | 80 | 0 | 0 | 302ms | 357ms |
+| 50 x 5 | 250 | 50 | 200 | 0 | 0 | 625ms | 894ms |
+
+실행 뒤 DB를 직접 조회해도 지갑 105개(E2E 사용자 포함) 모두 잔액과 원장 합계가 같고, 음수 잔액과 진행 중 면접이 두 개인 사용자는 없었다. 처음 실행에서는 준비 대기(60초) 동안 E2E 설정의 짧은 액세스 토큰(5초)이 만료되어 모든 요청이 401이었다. 시나리오가 브라우저처럼 리프레시 토큰으로 갱신하도록 고쳤다(서버 결함 아님).
+
+### 11.4 남은 기록
+
+- 테스트 실행 결과와 CI 링크, 커버리지 수치는 제출 전에 정리한다 (Issue #24)

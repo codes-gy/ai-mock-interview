@@ -3,6 +3,7 @@ plugins {
     kotlin("plugin.spring") version "2.4.21"
     kotlin("plugin.jpa") version "2.4.21"
     id("org.springframework.boot") version "4.2.0"
+    id("info.solidsoft.pitest") version "1.19.0"
     jacoco
 }
 
@@ -109,3 +110,34 @@ tasks.named<org.springframework.boot.gradle.tasks.bundling.BootJar>("bootJar") {
     archiveFileName = "app.jar"
 }
 tasks.named<Jar>("jar") { enabled = false }
+
+// 변이 테스트 (PIT, docs/03-testing.md 3장, 11장). 순수 로직인 domain 패키지만 대상으로 하고 단위 테스트만 돌린다.
+// 시간이 오래 걸려 CI 필수 검사에는 넣지 않는다(수동 워크플로 mutation.yml). 실행: ./gradlew pitest
+// 결과: build/reports/pitest/index.html, mutations.xml
+pitest {
+    pitestVersion = "1.30.2"
+    junit5PluginVersion = "1.2.3"
+    targetClasses = setOf("com.mockinterview.*.domain.*")
+    targetTests = setOf("com.mockinterview.*")
+    excludedGroups = setOf("integration")
+    threads = 4
+    outputFormats = setOf("HTML", "XML")
+    timestampedReports = false
+    mutators = setOf("DEFAULTS")
+}
+
+tasks.named("pitest") {
+    // 결과가 실행 환경(경로)에 따라 달라질 수 있어 빌드 캐시에서 복원하지 않는다
+    outputs.cacheIf { false }
+    doFirst {
+        // Windows에서 프로젝트 경로에 ASCII가 아닌 글자(예: 한글 폴더 이름)가 있으면 PIT 하위 JVM이 테스트 클래스를
+        // 찾지 못해 모든 변이가 NO_COVERAGE로 나온다. 잘못된 점수를 남기지 않도록 바로 멈춘다.
+        val path = rootDir.absolutePath
+        if (System.getProperty("os.name").startsWith("Windows") && path.any { it.code > 127 }) {
+            throw GradleException(
+                "PIT는 Windows에서 ASCII가 아닌 경로($path)에서 동작하지 않습니다. " +
+                    "영문 경로에 작업 폴더를 만들어 실행하세요. 예: git worktree add C:/work/pit HEAD (docs/03-testing.md 8장)",
+            )
+        }
+    }
+}
