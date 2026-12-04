@@ -161,6 +161,16 @@ data:{"type":"STATUS_CHANGED","resourceType":"JOB_POSTING","resourceId":12,"stat
 4. 상태를 바꿨으면 같은 트랜잭션 안에서 `userEventHub.publish(...)`를 부른다(커밋 뒤 전송)
 5. `StaleJobHandler`를 구현한 빈을 만든다: `WHERE status = 'PENDING' AND requested_at < :staleBefore` 조건부 UPDATE로 `FAILED`로 바꾸고(멱등, 정확히 5분은 유지), 보상은 멱등 키로 중복을 막고, 바뀐 행마다 이벤트를 보낸다
 
+이벤트로 이어지는 작업의 복구 (Issue #53)
+
+작업 상태 행을 이벤트 처리기가 만드는 경우(예: 면접 COMPLETED 커밋 뒤 `InterviewCompleted`를 받아 평가를 만듦)에는, 처리기가 실패하거나 그 사이 서버가 재시작되면 PENDING 행조차 없어서 5단계 복구에 걸리지 않는다. 이런 경우는 "있어야 할 행이 없는 것"을 찾는 `StaleJobHandler`를 따로 둔다.
+
+| 처리기 | 대상 | 동작 |
+|--------|------|------|
+| `MissingEvaluationHandler` (`evaluation-missing`) | 끝난 지 `app.async.stale-after`(5분)를 넘긴 COMPLETED 면접 중 평가가 없는 것 (정확히 5분은 정상 처리 중으로 보고 둔다) | 평가를 PENDING으로 만들고 채점을 제출한다. 면접당 평가 유일 제약과 `ON CONFLICT DO NOTHING`이라 두 번, 동시에 돌아도 평가는 하나이고 제출도 한 번이다 |
+
+평가가 아직 없는 동안 리포트 API는 `PREPARING`을 돌려주고 화면은 "평가 준비 중"을 보여 준다. 평가가 만들어지면 `INTERVIEW_REPORT` 이벤트(`PENDING`)가 가서 화면이 다시 읽는다.
+
 주의
 
 - 작업은 제출한 스레드에서 돌리면 안 된다. 제출이 일어나는 afterCommit 시점의 스레드에는 끝난 트랜잭션이 아직 묶여 있어서, 작업의 `TransactionTemplate`이 거기에 참여하면 변경이 커밋되지 않는다(개발 기록 사례 7). 그래서 실행기가 가득 차도 `CallerRunsPolicy`를 쓰지 않고 거부한다. 거부된 작업은 PENDING으로 남았다가 복구가 `FAILED`로 바꾼다
