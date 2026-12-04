@@ -77,6 +77,7 @@ app:
     jwt-secret: ${JWT_SECRET:}
     access-token-ttl: ${ACCESS_TOKEN_TTL:15m}
     refresh-token-ttl: 14d
+    refresh-reuse-grace: 10s                # 교체된 리프레시 토큰을 여러 탭의 동시 갱신으로 받아 주는 시간
     cookie-secure: ${APP_AUTH_COOKIE_SECURE:true}
     admin-emails: ${ADMIN_EMAILS:}
   # 공용 데모 계정 (REQ-AUTH-05)
