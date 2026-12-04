@@ -281,6 +281,19 @@ PDF 추출 라이브러리로 PDFBox 3.0.8을 고른 이유: 순수 자바라 �
 - 질문 배분(`jobposting.domain.QuestionSetPolicy.pickWeakCompetencies`): 이력서 배분(경험 기반 40% 이상 올림, 부족 역량 1개 이상, REQ-RES-04)을 먼저 채우고 남은 자리에 약한 역량마다 WEAKNESS 질문을 하나씩, 약한 순서대로 넣는다. 지금 공고에 없는 역량은 넣지 않는다. 예: 5문항에 이력서가 있으면 경험 2, 부족 역량 1, 약한 역량 최대 2. 3문항이면 약한 역량 자리가 없다
 - 면접 시작의 질문 생성 작업(`InterviewQuestionGenerator`)이 `GrowthService.weakCompetencyNames`로 약한 역량을 읽어 넘긴다. 출처는 `questions.source = 'WEAKNESS'`
 
+### 3.3.7 음성 면접 (Issue #21, 프론트만)
+
+서버는 바뀌지 않는다. 답변은 지금처럼 텍스트로 보낸다.
+
+| 구성 요소 | 위치 | 역할 |
+|-----------|------|------|
+| `SpeechEngine` | `frontend/src/features/interviews/voice/speech.ts` | 음성 인식(Web Speech API, `ko-KR`)과 음성 합성을 감춘 인터페이스. 실제 구현은 마이크 권한(`getUserMedia`)을 먼저 확인한 뒤 인식을 시작한다. 테스트는 `SpeechEngineContext`로 가짜 구현을 넣는다 |
+| `useVoiceAnswer` | `voice/voice.tsx` | 확정된 인식 결과를 답변 칸에 덧붙인다. 사용자가 고친 뒤 제출한다 (REQ-VOI-01). 권한 거부(`denied`), 미지원(`unsupported`), 인식 실패(`failed`)면 텍스트 입력으로 바꾸고 이유를 알린다 (REQ-VOI-02). 실패는 다시 시도할 수 있고, 거부와 미지원은 음성 버튼을 숨긴다 |
+| `useReadAloud` | `voice/voice.tsx` | 질문이 바뀔 때 음성 합성으로 읽는다 (REQ-VOI-03). 기본은 꺼짐, 설정은 `localStorage`(`mockinterview.voice.readAloud`, 읽기와 쓰기 모두 try/catch)에 기억한다. 음성 답변을 시작하면 읽던 것을 멈춘다 |
+
+- 음성 인식을 쓸 수 있을 때 "브라우저에 따라 말한 소리가 브라우저 회사의 서버로 전송될 수 있다"는 안내를 버튼 옆에 보인다(Chrome의 Web Speech API는 음성을 Google 서버에서 인식한다)
+- 읽어 주기를 기본으로 끈 이유: 브라우저는 사용자 동작 없이 소리를 내는 것을 막을 수 있고, 처음 들어온 사용자에게 갑자기 소리가 나지 않게 한다
+
 ### 3.4 동시성과 정합성
 
 | 대상 | 방법 | 관련 요구사항 |

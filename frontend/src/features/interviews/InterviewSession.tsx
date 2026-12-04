@@ -8,6 +8,7 @@ import { toUserMessage } from "@/lib/errors";
 import { abandonInterview, ANSWER_MAX_LENGTH, countChars, type CurrentQuestion, type InterviewView, submitAnswer } from "./api";
 import { useInterview } from "./useInterview";
 import { useQuestionStream } from "./useQuestionStream";
+import { useReadAloud, useVoiceAnswer, VOICE_MESSAGES } from "./voice/voice";
 
 /** 질문 출처 표시 (REQ-RES-04). 공고 기반(JD)은 따로 표시하지 않는다 */
 const SOURCE_LABEL: Record<string, string | undefined> = { RESUME: "이력서 경험", GAP: "부족 역량" };
@@ -50,6 +51,8 @@ function SessionContent({ id }: { id: number }) {
   const live = state.kind === "ok" && state.interview.status === "IN_PROGRESS";
   const shownId = state.kind === "ok" ? (state.interview.currentQuestion?.id ?? null) : null;
   const questionStream = useQuestionStream(id, live, shownId);
+  const answering = state.kind === "ok" && state.interview.step === "ANSWERING" ? state.interview.currentQuestion : null;
+  const readAloud = useReadAloud(answering?.id ?? null, answering?.text ?? null);
 
   if (state.kind === "loading") return <p className="p-8 text-zinc-500">면접을 불러오고 있습니다…</p>;
   if (state.kind === "error") {
@@ -85,6 +88,18 @@ function SessionContent({ id }: { id: number }) {
         )}
         {interview.step === "ENDED" && <Ended interview={interview} />}
       </section>
+
+      {interview.step === "ANSWERING" && interview.currentQuestion && readAloud.supported && (
+        <div className="flex flex-wrap items-center gap-3 text-sm">
+          <label className="flex items-center gap-2">
+            <input type="checkbox" checked={readAloud.on} onChange={(e) => readAloud.toggle(e.target.checked)} />
+            질문 읽어 주기
+          </label>
+          <button type="button" onClick={readAloud.replay} className="underline">
+            질문 다시 듣기
+          </button>
+        </div>
+      )}
 
       {interview.step === "ANSWERING" && interview.currentQuestion && (
         <QuestionCard
@@ -193,6 +208,13 @@ function QuestionCard({
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const answerRef = useRef<HTMLTextAreaElement>(null);
+  // 말한 내용은 답변 칸에 덧붙이고, 사용자가 확인하고 고친 뒤 제출한다 (REQ-VOI-01)
+  const voice = useVoiceAnswer((spoken) => setText((prev) => (prev.trim() ? `${prev.trimEnd()} ${spoken}` : spoken)));
+  // 음성 답변을 쓸 수 없게 되면 텍스트 입력으로 바로 옮긴다 (REQ-VOI-02)
+  useEffect(() => {
+    if (voice.failure === "denied" || voice.failure === "failed") answerRef.current?.focus();
+  }, [voice.failure]);
   // 이 질문의 제출 키. 실패 후 다시 보내도 같은 키를 써서 서버가 한 번만 처리하게 한다 (REQ-ITV-05)
   const key = useRef<string>(crypto.randomUUID());
   const remaining = useCountdown(question.remainingMillis);
@@ -251,7 +273,9 @@ function QuestionCard({
         <label htmlFor={ids.answer} className="font-medium">
           답변
         </label>
+        <VoicePanel voice={voice} disabled={pending} />
         <textarea
+          ref={answerRef}
           id={ids.answer}
           rows={8}
           value={text}
@@ -287,6 +311,48 @@ function QuestionCard({
         </div>
       </form>
     </section>
+  );
+}
+
+/** 음성 답변 버튼과 안내 (REQ-VOI-01, 02) */
+function VoicePanel({ voice, disabled }: { voice: ReturnType<typeof useVoiceAnswer>; disabled: boolean }) {
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex flex-wrap items-center gap-2">
+        {voice.available && !voice.listening && (
+          <button
+            type="button"
+            onClick={voice.start}
+            disabled={disabled}
+            className="rounded-lg border border-zinc-300 px-3 py-1.5 text-sm disabled:opacity-60 dark:border-zinc-700"
+          >
+            {voice.failure === "failed" ? "음성으로 다시 시도" : "음성으로 답하기"}
+          </button>
+        )}
+        {voice.listening && (
+          <button type="button" onClick={voice.stop} className="rounded-lg bg-red-700 px-3 py-1.5 text-sm font-semibold text-white">
+            멈추기
+          </button>
+        )}
+      </div>
+      {voice.available && <p className="text-xs text-zinc-500">{VOICE_MESSAGES.privacy}</p>}
+      {voice.listening && (
+        <p role="status" className="text-sm text-zinc-600 dark:text-zinc-400">
+          {VOICE_MESSAGES.listening}
+        </p>
+      )}
+      {voice.listening && voice.interim && (
+        <p aria-label="인식 중인 말" className="text-sm italic text-zinc-500">
+          {voice.interim}
+        </p>
+      )}
+      {voice.failure === "unsupported" && <p className="text-sm text-zinc-500">{VOICE_MESSAGES.unsupported}</p>}
+      {(voice.failure === "denied" || voice.failure === "failed") && (
+        <p role="alert" className="text-sm text-amber-800 dark:text-amber-300">
+          {VOICE_MESSAGES[voice.failure]}
+        </p>
+      )}
+    </div>
   );
 }
 
