@@ -291,6 +291,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/interviews/{id}/share-links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 이 면접의 공유 링크 목록 (상태, 만료 시각, 열람 횟수, 마지막 열람 시각, REQ-SHR-04) */
+        get: operations["list_3"];
+        put?: never;
+        /**
+         * 리포트 공유 링크 만들기 (REQ-SHR-01). 토큰은 이 응답에서만 볼 수 있다
+         * @description 평가가 끝난 내 면접만. 기간은 1, 7, 30일(기본 7일), 그 외 400. 남의 면접 404, 평가 전 409
+         */
+        post: operations["create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/job-postings": {
         parameters: {
             query?: never;
@@ -385,6 +406,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/public/reports/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 공유 리포트 열람 (비로그인, REQ-SHR-02). 마스킹된 리포트만
+         * @description 없는 토큰 404, 만료(만료 시각 정각부터)나 취소 410
+         */
+        get: operations["open"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/resumes": {
         parameters: {
             query?: never;
@@ -473,6 +514,23 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/share-links/{linkId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** 공유 링크 취소 (REQ-SHR-03). 취소한 뒤 그 링크는 410 */
+        delete: operations["revoke"];
         options?: never;
         head?: never;
         patch?: never;
@@ -576,6 +634,19 @@ export interface components {
             name: string;
             /** Format: int32 */
             weight: number;
+        };
+        CreateShareLinkRequest: {
+            /**
+             * Format: int32
+             * @description 공유 기간 일수. 1, 7, 30 중 하나이고 기본 7. 그 외는 400
+             * @example 7
+             */
+            expiresInDays?: number | null;
+        };
+        CreatedShareLink: {
+            link: components["schemas"]["ShareLinkView"];
+            path: string;
+            token: string;
         };
         CreditLedgerResponse: {
             /** Format: int32 */
@@ -756,6 +827,20 @@ export interface components {
             /** @enum {string} */
             role: "USER" | "ADMIN";
         };
+        PublicReportView: {
+            answerMetrics?: components["schemas"]["AnswerMetricsSummaryView"] | null;
+            competencyScores: components["schemas"]["CompetencyScoreView"][];
+            /** Format: date-time */
+            evaluatedAt?: string | null;
+            /** Format: date-time */
+            expiresAt: string;
+            /** @enum {string|null} */
+            grade?: "S" | "A" | "B" | "C" | "D" | null;
+            questions: components["schemas"]["QuestionFeedbackView"][];
+            strengths: string[];
+            totalScore?: number | null;
+            weaknesses: string[];
+        };
         PurchaseRequest: {
             /**
              * Format: int32
@@ -897,6 +982,22 @@ export interface components {
             text?: string | null;
             /** @description 제목 (선택). 없으면 파일 이름이나 본문 첫 줄 */
             title?: string | null;
+        };
+        ShareLinkView: {
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            expiresAt: string;
+            /** Format: int64 */
+            id: number;
+            /** Format: date-time */
+            lastViewedAt?: string | null;
+            /** Format: date-time */
+            revokedAt?: string | null;
+            /** @enum {string} */
+            state: "ACTIVE" | "EXPIRED" | "REVOKED";
+            /** Format: int32 */
+            viewCount: number;
         };
         SignupRequest: {
             email: string;
@@ -1361,6 +1462,54 @@ export interface operations {
             };
         };
     };
+    list_3: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ShareLinkView"][];
+                };
+            };
+        };
+    };
+    create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["CreateShareLinkRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CreatedShareLink"];
+                };
+            };
+        };
+    };
     list_1: {
         parameters: {
             query?: never;
@@ -1525,6 +1674,28 @@ export interface operations {
             };
         };
     };
+    open: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PublicReportView"];
+                };
+            };
+        };
+    };
     list: {
         parameters: {
             query?: never;
@@ -1678,6 +1849,28 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["GapAnalysisView"];
+                };
+            };
+        };
+    };
+    revoke: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                linkId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ShareLinkView"];
                 };
             };
         };

@@ -6,6 +6,7 @@ import { useLayoutEffect, useState } from "react";
 import { RequireAuth } from "@/features/auth/RequireAuth";
 import { toUserMessage } from "@/lib/errors";
 import { type AnswerMetrics, type MetricsSummary, type QuestionFeedback, type Report, retryReport } from "./api";
+import { ShareLinks } from "./ShareLinks";
 import { useReport } from "./useReport";
 
 export const REPORT_MESSAGES = {
@@ -76,7 +77,12 @@ function ReportContent({ id }: { id: number }) {
         {report.status === "EVAL_FAILED" && <Failed id={id} report={report} onRetried={reload} />}
       </section>
 
-      {report.status === "EVALUATED" && <Evaluated report={report} />}
+      {report.status === "EVALUATED" && (
+        <>
+          <ShareLinks interviewId={id} />
+          <ReportBody report={report} />
+        </>
+      )}
     </main>
   );
 }
@@ -124,7 +130,11 @@ function Failed({ id, report, onRetried }: { id: number; report: Report; onRetri
   );
 }
 
-function Evaluated({ report }: { report: Report }) {
+/** 리포트 본문에 필요한 값. 작성자 리포트와 공유 리포트(#18)가 같은 모양이다 */
+export type ReportBodyData = Pick<Report, "grade" | "totalScore" | "competencyScores" | "strengths" | "weaknesses" | "questions" | "answerMetrics">;
+
+/** 총점, 등급, 역량별 점수, 강점과 약점, 질문별 피드백, 답변 분석 (공유 화면도 쓴다) */
+export function ReportBody({ report }: { report: ReportBodyData }) {
   return (
     <>
       <section aria-label="총점" className="flex items-end gap-4 rounded-xl border border-zinc-200 p-6 dark:border-zinc-800">
