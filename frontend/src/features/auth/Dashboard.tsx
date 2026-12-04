@@ -1,9 +1,10 @@
 "use client";
 
+import Link from "next/link";
 import { LogoutButton } from "./LogoutButton";
 import { RequireAuth } from "./RequireAuth";
 
-/** 로그인 후 첫 화면. 면접·이용권 정보는 각 모듈 Issue에서 채운다. */
+/** 로그인 후 첫 화면. 면접 정보는 면접 Issue에서 채운다. */
 export function Dashboard() {
   return (
     <RequireAuth>
@@ -11,7 +12,15 @@ export function Dashboard() {
         <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-4 py-16">
           <header className="flex items-center justify-between gap-4">
             <h1 className="text-2xl font-bold">대시보드</h1>
-            <LogoutButton />
+            <div className="flex items-center gap-3">
+              <Link
+                href="/credits"
+                className="rounded-lg bg-zinc-100 px-3 py-1.5 text-sm font-medium hover:bg-zinc-200 dark:bg-zinc-900 dark:hover:bg-zinc-800"
+              >
+                이용권 {me.creditBalance}개
+              </Link>
+              <LogoutButton />
+            </div>
           </header>
           <section aria-label="내 정보" className="rounded-xl border border-zinc-200 p-4 dark:border-zinc-800">
             <p>

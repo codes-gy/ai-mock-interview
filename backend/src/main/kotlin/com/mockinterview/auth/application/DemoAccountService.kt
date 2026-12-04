@@ -8,6 +8,7 @@ import com.mockinterview.common.error.ErrorCode
 import org.slf4j.LoggerFactory
 import org.springframework.boot.ApplicationArguments
 import org.springframework.boot.ApplicationRunner
+import org.springframework.context.ApplicationEventPublisher
 import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.stereotype.Component
 import org.springframework.stereotype.Service
@@ -24,6 +25,7 @@ class DemoAccountService(
     private val passwordEncoder: PasswordEncoder,
     private val tokens: TokenService,
     private val clock: Clock,
+    private val events: ApplicationEventPublisher,
 ) {
     private val email get() = EmailPolicy.normalize(props.email)
 
@@ -40,8 +42,11 @@ class DemoAccountService(
         users.findByEmail(email)?.let { return checkDemo(it) }
         // 비밀번호 로그인은 막혀 있으므로(AuthService.login) 아무도 모르는 무작위 값의 해시를 둔다
         val unusable = Base64.getEncoder().encodeToString(ByteArray(32).also(SecureRandom()::nextBytes))
-        users.insertDemoIfAbsent(email, requireNotNull(passwordEncoder.encode(unusable)), clock.instant())
-        return checkDemo(requireNotNull(users.findByEmail(email)))
+        val created = users.insertDemoIfAbsent(email, requireNotNull(passwordEncoder.encode(unusable)), clock.instant()) == 1
+        val user = checkDemo(requireNotNull(users.findByEmail(email)))
+        // 이번 호출이 만든 경우에만 발행한다. 데모 계정도 일반 계정과 똑같이 가입 지급을 받는다
+        if (created) events.publishEvent(UserRegistered(user.id))
+        return user
     }
 
     private fun checkDemo(user: User): User {

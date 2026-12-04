@@ -3,6 +3,7 @@ package com.mockinterview.auth.api
 import com.fasterxml.jackson.annotation.JsonProperty
 import com.mockinterview.auth.application.AuthResult
 import com.mockinterview.auth.application.AuthService
+import com.mockinterview.auth.application.CreditBalanceReader
 import com.mockinterview.auth.application.CurrentUser
 import com.mockinterview.auth.application.DemoAccountService
 import com.mockinterview.auth.application.TokenService
@@ -48,9 +49,12 @@ data class MeResponse(
     @get:JsonProperty("isDemo")
     @param:JsonProperty("isDemo")
     val isDemo: Boolean,
+    /** 남은 이용권 (REQ-CRD-01) */
+    val creditBalance: Int,
 ) {
     companion object {
-        fun of(user: User) = MeResponse(id = user.id, email = user.email, role = user.role, isDemo = user.isDemo)
+        fun of(user: User, creditBalance: Int) =
+            MeResponse(id = user.id, email = user.email, role = user.role, isDemo = user.isDemo, creditBalance = creditBalance)
     }
 }
 
@@ -61,6 +65,7 @@ class AuthController(
     private val tokens: TokenService,
     private val demo: DemoAccountService,
     private val cookies: AuthCookies,
+    private val credits: CreditBalanceReader,
 ) {
     @Operation(summary = "가입 (REQ-AUTH-01). 성공하면 로그인 쿠키를 설정한다")
     @PostMapping("/signup")
@@ -100,16 +105,17 @@ class AuthController(
 
     private fun respond(result: AuthResult, response: HttpServletResponse): MeResponse {
         cookies.write(response, result.tokens)
-        return MeResponse.of(result.user)
+        return MeResponse.of(result.user, credits.balanceOf(result.user.id))
     }
 }
 
 @RestController
 @RequestMapping("/api/me")
-class MeController(private val auth: AuthService) {
+class MeController(private val auth: AuthService, private val credits: CreditBalanceReader) {
     @Operation(summary = "내 정보 (REQ-AUTH-02)")
     @GetMapping
-    fun me(@AuthenticationPrincipal user: CurrentUser): MeResponse = MeResponse.of(auth.me(user.id))
+    fun me(@AuthenticationPrincipal user: CurrentUser): MeResponse =
+        MeResponse.of(auth.me(user.id), credits.balanceOf(user.id))
 }
 
 data class AdminPingResponse(val status: String)

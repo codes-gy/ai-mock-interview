@@ -7,6 +7,7 @@ import com.mockinterview.auth.domain.User
 import com.mockinterview.auth.infra.UserRepository
 import com.mockinterview.common.error.BusinessException
 import com.mockinterview.common.error.ErrorCode
+import org.springframework.context.ApplicationEventPublisher
 import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.stereotype.Service
@@ -21,6 +22,7 @@ class AuthService(
     private val props: AuthProperties,
     private val demo: DemoProperties,
     private val clock: Clock,
+    private val events: ApplicationEventPublisher,
 ) {
     /** 계정이 없을 때도 같은 시간이 걸리도록 비교에 쓰는 해시 (계정 존재 여부를 응답 시간으로 노출하지 않음) */
     private val dummyHash: String by lazy { requireNotNull(passwordEncoder.encode("timing-equalizer-password")) }
@@ -46,6 +48,7 @@ class AuthService(
         } catch (e: DataIntegrityViolationException) {
             throw duplicate() // 동시에 같은 이메일로 가입한 경우
         }
+        events.publishEvent(UserRegistered(user.id)) // 같은 트랜잭션에서 이용권 지급 (REQ-AUTH-01)
         return AuthResult(user, tokens.issueFor(user))
     }
 
