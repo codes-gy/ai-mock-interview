@@ -166,6 +166,10 @@ test('[S1] 가입부터 리포트 확인까지', ...)
 |------|---:|---:|---:|---:|---:|
 | 보강 전 | 277 | 65 | 182 | 52.9% | 81.0% |
 | 보강 후 | 286 | 57 | 181 | 54.6% | 83.4% |
+| #50 보강 전 (main `82e4ce1`, 변이 783개) | 391 | 102 | 290 | 49.9% | 79.3% |
+| #50 보강 후 | 400 | 96 | 287 | 51.1% | 80.6% |
+
+변이 수가 524개에서 783개로 는 것은 그 사이 평가(`ScoreCalculator`, `Evaluation`), 답변 분석(`AnswerAnalyzer`), 면접 엔티티 같은 domain 코드가 늘었기 때문이다. #50 측정은 CI의 mutation 워크플로로 했다(보강 전 [47315854972](https://github.com/codes-gy/ai-mock-interview/actions/runs/47315854972), 보강 후 [47316901026](https://github.com/codes-gy/ai-mock-interview/actions/runs/47316901026)). 제거 수에는 시간 초과(TIMED_OUT) 1개를 포함한다.
 
 살아남은 변이 분석
 
@@ -174,7 +178,7 @@ test('[S1] 가입부터 리포트 확인까지', ...)
 | `PiiMasker.maskName` 한글 이름 판정(`'가'..'힣'`) | 경계와 조건 제거 변이 5개가 살아남음. 이름이 다른 한글 단어 속에 있을 때 가리지 않는다는 테스트가 없었다 | 테스트 보강: "고민수" 속 "민수", '가'로 시작하는 이름. PiiMasker 44%에서 69% |
 | `InjectionDetector.sentenceAround` | 문장 시작을 앞으로 찾는 반복과 줄 끝 공백 처리 변이가 살아남음. 공격이 문장 맨 앞에 있는 경우만 테스트했다 | 테스트 보강: 문장 중간에서 시작한 공격, 줄바꿈 앞 공백. InjectionDetector 67%에서 74% |
 | `OutputGuardRules.scoreViolation` | 8개 생존. 대부분 `all {}`, `count {}`처럼 인라인된 표준 라이브러리 코드와 빈 목록 조기 반환(결과가 같음) | 동등 변이. 보강하지 않음 |
-| `InterviewRules` | 13개 생존. 대부분 Kotlin 널 검사 호출 제거(동등 변이)와 생성자의 설정 값 검증 경계, `answerLengthMessage` 문구 | interview 패키지라 이번에는 보고만 한다 (설정 값 경계 테스트 보강 후보) |
+| `InterviewRules` | 생존 13개와 테스트 없음 3개. 생성자의 설정 값 검증 경계와 조건 제거 5개, `answerLengthMessage` 문구 1개, 아무도 읽지 않던 정책 값 getter 3개, Kotlin 널 검사 호출 제거 7개 | #50에서 보강: 꼬리 질문 상한 0 허용과 -1 거부, 답변 최대 길이 1 허용과 0 거부, 하루 상한 1 허용과 0 거부, 안내 문구에 정책 값이 들어가는지, 기본 정책 값이 기획서 7장과 같은지(`InterviewPropertiesTest`). 9개를 잡았고 남은 7개는 Java 메서드(`Instant.plus`, `ZonedDateTime` 등) 반환값에 Kotlin이 넣는 널 검사를 지우는 동등 변이다 |
 | `PiiMasker.maskAll` 반복 횟수 | 반복을 한 번 더 돌거나 덜 돌아도 결과가 같음 | 동등 변이 |
 | 엔티티(`Interview`, `Answer`, `Question`, `User`, `CreditLedgerEntry` 등) | NO_COVERAGE 181개의 대부분. 통합 테스트로만 검증되는 JPA 엔티티라 PIT 범위(단위 테스트)에서 보이지 않는다 | 의도된 범위 밖 |
 
