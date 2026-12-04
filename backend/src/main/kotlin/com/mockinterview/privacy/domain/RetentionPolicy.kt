@@ -17,7 +17,7 @@ object RetentionPolicy {
 
     fun isOriginalExpired(uploadedAt: Instant, now: Instant): Boolean {
         if (now.isBefore(uploadedAt)) return false
-        return Duration.between(uploadedAt, now).toDays() > LAST_RETAINED_DAY
+        return Duration.between(uploadedAt, now).toDays() >= LAST_RETAINED_DAY
     }
 
     /**
