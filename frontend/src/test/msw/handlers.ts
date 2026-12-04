@@ -9,7 +9,7 @@ export const handlers = [
 ];
 
 /** 테스트용 로그인 사용자 (형식만 맞춘 가짜 값) */
-export const TEST_ME = { id: 1, email: "user@example.com", role: "USER", isDemo: false } as const;
+export const TEST_ME = { id: 1, email: "user@example.com", role: "USER", isDemo: false, creditBalance: 3 } as const;
 
 /** Problem Details 오류 응답을 만든다. */
 export function problem(status: number, code: string, detail = "") {

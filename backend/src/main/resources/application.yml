@@ -72,3 +72,7 @@ app:
   demo:
     enabled: ${DEMO_ACCOUNT_ENABLED:false}
     email: demo@mock-interview.app
+  # 이용권 정책 값 (기획서 7장, REQ-AUTH-01, REQ-CRD-03)
+  credit:
+    signup-grant: 3       # 가입 시 무료 이용권
+    interview-cost: 1     # 면접 1회 차감

@@ -106,6 +106,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/credits/ledger": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 이용권 잔액과 원장 내역 (REQ-CRD-05). 내역은 시간순 */
+        get: operations["ledger"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/me": {
         parameters: {
             query?: never;
@@ -146,11 +163,32 @@ export interface components {
         AdminPingResponse: {
             status: string;
         };
+        CreditLedgerResponse: {
+            /** Format: int32 */
+            balance: number;
+            entries: components["schemas"]["LedgerEntryResponse"][];
+        };
+        LedgerEntryResponse: {
+            /** Format: int32 */
+            amount: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            interviewId?: number | null;
+            /** @enum {string|null} */
+            reason?: "SYSTEM_FAILURE" | "ABANDONED_WITHOUT_ANSWER" | "EXPIRED_WITHOUT_ANSWER" | null;
+            /** @enum {string} */
+            type: "GRANT" | "PURCHASE" | "USE" | "REFUND";
+        };
         LoginRequest: {
             email: string;
             password: string;
         };
         MeResponse: {
+            /** Format: int32 */
+            creditBalance: number;
             email: string;
             /** Format: int64 */
             id: number;
@@ -299,6 +337,26 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["MeResponse"];
+                };
+            };
+        };
+    };
+    ledger: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CreditLedgerResponse"];
                 };
             };
         };

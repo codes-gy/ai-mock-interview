@@ -136,6 +136,16 @@
 |------|------|---------------|
 | 이용권 차감 | 사용자별 지갑 행을 `SELECT … FOR UPDATE`로 잠근 뒤 잔액 확인과 원장 기록을 한 트랜잭션에서 처리 | REQ-CRD-03 |
 | 충전·환불 중복 | 원장의 `idempotency_key` 유일 제약 | REQ-CRD-02, 04 |
+
+이용권 모듈이 다른 모듈에 제공하는 API (`credit.application.CreditService`, Issue #7)
+
+| 메서드 | 동작 |
+|--------|------|
+| `deductForInterview(userId, interviewId)` | 1개 차감(`app.credit.interview-cost`). 잔액 부족이면 `CREDIT_INSUFFICIENT`(402). 같은 면접으로 다시 부르면 `ALREADY_DEDUCTED`(차감 없음). 면접 생성과 같은 트랜잭션에서 부른다 |
+| `refundForInterview(userId, interviewId, reason)` | 그 면접으로 차감한 만큼 환불. 면접당 최대 1회, 멱등(`REFUNDED` / `ALREADY_REFUNDED` / `NOT_DEDUCTED`). 환불할지(시스템 실패는 환불, 포기와 만료는 답변 0개일 때만)는 면접 모듈이 판단한다 |
+| `balance(userId)`, `ledger(userId)` | 잔액(지갑 없으면 0), 시간순 원장 |
+
+가입 지급은 `auth`가 가입과 데모 계정 생성 트랜잭션에서 `UserRegistered` 이벤트를 발행하고 `credit`이 같은 트랜잭션에서 받아 처리한다(지급 실패 시 가입 롤백). `/api/me`의 잔액은 `auth`의 포트 `CreditBalanceReader`를 `credit`이 구현해 채운다(credit이 auth에 의존하고 그 반대는 없다).
 | 진행 중 면접 1개 제한 | 사용자당 `IN_PROGRESS` 면접에 대한 부분 유일 인덱스 | REQ-ITV-01 |
 | 답변 중복 제출 | 질문별 답변 유일 제약 + 멱등 키 | REQ-ITV-05 |
 | 상태 전이 | 엔티티의 낙관적 잠금(`@Version`) + 상태 머신에 정의된 전이만 허용 | REQ-ITV-08 |
@@ -190,8 +200,8 @@
 |--------|-----------|-------------|
 | `users` | id, email, password_hash, name, role, is_demo, job_role, years, created_at, deleted_at | email 유일(소문자 정규화) |
 | `refresh_tokens` | id, user_id, family_id, token_hash, created_at, expires_at, replaced_at, revoked_at | token_hash 유일, 원문은 저장 안 함 |
-| `credit_wallets` | user_id, balance | 사용자당 1행, 차감 시 잠금 대상 |
-| `credit_ledger` | id, user_id, type, amount, interview_id, idempotency_key, created_at | idempotency_key 유일, 추가만 가능 |
+| `credit_wallets` | user_id, balance, updated_at | 사용자당 1행, 차감, 환불, 지급 시 잠금 대상, `balance >= 0` |
+| `credit_ledger` | id, user_id, type, amount, interview_id, reason, idempotency_key, created_at | idempotency_key 유일(`signup-grant:<userId>`, `interview-use:<interviewId>`, `interview-refund:<interviewId>`), 추가만 가능, USE는 음수. user_id는 탈퇴 시 NULL(익명화) |
 | `job_postings` | id, user_id, raw_text, created_at | |
 | `competencies` | id, job_posting_id, name, description, weight | |
 | `resumes` | id, user_id, original_file(bytea), original_text, masked_text, uploaded_at, purged_at | 원본 컬럼은 파기 시 NULL |

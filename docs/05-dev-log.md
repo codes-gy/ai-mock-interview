@@ -56,6 +56,14 @@
 - 일부러 `domain` 패키지에 `@Component`와 `Instant.now()`를 쓰는 클래스를 넣고 `./gradlew test` 실행
 - 결과: `ArchitectureTest`의 두 규칙(Spring 의존 금지, `now()` 직접 호출 금지)이 실패 → 클래스 제거 후 다시 통과
 
+### 결함 주입 FI-1: 이용권 차감에서 행 잠금 제거
+- Issue: #7
+- 주입: `CreditWalletRepository.findByUserIdForUpdate`의 `@Lock(PESSIMISTIC_WRITE)`를 지움 (지갑 행을 잠그지 않고 읽음)
+- 결과: `REQ-CRD-03 잔액 1개에서 동시에 면접 시작 2건을 요청하면 정확히 1건만 성공하고 1건은 402다`가 `expected:<1> but was:<2>`로 실패. 두 요청이 모두 잔액 1을 읽고 둘 다 차감에 성공했다(갱신 손실). 나머지 11개는 통과
+- 같은 주입에서 `REQ-CRD-04 같은 면접에 환불 2건이 동시에 와도 1건만 반영된다`는 통과: 환불 중복은 행 잠금이 아니라 원장 `idempotency_key` 유일 제약(`ON CONFLICT DO NOTHING`)이 막기 때문. 방어가 두 겹임을 확인
+- 경합이 우연히 비켜 가지 않도록 동시성 테스트는 사용자를 바꿔 10회 반복한다
+- 되돌린 뒤 12개 모두 통과
+
 <!--
 ### 사례 N: [실제 결함 | 결함 주입 FI-n] 제목
 - Issue: # / PR: #

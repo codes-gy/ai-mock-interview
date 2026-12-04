@@ -12,6 +12,75 @@
         ],
         "type": "object"
       },
+      "CreditLedgerResponse": {
+        "properties": {
+          "balance": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/LedgerEntryResponse"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "balance",
+          "entries"
+        ],
+        "type": "object"
+      },
+      "LedgerEntryResponse": {
+        "properties": {
+          "amount": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "interviewId": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "reason": {
+            "enum": [
+              "SYSTEM_FAILURE",
+              "ABANDONED_WITHOUT_ANSWER",
+              "EXPIRED_WITHOUT_ANSWER"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "type": {
+            "enum": [
+              "GRANT",
+              "PURCHASE",
+              "USE",
+              "REFUND"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount",
+          "createdAt",
+          "id",
+          "type"
+        ],
+        "type": "object"
+      },
       "LoginRequest": {
         "properties": {
           "email": {
@@ -31,6 +100,10 @@
       },
       "MeResponse": {
         "properties": {
+          "creditBalance": {
+            "format": "int32",
+            "type": "integer"
+          },
           "email": {
             "type": "string"
           },
@@ -50,6 +123,7 @@
           }
         },
         "required": [
+          "creditBalance",
           "email",
           "id",
           "isDemo",
@@ -249,6 +323,27 @@
         "summary": "가입 (REQ-AUTH-01). 성공하면 로그인 쿠키를 설정한다",
         "tags": [
           "auth-controller"
+        ]
+      }
+    },
+    "/api/credits/ledger": {
+      "get": {
+        "operationId": "ledger",
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreditLedgerResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "이용권 잔액과 원장 내역 (REQ-CRD-05). 내역은 시간순",
+        "tags": [
+          "credit-controller"
         ]
       }
     },
