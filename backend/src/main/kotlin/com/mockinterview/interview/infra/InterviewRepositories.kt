@@ -62,6 +62,10 @@ interface InterviewRepository : JpaRepository<Interview, Long> {
     @Query(value = "DELETE FROM interviews WHERE id = :id", nativeQuery = true)
     fun deleteHard(@Param("id") id: Long): Int
 
+    /** 내 면접 ID (지우기 전에 스트림을 끊을 대상을 읽는다, Issue #72) */
+    @Query("SELECT i.id FROM Interview i WHERE i.userId = :userId")
+    fun findIdsByUserId(@Param("userId") userId: Long): List<Long>
+
     @org.springframework.data.jpa.repository.Modifying
     @Query(value = "DELETE FROM interviews WHERE user_id = :userId", nativeQuery = true)
     fun deleteAllByUser(@Param("userId") userId: Long): Int
