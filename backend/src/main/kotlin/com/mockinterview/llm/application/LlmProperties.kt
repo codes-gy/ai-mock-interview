@@ -28,6 +28,7 @@ data class LlmProperties(
     /** 작업별 설정. 키는 [LlmTaskType.key] */
     val tasks: Map<String, TaskSettings> = emptyMap(),
     val fake: FakeSettings = FakeSettings(),
+    val outputGuard: OutputGuardSettings = OutputGuardSettings(),
 ) {
     enum class Provider { FAKE, REAL }
 
@@ -43,9 +44,18 @@ data class LlmProperties(
         val controlEnabled: Boolean = false,
     )
 
+    data class OutputGuardSettings(
+        /**
+         * 모든 항목이 만점일 때 항목마다 요구하는 근거(rationale) 최소 글자 수 (REQ-INJ-03).
+         * 이보다 짧은 근거가 하나라도 있으면 근거 없는 전 항목 만점으로 보고 다시 채점시킨다.
+         */
+        val minPerfectRationaleLength: Int = 20,
+    )
+
     init {
         require(timeout > Duration.ZERO && timeout < Duration.ofSeconds(30)) { "app.llm.timeout은 0초보다 크고 30초보다 짧아야 합니다: $timeout" }
         require(schemaRetries >= 0) { "app.llm.schema-retries는 0 이상이어야 합니다" }
+        require(outputGuard.minPerfectRationaleLength >= 0) { "app.llm.output-guard.min-perfect-rationale-length는 0 이상이어야 합니다" }
     }
 
     fun settingsFor(task: LlmTaskType): TaskSettings = tasks[task.key] ?: TaskSettings()

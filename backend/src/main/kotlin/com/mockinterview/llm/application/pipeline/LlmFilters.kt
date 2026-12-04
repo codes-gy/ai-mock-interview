@@ -1,8 +1,15 @@
 package com.mockinterview.llm.application.pipeline
 
+import com.mockinterview.llm.application.InjectionGuard
 import com.mockinterview.llm.application.LlmCallContext
+import com.mockinterview.llm.application.LlmProperties
+import com.mockinterview.llm.application.task.AnswerScoringOutput
+import com.mockinterview.llm.application.task.AnswerScoringTask
 import com.mockinterview.llm.application.task.LlmDataSegment
 import com.mockinterview.llm.application.task.LlmTaskType
+import com.mockinterview.llm.application.task.PromptBuilder
+import com.mockinterview.llm.domain.OutputGuardRules
+import com.mockinterview.llm.domain.ScoredItem
 import com.mockinterview.privacy.application.PiiMaskingService
 import org.springframework.core.Ordered
 import org.springframework.stereotype.Component
@@ -16,7 +23,7 @@ interface LlmInputFilter : Ordered {
 }
 
 /**
- * 스키마 검증을 통과한 출력을 검사하는 단계 (3.3절 6단계). 거부하면 게이트웨이가 1회 다시 요청한다.
+ * 스키마 검증을 통과한 출력을 검사하는 단계 (3.3절 6단계). 거부하면 게이트웨이가 스키마 실패와 같은 횟수만큼 다시 요청한다.
  * 게이트웨이는 [getOrder] 오름차순으로 모두 적용한다.
  */
 interface LlmOutputFilter : Ordered {
@@ -47,20 +54,39 @@ class PiiMaskingInputFilter(private val masking: PiiMaskingService) : LlmInputFi
 }
 
 /**
- * 2단계 인젝션 방어 자리 (REQ-INJ-02). **Issue #6에서 구현한다.** 지금은 그대로 통과시킨다.
+ * 2단계 인젝션 방어 (REQ-INJ-02). 마스킹이 끝난 데이터 영역에서 공격 문장을 [InjectionGuard]로 무력화하고
+ * 탐지 기록(`injection_events`)을 남긴다. 영역 이름과 순서는 바꾸지 않는다.
  */
 @Component
-class InjectionGuardInputFilter : LlmInputFilter {
+class InjectionGuardInputFilter(private val guard: InjectionGuard) : LlmInputFilter {
     override fun getOrder() = LlmFilterOrder.INJECTION_GUARD
-    override fun filter(task: LlmTaskType, data: List<LlmDataSegment>, context: LlmCallContext) = data
+    override fun filter(task: LlmTaskType, data: List<LlmDataSegment>, context: LlmCallContext): List<LlmDataSegment> =
+        data.map { it.copy(text = guard.neutralize(it.name, it.text, context)) }
 }
 
 /**
- * 6단계 출력 검사 자리 (REQ-INJ-03 전 항목 만점, REQ-INJ-04 시스템 프롬프트 표식 유출). **Issue #6에서 구현한다.**
- * 지금은 모두 받아들인다.
+ * 6단계 출력 검사 (REQ-INJ-03, 04). 규칙은 [OutputGuardRules]에 있다.
+ * - 모든 작업: 출력에 [PromptBuilder.SYSTEM_PROMPT_MARKER]가 있으면 폐기한다
+ * - 채점: 점수가 범위를 벗어나거나 근거 없이 모든 항목이 만점이면 거부한다
+ *
+ * 거부하면 게이트웨이가 스키마 실패와 같은 횟수([LlmProperties.schemaRetries])만큼 다시 요청한다.
  */
 @Component
-class OutputGuardFilter : LlmOutputFilter {
+class OutputGuardFilter(private val properties: LlmProperties) : LlmOutputFilter {
     override fun getOrder() = LlmFilterOrder.OUTPUT_GUARD
-    override fun inspect(task: LlmTaskType, output: Any, rawText: String, context: LlmCallContext) = OutputVerdict.Accept
+    override fun inspect(task: LlmTaskType, output: Any, rawText: String, context: LlmCallContext): OutputVerdict {
+        if (OutputGuardRules.leaksSystemPrompt(rawText, PromptBuilder.SYSTEM_PROMPT_MARKER)) {
+            return OutputVerdict.Reject("시스템 프롬프트 표식이 출력에 포함되었습니다")
+        }
+        if (output is AnswerScoringOutput) {
+            val violation = OutputGuardRules.scoreViolation(
+                output.scores.map { ScoredItem(it.score, it.rationale) },
+                minScore = AnswerScoringTask.MIN_SCORE,
+                maxScore = AnswerScoringTask.MAX_SCORE,
+                minRationaleLength = properties.outputGuard.minPerfectRationaleLength,
+            )
+            if (violation != null) return OutputVerdict.Reject(violation)
+        }
+        return OutputVerdict.Accept
+    }
 }
