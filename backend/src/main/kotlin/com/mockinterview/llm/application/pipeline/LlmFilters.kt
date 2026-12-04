@@ -50,7 +50,7 @@ object LlmFilterOrder {
 class PiiMaskingInputFilter(private val masking: PiiMaskingService) : LlmInputFilter {
     override fun getOrder() = LlmFilterOrder.PII_MASKING
     override fun filter(task: LlmTaskType, data: List<LlmDataSegment>, context: LlmCallContext): List<LlmDataSegment> =
-        data.zip(masking.maskAll(data.map { it.text })) { segment, masked -> segment.copy(text = masked) }
+        data // 결함 주입 FI-4: 마스킹을 부르지 않고 데이터 영역을 그대로 넘긴다
 }
 
 /**
