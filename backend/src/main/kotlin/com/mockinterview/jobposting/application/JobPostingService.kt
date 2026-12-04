@@ -25,6 +25,9 @@ data class RegisterJobPostingCommand(val rawText: String, val jobRole: String?, 
  */
 data class InjectionWarningView(val blockedCount: Int)
 
+/** 다른 모듈(이력서의 부족 역량 분석, REQ-RES-03)에 넘기는 공고 역량 */
+data class PostingCompetency(val id: Long, val name: String, val description: String)
+
 /** 등록과 재분석 요청의 응답 (202 Accepted) */
 data class JobPostingAccepted(
     val id: Long,
@@ -154,6 +157,16 @@ class JobPostingService(
      * 삭제. 면접에 쓴 공고는 목록에서만 숨기고(soft delete) 면접과 리포트에서는 계속 보이게 한다.
      * 면접에 쓰지 않은 공고는 역량과 함께 지운다. 회원 탈퇴와 데이터 삭제(#17)는 모두 지운다.
      */
+    /** 역량 분석이 끝난 내 공고의 역량. 남의 공고나 없는 공고는 404, 분석이 끝나지 않았으면 409 */
+    @Transactional(readOnly = true)
+    fun competenciesForAnalysis(user: CurrentUser, id: Long): List<PostingCompetency> {
+        val posting = postings.findByIdOrNull(id).ownedBy(user) { it.userId }
+        if (posting.analysisStatus != AnalysisStatus.DONE) {
+            throw BusinessException(ErrorCode.INVALID_STATE, "역량 분석이 끝난 공고로만 비교할 수 있습니다")
+        }
+        return posting.competencies.map { PostingCompetency(it.id, it.name, it.description) }
+    }
+
     @Transactional
     fun delete(user: CurrentUser, id: Long) {
         val posting = postings.findByIdForUpdate(id).active().ownedBy(user) { it.userId }

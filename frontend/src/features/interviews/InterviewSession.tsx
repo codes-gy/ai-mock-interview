@@ -8,6 +8,9 @@ import { toUserMessage } from "@/lib/errors";
 import { abandonInterview, ANSWER_MAX_LENGTH, countChars, type CurrentQuestion, type InterviewView, submitAnswer } from "./api";
 import { useInterview } from "./useInterview";
 
+/** 질문 출처 표시 (REQ-RES-04). 공고 기반(JD)은 따로 표시하지 않는다 */
+const SOURCE_LABEL: Record<string, string | undefined> = { RESUME: "이력서 경험", GAP: "부족 역량" };
+
 export const SESSION_MESSAGES = {
   notFound: "면접을 찾을 수 없습니다.",
   generatingQuestions: "공고를 바탕으로 질문을 만들고 있습니다. 잠시만 기다려 주세요.",
@@ -214,6 +217,9 @@ function QuestionCard({
         <p>
           질문 {question.seq} / {questionCount}
           {question.followUpIndex > 0 && <span className="ml-2 rounded bg-zinc-100 px-2 py-0.5 dark:bg-zinc-800">꼬리 질문 {question.followUpIndex}</span>}
+          {question.followUpIndex === 0 && SOURCE_LABEL[question.source] && (
+            <span className="ml-2 rounded bg-sky-100 px-2 py-0.5 text-sky-800 dark:bg-sky-950 dark:text-sky-300">{SOURCE_LABEL[question.source]}</span>
+          )}
           <span className="ml-2">{question.competencyName}</span>
         </p>
         <p aria-label="남은 시간" className={timeOver ? "font-semibold text-red-600" : "font-mono"}>

@@ -168,7 +168,7 @@ export interface paths {
             cookie?: never;
         };
         /** 내 면접 목록 (최신순) */
-        get: operations["list_1"];
+        get: operations["list_2"];
         put?: never;
         /**
          * 면접 시작 (REQ-ITV-01). 이용권 1개를 차감하고 202로 응답한다. 질문은 비동기로 만든다 (상태 변화는 /api/events)
@@ -189,7 +189,7 @@ export interface paths {
             cookie?: never;
         };
         /** 면접 상태와 현재 질문, 남은 시간 (REQ-ITV-06 이어하기) */
-        get: operations["get_1"];
+        get: operations["get_2"];
         put?: never;
         post?: never;
         delete?: never;
@@ -280,7 +280,7 @@ export interface paths {
             cookie?: never;
         };
         /** 내 공고 목록 (최신순) */
-        get: operations["list"];
+        get: operations["list_1"];
         put?: never;
         /** 공고 등록 (REQ-JD-01). 202로 바로 응답하고 역량 추출은 비동기로 진행한다 (상태 변화는 /api/events) */
         post: operations["register"];
@@ -298,11 +298,11 @@ export interface paths {
             cookie?: never;
         };
         /** 공고 상세와 추출된 역량 (REQ-JD-02). 분석 상태도 여기서 확인한다 */
-        get: operations["get"];
+        get: operations["get_1"];
         put?: never;
         post?: never;
         /** 공고 삭제 */
-        delete: operations["delete"];
+        delete: operations["delete_1"];
         options?: never;
         head?: never;
         patch?: never;
@@ -318,7 +318,7 @@ export interface paths {
         get?: never;
         put?: never;
         /** 분석에 실패한 공고를 다시 분석 (202). 대기 중이거나 완료된 공고는 409 */
-        post: operations["restartAnalysis"];
+        post: operations["restartAnalysis_1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -334,6 +334,99 @@ export interface paths {
         };
         /** 내 정보 (REQ-AUTH-02) */
         get: operations["me"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/resumes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 내 이력서 목록 (최신순) */
+        get: operations["list"];
+        put?: never;
+        /**
+         * 이력서 업로드 (REQ-RES-01). PDF 또는 텍스트. 202로 바로 응답하고 경험 추출은 비동기로 진행한다 (상태 변화는 /api/events)
+         * @description PDF 5MB 초과, 텍스트 20,000자 초과, 텍스트를 추출할 수 없는 PDF(이미지 스캔본), 파일과 텍스트를 함께 보내거나 둘 다 없으면 400
+         */
+        post: operations["upload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/resumes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 이력서 상세: 마스킹된 본문, 추출한 경험, 인젝션 경고 (REQ-RES-01, 02) */
+        get: operations["get"];
+        put?: never;
+        post?: never;
+        /** 이력서 삭제 */
+        delete: operations["delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/resumes/{id}/analysis": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 경험 추출에 실패한 이력서를 다시 분석 (202). 대기 중이거나 완료된 이력서는 409 */
+        post: operations["restartAnalysis"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/resumes/{id}/gap-analyses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 공고와 비교해 부족 역량 분석 요청 (REQ-RES-03, 202). 이미 분석 중이거나 끝났으면 그 결과를 돌려준다
+         * @description 남의 공고나 이력서는 404, 역량 분석이나 경험 추출이 끝나지 않았으면 409
+         */
+        post: operations["requestGapAnalysis"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/resumes/{id}/gap-analyses/{jobPostingId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 부족 역량 분석 결과 (REQ-RES-03). 공고 역량마다 근거 유무와 부족 역량 목록. 요청한 적 없으면 404 */
+        get: operations["gapAnalysis"];
         put?: never;
         post?: never;
         delete?: never;
@@ -418,6 +511,13 @@ export interface components {
             starMissing: string[];
             starPresent: string[];
         };
+        CompetencyEvidenceView: {
+            /** Format: int64 */
+            competencyId: number;
+            competencyName: string;
+            evidence: string;
+            hasEvidence: boolean;
+        };
         CompetencyScoreView: {
             competencyName: string;
             /** Format: int32 */
@@ -453,15 +553,38 @@ export interface components {
             remainingMillis: number;
             /** Format: int32 */
             seq: number;
+            source: string;
             text: string;
             /** Format: int64 */
             timeLimitSeconds: number;
+        };
+        ExperienceView: {
+            description: string;
+            /** Format: int64 */
+            id: number;
+            title: string;
         };
         FollowUpView: {
             answer?: string | null;
             metrics?: components["schemas"]["AnswerMetricsView"] | null;
             question: string;
             skipped: boolean;
+        };
+        GapAnalysisRequest: {
+            /** Format: int64 */
+            jobPostingId: number;
+        };
+        GapAnalysisView: {
+            /** Format: date-time */
+            analyzedAt?: string | null;
+            competencies: components["schemas"]["CompetencyEvidenceView"][];
+            gapCompetencies: string[];
+            /** Format: int64 */
+            jobPostingId: number;
+            /** Format: int64 */
+            resumeId: number;
+            /** @enum {string} */
+            status: "PENDING" | "DONE" | "FAILED";
         };
         InjectionWarningView: {
             /** Format: int32 */
@@ -666,6 +789,58 @@ export interface components {
             totalScore?: number | null;
             weaknesses: string[];
         };
+        ResumeAccepted: {
+            /** @enum {string} */
+            analysisStatus: "PENDING" | "DONE" | "FAILED";
+            /** Format: int64 */
+            id: number;
+            injectionWarning: components["schemas"]["ResumeInjectionWarning"];
+        };
+        ResumeDetail: {
+            /** @enum {string} */
+            analysisStatus: "PENDING" | "DONE" | "FAILED";
+            /** Format: date-time */
+            analyzedAt?: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            experiences: components["schemas"]["ExperienceView"][];
+            fileName?: string | null;
+            /** Format: int64 */
+            id: number;
+            injectionWarning: components["schemas"]["ResumeInjectionWarning"];
+            maskedText: string;
+            /** @enum {string} */
+            sourceType: "PDF" | "TEXT";
+            title: string;
+        };
+        ResumeInjectionWarning: {
+            /** Format: int32 */
+            blockedCount: number;
+        };
+        ResumeSummary: {
+            /** @enum {string} */
+            analysisStatus: "PENDING" | "DONE" | "FAILED";
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: int32 */
+            experienceCount: number;
+            /** Format: int64 */
+            id: number;
+            /** @enum {string} */
+            sourceType: "PDF" | "TEXT";
+            title: string;
+        };
+        ResumeUploadForm: {
+            /**
+             * Format: binary
+             * @description 이력서 PDF (5MB 이하)
+             */
+            file?: string | null;
+            /** @description 붙여 넣은 이력서 텍스트 (20,000자 이하) */
+            text?: string | null;
+            /** @description 제목 (선택). 없으면 파일 이름이나 본문 첫 줄 */
+            title?: string | null;
+        };
         SignupRequest: {
             email: string;
             password: string;
@@ -685,6 +860,11 @@ export interface components {
              * @description 본 질문 수 (선택, 기본 5)
              */
             questionCount?: number | null;
+            /**
+             * Format: int64
+             * @description 면접에 쓸 이력서 (선택, 경험 추출이 끝난 내 이력서). 있으면 질문의 40% 이상(올림)이 이력서 경험 기반이고 부족 역량 질문이 1개 이상이다
+             */
+            resumeId?: number | null;
         };
         SubmitAnswerRequest: {
             /**
@@ -903,7 +1083,7 @@ export interface operations {
             };
         };
     };
-    list_1: {
+    list_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -947,7 +1127,7 @@ export interface operations {
             };
         };
     };
-    get_1: {
+    get_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -1064,7 +1244,7 @@ export interface operations {
             };
         };
     };
-    list: {
+    list_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -1108,7 +1288,7 @@ export interface operations {
             };
         };
     };
-    get: {
+    get_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -1126,6 +1306,134 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["JobPostingDetail"];
+                };
+            };
+        };
+    };
+    delete_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    restartAnalysis_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["JobPostingAccepted"];
+                };
+            };
+        };
+    };
+    me: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["MeResponse"];
+                };
+            };
+        };
+    };
+    list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ResumeSummary"][];
+                };
+            };
+        };
+    };
+    upload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": components["schemas"]["ResumeUploadForm"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ResumeAccepted"];
+                };
+            };
+        };
+    };
+    get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ResumeDetail"];
                 };
             };
         };
@@ -1167,16 +1475,45 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["JobPostingAccepted"];
+                    "*/*": components["schemas"]["ResumeAccepted"];
                 };
             };
         };
     };
-    me: {
+    requestGapAnalysis: {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GapAnalysisRequest"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["GapAnalysisView"];
+                };
+            };
+        };
+    };
+    gapAnalysis: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                jobPostingId: number;
+            };
             cookie?: never;
         };
         requestBody?: never;
@@ -1187,7 +1524,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["MeResponse"];
+                    "*/*": components["schemas"]["GapAnalysisView"];
                 };
             };
         };

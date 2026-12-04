@@ -6,6 +6,8 @@ export const handlers = [
   // 기본은 로그인하지 않은 상태: /api/me 401, 토큰 갱신도 401
   http.get("*/api/me", () => problem(401, "UNAUTHENTICATED")),
   http.post("*/api/auth/refresh", () => problem(401, "UNAUTHENTICATED")),
+  // 이력서가 없는 사용자 (면접 시작 화면이 이력서 목록을 함께 읽는다)
+  http.get("*/api/resumes", () => HttpResponse.json([])),
 ];
 
 /** 테스트용 로그인 사용자 (형식만 맞춘 가짜 값) */
