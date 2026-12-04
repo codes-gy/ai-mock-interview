@@ -210,10 +210,14 @@ class ResumeService(
 
     /**
      * 면접 질문 생성(REQ-RES-04)에 쓸 이력서 정보. 질문 생성 작업(작업 실행기 스레드) 안에서 부른다.
+     * 추출한 경험이 없으면 null(공고 기반 질문으로 진행).
      * 이 공고로 부족 역량 분석이 끝나 있지 않으면 여기서 먼저 분석한다. 끝내 실패하면 [LlmUnavailableException]
      * (면접 모듈이 질문 생성 실패와 같게 보상한다).
      */
-    fun forInterview(owner: CurrentUser, resumeId: Long, jobPostingId: Long): ResumeForInterview {
+    fun forInterview(owner: CurrentUser, resumeId: Long, jobPostingId: Long): ResumeForInterview? {
+        // 경험을 하나도 찾지 못한 이력서는 이력서 기반 질문을 만들 수 없으므로 공고 기반 질문으로 진행한다(부족 역량 분석도 하지 않음)
+        val hasExperiences = transactions.execute { owned(owner, resumeId).experiences.isNotEmpty() }!!
+        if (!hasExperiences) return null
         val done = transactions.execute {
             gapAnalyses.findByResumeIdAndJobPostingId(resumeId, jobPostingId)?.status == ResumeAnalysisStatus.DONE
         }!!

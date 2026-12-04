@@ -228,7 +228,7 @@ data:{"type":"STATUS_CHANGED","resourceType":"JOB_POSTING","resourceId":12,"stat
 | 단계 | 하는 일 |
 |------|---------|
 | 업로드 | `POST /api/resumes`(multipart) PDF 또는 텍스트 중 하나. PDF 5MB, 텍스트 20,000자(앞뒤 공백 제외, 코드 포인트 기준)를 넘으면 400. PDF 텍스트는 Apache PDFBox 3으로 추출하고, 글자가 없는 PDF(이미지 스캔본), PDF가 아닌 파일, 암호가 걸린 PDF는 안내와 함께 400. 원본 파일과 원문은 `resumes`에 저장(ADR-008)하고 화면과 LLM에는 `PiiMaskingService`로 가린 `masked_text`만 쓴다 |
-| 경험 추출 | 업로드가 커밋된 뒤 작업 실행기에서 `ExperienceExtractionTask`(1–15개). `PENDING`에서 `DONE`/`FAILED`, 바뀌면 SSE `RESUME` 이벤트. 실패하면 `POST /api/resumes/{id}/analysis`로 다시 분석 |
+| 경험 추출 | 업로드가 커밋된 뒤 작업 실행기에서 `ExperienceExtractionTask`(0–15개). 경험을 하나도 찾지 못해도 `DONE`이고 화면에 "경험을 찾지 못했습니다"를 보여 주며, 그 이력서로 면접을 시작하면 부족 역량 분석 없이 공고 기반 질문으로 진행한다. `PENDING`에서 `DONE`/`FAILED`, 바뀌면 SSE `RESUME` 이벤트. 실패하면 `POST /api/resumes/{id}/analysis`로 다시 분석 |
 | 부족 역량 | `POST /api/resumes/{id}/gap-analyses`(202) 이력서와 공고 한 쌍마다 `GapAnalysisTask`로 공고 역량마다 근거 유무를 판단해 `resume_gap_analyses`, `resume_competency_evidence`에 남긴다. 근거가 없는 역량이 부족 역량 |
 | 면접 질문 | 면접 시작 요청의 `resumeId`(선택, 경험 추출이 끝난 내 이력서, 아니면 404/409). 질문 생성 작업 안에서 그 공고의 부족 역량 분석이 없으면 먼저 하고, `QuestionGenerationTask`에 경험과 부족 역량, 최소 개수(경험 기반 40% 올림, 부족 역량 1개 이상, `QuestionSetPolicy`)를 넘긴다. 질문마다 출처(`questions.source`: JD, RESUME, GAP)를 저장하고 화면에 표시한다. 부족 역량 분석이 끝내 실패하면 질문 생성 실패와 같게 `FAILED`와 환불 |
 | 인젝션 경고 | 공고와 같은 방식(#39): 응답할 때마다 `InjectionGuard.inspect(masked_text)`의 차단 문장 수를 `injectionWarning`으로 싣는다 |

@@ -9,7 +9,7 @@ import { FakeEventSource } from "@/test/fake-event-source";
 import { problem, TEST_ME } from "@/test/msw/handlers";
 import { server } from "@/test/msw/server";
 import { buildResumeForm, type GapAnalysis, type ResumeDetail, type ResumeSummary } from "./api";
-import { ResumeDetailView } from "./ResumeDetail";
+import { RESUME_DETAIL_MESSAGES, ResumeDetailView } from "./ResumeDetail";
 import { ResumeForm } from "./ResumeForm";
 import { ResumeList } from "./ResumeList";
 import { MAX_FILE_BYTES, RESUME_MESSAGES } from "./validation";
@@ -233,6 +233,14 @@ describe("이력서 상세", () => {
     act(() => source.emit(STATUS_CHANGED, { type: STATUS_CHANGED, resourceType: "RESUME", resourceId: 9, status: "DONE" }));
 
     expect(await screen.findByRole("list", { name: "추출한 경험" })).toHaveTextContent("결제 시스템 개편");
+  });
+
+  it("[REQ-RES-02] 경험을 하나도 찾지 못했으면 안내를 보여 주고 공고 기반 질문으로 진행된다고 알린다", async () => {
+    serve(detail({ experiences: [] }));
+    render(<ResumeDetailView id={9} />);
+
+    expect(await screen.findByText(RESUME_DETAIL_MESSAGES.noExperience)).toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "추출한 경험" })).not.toBeInTheDocument();
   });
 
   it("[REQ-INJ-02] 이력서에서 지시문처럼 보이는 문장을 뺐으면 경고를 보여 준다", async () => {

@@ -15,6 +15,7 @@ export const RESUME_DETAIL_MESSAGES = {
   pending: "이력서에서 경험을 뽑고 있습니다. 잠시만 기다려 주세요.",
   failed: "경험 추출에 실패했습니다. 잠시 후 다시 분석해 주세요.",
   notFound: "이력서를 찾을 수 없습니다.",
+  noExperience: "경험을 찾지 못했습니다. 이 이력서로 면접을 시작하면 공고 기반 질문으로 진행합니다. 프로젝트와 맡은 일을 적어 다시 올리면 이력서 기반 질문을 받을 수 있습니다.",
   gapPending: "공고 역량과 비교하고 있습니다.",
   gapFailed: "부족 역량 분석에 실패했습니다. 다시 분석해 주세요.",
   noPosting: "역량 분석이 끝난 공고가 없습니다. 공고를 먼저 등록하면 부족 역량을 볼 수 있습니다.",
@@ -130,7 +131,10 @@ function DetailContent({ id }: { id: number }) {
         </p>
       )}
 
-      {resume.analysisStatus === "DONE" && (
+      {resume.analysisStatus === "DONE" && resume.experiences.length === 0 && (
+        <p className="rounded-lg bg-zinc-50 p-4 text-sm text-zinc-700 dark:bg-zinc-900 dark:text-zinc-300">{RESUME_DETAIL_MESSAGES.noExperience}</p>
+      )}
+      {resume.analysisStatus === "DONE" && resume.experiences.length > 0 && (
         <section aria-labelledby="experiences-title" className="flex flex-col gap-3">
           <h2 id="experiences-title" className="text-lg font-semibold">
             추출한 경험 {resume.experiences.length}개

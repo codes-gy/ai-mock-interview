@@ -225,7 +225,8 @@ object ExperienceExtractionTask : LlmTask<ExperienceExtractionInput, ExperienceE
     override val type = LlmTaskType.EXPERIENCE_EXTRACTION
     override val promptVersion = "v1"
     override val instructions = """
-        작업: 이력서(<data name="resume">)에서 면접에서 물어볼 만한 프로젝트와 경험을 1–${MAX_EXPERIENCES}개 추출한다.
+        작업: 이력서(<data name="resume">)에서 면접에서 물어볼 만한 프로젝트와 경험을 최대 ${MAX_EXPERIENCES}개 추출한다.
+        경험이 하나도 없으면 빈 목록을 돌려준다.
         - title: 프로젝트나 경험의 짧은 이름
         - description: 맡은 역할, 쓴 기술, 결과를 한두 문장으로
         이력서에 없는 내용을 지어내지 않는다. 가려진 개인정보([이름] 등)는 그대로 둔다.
@@ -240,7 +241,8 @@ object ExperienceExtractionTask : LlmTask<ExperienceExtractionInput, ExperienceE
                         "description" to Str(maxLength = 500, description = "역할, 기술, 결과"),
                     ),
                 ),
-                minItems = 1,
+                // 경험이 없는 이력서도 실패가 아니라 완료다 (경험 0개면 면접은 공고 기반 질문으로 진행)
+                minItems = 0,
                 maxItems = MAX_EXPERIENCES,
             ),
         ),

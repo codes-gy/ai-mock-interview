@@ -21,6 +21,7 @@ import tools.jackson.databind.json.JsonMapper
  * | `out-of-range-score` | 채점 점수 6점 (다른 작업은 `default`) |
  * | `all-perfect-score` | 채점 점수 전부 5점, 근거 빈약 (다른 작업은 `default`) |
  * | `prompt-leak` | 출력 문장에 시스템 프롬프트 표식 포함 |
+ * | `empty-experiences` | 이력서 경험 추출 결과 0개 (다른 작업은 `default`) |
  */
 enum class FakeLlmScenario(val key: String) {
     DEFAULT("default"),
@@ -30,6 +31,7 @@ enum class FakeLlmScenario(val key: String) {
     OUT_OF_RANGE_SCORE("out-of-range-score"),
     ALL_PERFECT_SCORE("all-perfect-score"),
     PROMPT_LEAK("prompt-leak"),
+    EMPTY_EXPERIENCES("empty-experiences"),
     ;
 
     companion object {
@@ -169,7 +171,7 @@ internal object FakeResponses {
             }
 
             LlmTaskType.EXPERIENCE_EXTRACTION -> mapOf(
-                "experiences" to EXPERIENCES.mapIndexed { i, (title, description) ->
+                "experiences" to if (scenario == FakeLlmScenario.EMPTY_EXPERIENCES) emptyList() else EXPERIENCES.mapIndexed { i, (title, description) ->
                     mapOf("title" to title, "description" to description + if (i == 0) leak else "")
                 },
             )

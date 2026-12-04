@@ -44,10 +44,10 @@ class ResumeTasksTest {
     // ── REQ-RES-02 경험 추출 ──────────────────────────────────────────
 
     @Test
-    fun `REQ-RES-02 경험 추출은 이력서를 데이터 영역에 넣고 1–15개 경험을 받는다`() {
+    fun `REQ-RES-02 경험 추출은 이력서를 데이터 영역에 넣고 0–15개 경험을 받는다 (경험이 없는 이력서도 완료)`() {
         ExperienceExtractionTask.userData(ExperienceExtractionInput("결제 시스템 개발")).single().name shouldBe "resume"
         fun output(n: Int) = """{"experiences":[${(1..n).joinToString(",") { """{"title":"경험$it","description":"설명"}""" }}]}"""
-        ExperienceExtractionTask.outputSchema.validate(json.readTree(output(0))).shouldNotBeEmpty()
+        ExperienceExtractionTask.outputSchema.validate(json.readTree(output(0))).shouldBeEmpty()
         ExperienceExtractionTask.outputSchema.validate(json.readTree(output(1))).shouldBeEmpty()
         ExperienceExtractionTask.outputSchema.validate(json.readTree(output(15))).shouldBeEmpty()
         ExperienceExtractionTask.outputSchema.validate(json.readTree(output(16))).shouldNotBeEmpty()

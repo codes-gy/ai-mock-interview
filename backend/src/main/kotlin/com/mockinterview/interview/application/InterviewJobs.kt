@@ -52,10 +52,10 @@ class InterviewQuestionGenerator(
 
         val planned: List<NewQuestion>? = try {
             // 이력서가 있으면 부족 역량 분석(없으면 여기서 먼저 함)과 경험을 받아 질문 배분에 쓴다 (REQ-RES-04)
-            val resume = input.resumeId?.let { resumeId ->
-                resumes.forInterview(owner, resumeId, input.jobPostingId)
-                    .let { ResumeQuestionContext(it.maskedText, it.experiences, it.gapCompetencies) }
-            }
+            // 경험을 찾지 못한 이력서면 null이고 공고 기반 질문으로 진행한다
+            val resume = input.resumeId
+                ?.let { resumes.forInterview(owner, it, input.jobPostingId) }
+                ?.let { ResumeQuestionContext(it.maskedText, it.experiences, it.gapCompetencies) }
             questionSets.generateQuestionSet(owner, input.jobPostingId, input.questionCount, resume).questions
                 .map { NewQuestion(it.competencyId, it.competencyName, it.text, it.source) }
         } catch (e: LlmUnavailableException) {

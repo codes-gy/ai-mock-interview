@@ -259,6 +259,35 @@ class ResumeIntegrationTest : IntegrationTest() {
         mockMvc.post("/api/resumes/$id/analysis") { cookie(user.accessCookie) }.andReturn().response.status shouldBe 409
     }
 
+    @Test
+    fun `REQ-RES-02 경험을 하나도 찾지 못한 이력서는 실패가 아니라 완료이고 경험은 0개다`() {
+        val user = mockMvc.signupSession("noexp@example.com")
+        fake.useScenario(FakeLlmScenario.EMPTY_EXPERIENCES, times = 1)
+
+        val id = upload(user, text = "자기소개: 성실하게 일하겠습니다").json()["id"].longValue()
+
+        val body = detail(user, id)
+        body["analysisStatus"].stringValue() shouldBe "DONE"
+        body["experiences"].size() shouldBe 0
+    }
+
+    @Test
+    fun `REQ-RES-04 경험이 없는 이력서로 면접을 시작하면 부족 역량 분석 없이 공고 기반 질문으로 진행한다`() {
+        val user = mockMvc.signupSession("noexp-itv@example.com")
+        val postingId = mockMvc.registerPosting(user).postingId()
+        fake.useScenario(FakeLlmScenario.EMPTY_EXPERIENCES, times = 1)
+        val resumeId = upload(user, text = "자기소개: 성실하게 일하겠습니다").json()["id"].longValue()
+        fake.reset()
+
+        val response = start(user, postingId, resumeId, count = 3)
+
+        response.status shouldBe 202
+        val interviewId = response.json()["id"].longValue()
+        questionSources(interviewId) shouldBe listOf("JD", "JD", "JD")
+        fake.receivedRequests().map { it.task } shouldBe listOf(LlmTaskType.QUESTION_GENERATION)
+        jdbc.queryForObject("SELECT resume_id FROM interviews WHERE id = ?", Long::class.java, interviewId) shouldBe resumeId
+    }
+
     // ── REQ-RES-03 부족 역량 ──────────────────────────────────────────
 
     @Test
