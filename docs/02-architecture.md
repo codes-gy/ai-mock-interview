@@ -244,8 +244,8 @@ PDF 추출 라이브러리로 PDFBox 3.0.8을 고른 이유: 순수 자바라 �
 | 원본 파기 (RET-01) | `privacy.domain.RetentionPolicy`: 업로드 후 지난 날수(24시간 단위, 버림)가 0일째부터 29일째까지 보관, 30일째부터 파기. `PurgeService`가 1시간마다(`app.retention.purge-interval`, `app.async.scheduling-enabled`가 켜졌을 때) `resume_originals` 행을 지우고 `resumes.purged_at`을 남긴다. 마스킹본과 추출한 경험은 남긴다 |
 | 멱등과 기록 (RET-04) | 원본마다 조건부 삭제(별도 트랜잭션)라 여러 번, 동시에 실행해도 한 번만 지운다. 실행마다 `purge_runs`에 대상 건수와 삭제 건수. 운영자는 `POST /api/admin/purge-runs`로 바로 실행한다 |
 | 모듈 경계 | 파기 판단과 기록은 privacy, 원본 저장과 삭제는 resume(`ResumeOriginalStore` 포트를 resume.infra가 구현). privacy는 resume에 의존하지 않는다 |
-| 회원 탈퇴 (RET-02) | `DELETE /api/me`: 사용자 행을 지우면 외래 키(ON DELETE CASCADE)로 이력서와 원본, 공고(숨긴 것 포함), 면접, 질문, 답변, 평가, 지갑, 리프레시 토큰이 한 문장에서 지워지고, 이용권 원장, 결제, 인젝션 탐지 기록은 사용자 열만 NULL(익명화)로 남는다. 인증 필터는 요청마다 사용자가 남아 있는지 확인해 탈퇴 직후의 액세스 토큰도 막는다. 데모 계정은 403 |
-| 직접 삭제 (RET-03) | 이력서 하나(`DELETE /api/resumes/{id}`), 면접 기록 하나(`DELETE /api/interviews/{id}`, 그 면접에만 쓰여 숨긴 공고도 함께 지움), 내 데이터 전체(`DELETE /api/me/data`, privacy가 각 모듈의 application 서비스로 지움). 진행 중인 면접은 먼저 포기해야 한다(409). 공유 링크 무효화는 #18 |
+| 회원 탈퇴 (RET-02) | `DELETE /api/me`: 사용자 행을 지우면 외래 키(ON DELETE CASCADE)로 이력서와 원본, 공고(숨긴 것 포함), 면접, 질문, 답변, 평가, 지갑, 리프레시 토큰이 한 문장에서 지워지고, 이용권 원장, 결제, 인젝션 탐지 기록은 사용자 열만 NULL(익명화)로 남는다. 인증 필터는 요청마다 사용자가 남아 있는지 확인해 탈퇴 직후의 액세스 토큰도 막는다. 탈퇴하면 그 사용자의 열린 SSE 연결도 끊는다(#67). 데모 계정은 403 |
+| 직접 삭제 (RET-03) | 이력서 하나(`DELETE /api/resumes/{id}`), 면접 기록 하나(`DELETE /api/interviews/{id}`, 그 면접에만 쓰여 숨긴 공고도 함께 지움), 내 데이터 전체(`DELETE /api/me/data`, privacy가 각 모듈의 application 서비스로 지움). 진행 중인 면접은 먼저 포기해야 한다(409). 시스템 실패가 아닌 면접을 지우면 사용자와 시작 시각만 `deleted_interview_starts`에 남겨 하루 시작 상한(REQ-LLM-06)에 계속 센다(#67). 공유 링크 무효화는 #18 |
 
 ### 3.4 동시성과 정합성
 

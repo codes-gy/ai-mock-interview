@@ -151,7 +151,10 @@ class InterviewService(
         if (interviews.existsByUserIdAndStatus(user.id, InterviewStatus.IN_PROGRESS)) throw inProgress()
         val now = clock.instant()
         val window = rules.dayWindow(now)
-        if (rules.dailyLimitReached(interviews.countStartedBetween(user.id, window.start, window.endExclusive).toInt())) {
+        // 지운 면접의 시작 기록도 센다: 기록을 지워 상한을 우회하지 못하게 (Issue #67)
+        val startedToday = interviews.countStartedBetween(user.id, window.start, window.endExclusive) +
+            interviews.countDeletedStartsBetween(user.id, window.start, window.endExclusive)
+        if (rules.dailyLimitReached(startedToday.toInt())) {
             throw BusinessException(ErrorCode.RATE_LIMITED, "면접은 하루 ${rules.dailyStartLimit}회까지 시작할 수 있습니다")
         }
 
@@ -248,6 +251,7 @@ class InterviewService(
             throw BusinessException(ErrorCode.INVALID_STATE, "진행 중인 면접은 지울 수 없습니다. 먼저 면접을 포기해 주세요")
         }
         val postingId = interview.jobPostingId
+        interviews.keepStartRecord(id)
         interviews.deleteHard(id)
         jobPostings.purgeIfHiddenAndUnused(postingId)
     }
@@ -258,6 +262,7 @@ class InterviewService(
         if (interviews.existsByUserIdAndStatus(user.id, InterviewStatus.IN_PROGRESS)) {
             throw BusinessException(ErrorCode.INVALID_STATE, "진행 중인 면접이 있습니다. 면접을 끝내거나 포기한 뒤 지워 주세요")
         }
+        interviews.keepStartRecordsOfUser(user.id)
         interviews.deleteAllByUser(user.id)
     }
 
