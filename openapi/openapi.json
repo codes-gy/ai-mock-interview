@@ -49,7 +49,7 @@
           },
           "purgeRuns": {
             "items": {
-              "$ref": "#/components/schemas/PurgeRunView"
+              "$ref": "#/components/schemas/AdminPurgeRun"
             },
             "type": "array"
           },
@@ -87,6 +87,37 @@
         },
         "required": [
           "status"
+        ],
+        "type": "object"
+      },
+      "AdminPurgeRun": {
+        "properties": {
+          "deletedCount": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "finishedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "startedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "targetCount": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "trigger": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "deletedCount",
+          "finishedAt",
+          "startedAt",
+          "targetCount",
+          "trigger"
         ],
         "type": "object"
       },

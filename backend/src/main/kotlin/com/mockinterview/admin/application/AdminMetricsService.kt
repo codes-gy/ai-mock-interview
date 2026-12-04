@@ -64,7 +64,7 @@ data class PromptVersionScore(
 
 data class SourceCount(val source: String, val count: Long)
 
-data class PurgeRunView(val trigger: String, val startedAt: Instant, val finishedAt: Instant, val targetCount: Int, val deletedCount: Int)
+data class AdminPurgeRun(val trigger: String, val startedAt: Instant, val finishedAt: Instant, val targetCount: Int, val deletedCount: Int)
 
 data class PricingView(val model: String, val inputPerMillionUsd: BigDecimal, val outputPerMillionUsd: BigDecimal)
 
@@ -82,7 +82,7 @@ data class AdminMetricsView(
     val llmByModel: List<ModelUsage>,
     val promptVersionScores: List<PromptVersionScore>,
     val injectionBySource: List<SourceCount>,
-    val purgeRuns: List<PurgeRunView>,
+    val purgeRuns: List<AdminPurgeRun>,
     val pricing: List<PricingView>,
     val pricingSource: String,
     val pricingCheckedOn: LocalDate?,
@@ -136,7 +136,7 @@ class AdminMetricsService(
             }.sortedByDescending { it.calls },
             promptVersionScores = queries.promptVersionScores(start, end).map { PromptVersionScore(it.promptVersion ?: "none", it.evaluations, it.averageScore) },
             injectionBySource = queries.injectionBySource(start, end).map { SourceCount(it.source, it.count) },
-            purgeRuns = queries.purgeRuns(start, end).map { PurgeRunView(it.trigger, it.startedAt, it.finishedAt, it.targetCount, it.deletedCount) },
+            purgeRuns = queries.purgeRuns(start, end).map { AdminPurgeRun(it.trigger, it.startedAt, it.finishedAt, it.targetCount, it.deletedCount) },
             pricing = prices.map { (model, p) -> PricingView(model, p.inputPerMillion, p.outputPerMillion) }.sortedBy { it.model },
             pricingSource = properties.pricingSource,
             pricingCheckedOn = properties.pricingCheckedOn,

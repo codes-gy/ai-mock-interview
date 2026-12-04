@@ -63,4 +63,19 @@ class ArchitectureTest {
             .because("시간 경계 테스트를 위해 Clock 빈을 주입받아야 한다")
             .check(classes)
     }
+
+    /**
+     * OpenAPI 문서(springdoc)는 스키마를 클래스의 짧은 이름으로 구별한다. 두 모듈에 같은 이름의 응답 클래스가 있으면
+     * 한쪽 스키마가 다른 쪽을 덮어써 프론트 타입이 조용히 틀어진다(#19에서 privacy와 admin의 PurgeRunView가 겹침).
+     */
+    @Test
+    fun `TECH API 문서에 들어가는 클래스(api, application의 최상위 클래스와 모든 enum)는 짧은 이름이 겹치지 않는다`() {
+        val exposed = classes.filter { c ->
+            !c.isNestedClass && !c.isAnonymousClass && !c.simpleName.endsWith("Kt") &&
+                (c.packageName.contains(".api") || c.packageName.contains(".application") || c.isEnum)
+        }
+        val duplicates = exposed.groupBy { it.simpleName }.filterValues { it.size > 1 }
+            .mapValues { (_, list) -> list.map { it.name } }
+        org.junit.jupiter.api.Assertions.assertTrue(duplicates.isEmpty(), "짧은 이름이 겹치는 클래스: $duplicates")
+    }
 }

@@ -362,7 +362,7 @@ PDF 추출 라이브러리로 PDFBox 3.0.8을 고른 이유: 순수 자바라 �
 | DELETE | `/share-links/{id}` | 공유 링크 취소 (남의 링크 404) | SHR-03 |
 | GET | `/public/reports/{token}` | 공유 리포트 열람 (비로그인, 마스킹된 리포트만). 없는 토큰 404, 만료(정각부터)나 취소 410 | SHR-02, 03, 04 |
 | GET | `/growth` | 회차별 총점과 등급, 역량별 점수 추이, 약한 역량(최근 3회 평균 3점 미만) | GRW-01, 02 |
-| GET | `/admin/metrics?from&to` | 운영 지표 | ADM-01–04 |
+| GET | `/admin/metrics?from&to` | 운영 지표 (한국 시간 날짜, 시작과 끝 포함, 기본 오늘까지 7일, 최대 92일, 그 외 400). 응답 필드는 고정이고 개인 식별 정보가 없다 | ADM-01–04 |
 | GET | `/admin/ping` | 운영자 권한 확인 (`/admin/**`은 ADMIN만, 그 외 403) | AUTH-04 |
 
 인증 경로(`/auth/signup`, `/auth/login`, `/auth/demo`, `/auth/refresh`, `/auth/logout`)와 `/health`, `/system/info`만 로그인 없이 호출할 수 있다. 상태를 바꾸는 요청(POST, PUT, PATCH, DELETE)은 `Origin`이 `APP_FRONTEND_ORIGIN`과 다르면 403이다.
@@ -490,5 +490,5 @@ LLM 정책 값(모델, 타임아웃, 재시도, 백오프, 스키마 재요청, 
 |------|------|
 | 상태 확인 | `GET /api/health` (Spring Actuator), 배포 후 `deploy.yml`이 `scripts/smoke.sh`로 확인 |
 | 로그 | 구조화된 JSON 로그, 요청 ID 포함. 개인정보, 답변 원문은 로그에 남기지 않음 |
-| 운영 지표 | `llm_call_logs`, `injection_events`, `purge_runs` 테이블을 집계해 `/admin`에 표시 |
+| 운영 지표 | `users`(가입 수만), `interviews`, `evaluations`, `llm_call_logs`, `injection_events`, `purge_runs`를 `admin.infra.AdminMetricsQueries`가 집계해 `/admin`에 표시. 추정 비용은 `app.admin.pricing`의 모델별 백만 토큰 단가(출처: Anthropic 공식 가격 문서, 확인 날짜를 설정에 적음)로 계산하고 캐시, 배치 할인은 반영하지 않는다. 단가가 없는 모델(가짜 LLM)은 0원으로 따로 센다. 프롬프트 버전별 평균 점수는 `evaluations.prompt_version`(채점 프롬프트 버전)으로 묶는다 |
 | 파기 작업 | Spring `@Scheduled`로 1시간마다 실행, 멱등. 운영자가 수동 실행 가능 |

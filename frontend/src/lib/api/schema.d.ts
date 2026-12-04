@@ -624,7 +624,7 @@ export interface components {
             pricingCheckedOn?: string | null;
             pricingSource: string;
             promptVersionScores: components["schemas"]["PromptVersionScore"][];
-            purgeRuns: components["schemas"]["PurgeRunView"][];
+            purgeRuns: components["schemas"]["AdminPurgeRun"][];
             timeZone: string;
             /** Format: date */
             to: string;
@@ -632,6 +632,17 @@ export interface components {
         };
         AdminPingResponse: {
             status: string;
+        };
+        AdminPurgeRun: {
+            /** Format: int32 */
+            deletedCount: number;
+            /** Format: date-time */
+            finishedAt: string;
+            /** Format: date-time */
+            startedAt: string;
+            /** Format: int32 */
+            targetCount: number;
+            trigger: string;
         };
         AnswerAccepted: {
             /** Format: int64 */
