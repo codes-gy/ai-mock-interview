@@ -93,6 +93,10 @@ describe("대시보드", () => {
 
     const steps = within(await screen.findByRole("navigation", { name: "시작하기" })).getAllByRole("link");
     expect(steps.map((s) => s.getAttribute("href"))).toEqual(START_STEPS.map((s) => s.href));
+    // 링크 이름은 제목만이다. 설명 문구가 이름에 섞이면 머리말 링크(예: 채용 공고)와 이름이 겹친다
+    for (const step of START_STEPS) expect(screen.getByRole("link", { name: step.label })).toHaveAttribute("href", step.href);
+    expect(screen.getByRole("link", { name: START_STEPS[0].label })).toHaveAccessibleDescription(`1단계 ${START_STEPS[0].description}`);
+    expect(screen.queryByRole("link", { name: /채용 공고/ })).not.toBeInTheDocument();
   });
 
   it("[REQ-ITV-06][REQ-EVAL-04] 최근 면접에서 진행 중이면 이어서 답하기, 끝났으면 리포트로 간다", async () => {

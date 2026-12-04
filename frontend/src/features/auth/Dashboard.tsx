@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useId } from "react";
 import { GrowthPanel } from "@/features/growth/GrowthPanel";
 import { RecentInterviews } from "@/features/interviews/RecentInterviews";
 import { RequireAuth } from "./RequireAuth";
@@ -14,6 +15,7 @@ export const START_STEPS = [
 
 /** 로그인 후 첫 화면: 내 정보, 시작 순서, 최근 면접, 점수 추이 */
 export function Dashboard() {
+  const idBase = useId();
   return (
     <RequireAuth>
       {(me) => (
@@ -33,14 +35,23 @@ export function Dashboard() {
           </section>
           <nav aria-label="시작하기" className="grid gap-3 sm:grid-cols-3">
             {START_STEPS.map((step, i) => (
+              // 링크 이름은 제목만 두고 단계와 설명은 보조 설명으로 읽게 한다 (머리말 링크 이름과 겹치지 않게)
               <Link
                 key={step.href}
                 href={step.href}
+                aria-labelledby={`${idBase}-step-${i}`}
+                aria-describedby={`${idBase}-step-${i}-order ${idBase}-step-${i}-desc`}
                 className="flex flex-col gap-1 rounded-xl border border-zinc-200 p-4 hover:border-zinc-400 dark:border-zinc-800 dark:hover:border-zinc-600"
               >
-                <span className="text-xs text-zinc-500">{i + 1}단계</span>
-                <span className="font-semibold">{step.label}</span>
-                <span className="text-sm text-zinc-500">{step.description}</span>
+                <span id={`${idBase}-step-${i}-order`} className="text-xs text-zinc-500">
+                  {i + 1}단계
+                </span>
+                <span id={`${idBase}-step-${i}`} className="font-semibold">
+                  {step.label}
+                </span>
+                <span id={`${idBase}-step-${i}-desc`} className="text-sm text-zinc-500">
+                  {step.description}
+                </span>
               </Link>
             ))}
           </nav>
