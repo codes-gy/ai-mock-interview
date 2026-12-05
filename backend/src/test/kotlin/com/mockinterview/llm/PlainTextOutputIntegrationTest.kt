@@ -28,7 +28,7 @@ import org.springframework.test.web.servlet.multipart
 import org.springframework.test.web.servlet.post
 
 /**
- * AI 문장의 화면 문구 규칙 (Issue #87). 실제 Claude 응답에서 역량 설명에 가운뎃점이 들어간 결함을
+ * AI 문장의 화면 문구 규칙 (REQ-LLM-07, Issue #87). 실제 Claude 응답에서 역량 설명에 가운뎃점이 들어간 결함을
  * 가짜 LLM `decorated-text` 시나리오로 재현한다. 공고 분석, 이력서 분석과 부족 역량, 면접 질문과 꼬리 질문, 채점까지
  * 모두 거친 뒤 저장된 AI 문장과 API 응답에 금지 문자가 없고, 사용자가 쓴 글은 그대로인지 본다.
  */
@@ -79,7 +79,7 @@ class PlainTextOutputIntegrationTest : IntegrationTest() {
     private fun String.withoutUserText() = listOf(postingNote.trim(), resumeNote, answerNote).fold(this) { acc, s -> acc.replace(s, "") }
 
     @Test
-    fun `TECH 모델이 금지 문자를 섞어 답해도 저장된 AI 문장과 API 응답에는 남지 않고 사용자 글은 그대로다`() {
+    fun `REQ-LLM-07 모델이 금지 문자를 섞어 답해도 저장된 AI 문장과 API 응답에는 남지 않고 사용자 글은 그대로다`() {
         val user = mockMvc.signupSession("plain@example.com")
 
         // 공고 분석 (역량 추출)

@@ -1,7 +1,7 @@
 package com.mockinterview.llm.domain
 
 /**
- * 화면 문구 규칙(AGENTS.md "문구 규칙")을 AI가 만든 문장에 적용한다 (Issue #87). 순수 함수이고 변이 테스트 대상이다.
+ * 화면 문구 규칙(AGENTS.md "문구 규칙")을 AI가 만든 문장에 적용한다 (REQ-LLM-07, Issue #87). 순수 함수이고 변이 테스트 대상이다.
  *
  * 금지 문자의 기준은 `scripts/text/plain_text.py`와 같다: 가운뎃점, 긴 대시, 화살표, 이모지 범위.
  * 프롬프트로도 막지만 모델이 지키지 않을 수 있으므로 게이트웨이가 저장 전에 이 함수로 한 번 더 정리한다.

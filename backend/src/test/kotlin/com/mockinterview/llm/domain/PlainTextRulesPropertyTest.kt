@@ -16,7 +16,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Test
 
 /**
- * AI 문장 정리의 속성 (Issue #87). 한글, 영문, 문장 부호 사이에 금지 문자를 섞은 임의 텍스트로
+ * AI 문장 정리의 속성 (REQ-LLM-07, Issue #87). 한글, 영문, 문장 부호 사이에 금지 문자를 섞은 임의 텍스트로
  * 결과에 금지 문자가 남지 않는지, 두 번 정리해도 같은지, 금지 문자가 없는 문장은 바뀌지 않는지 본다.
  */
 class PlainTextRulesPropertyTest {
@@ -41,7 +41,7 @@ class PlainTextRulesPropertyTest {
     private val plain = Arb.string(0..60, ordinary)
 
     @Test
-    fun `TECH 정리한 결과에는 금지 문자가 남지 않는다`(): Unit = runBlocking {
+    fun `REQ-LLM-07 정리한 결과에는 금지 문자가 남지 않는다`(): Unit = runBlocking {
         checkAll(config, mixed) { input ->
             PlainTextRules.hasForbidden(PlainTextRules.clean(input)) shouldBe false
         }
@@ -49,7 +49,7 @@ class PlainTextRulesPropertyTest {
     }
 
     @Test
-    fun `TECH 두 번 정리해도 결과가 같다`(): Unit = runBlocking {
+    fun `REQ-LLM-07 두 번 정리해도 결과가 같다`(): Unit = runBlocking {
         checkAll(config, mixed) { input ->
             val once = PlainTextRules.clean(input)
             PlainTextRules.clean(once) shouldBe once
@@ -58,7 +58,7 @@ class PlainTextRulesPropertyTest {
     }
 
     @Test
-    fun `TECH 금지 문자가 없는 문장은 앞뒤 공백 정리 말고는 바뀌지 않는다`(): Unit = runBlocking {
+    fun `REQ-LLM-07 금지 문자가 없는 문장은 앞뒤 공백 정리 말고는 바뀌지 않는다`(): Unit = runBlocking {
         checkAll(config, plain) { input ->
             PlainTextRules.clean(input) shouldBe input.trim()
         }
@@ -66,7 +66,7 @@ class PlainTextRulesPropertyTest {
     }
 
     @Test
-    fun `TECH 금지 문자를 지운 자리 말고는 글자를 잃지 않는다`(): Unit = runBlocking {
+    fun `REQ-LLM-07 금지 문자를 지운 자리 말고는 글자를 잃지 않는다`(): Unit = runBlocking {
         // 한글과 영숫자만 세어 보면 정리 전후가 같다 (금지 문자 자리에 쉼표와 공백만 들어간다)
         val words = Arb.list(Arb.string(1..6, Arb.int(0xAC00..0xD7A3).map { Codepoint(it) }), 1..6)
         checkAll(config, words, Arb.list(Arb.string(1..3, forbidden), 5..5)) { parts, seps ->
