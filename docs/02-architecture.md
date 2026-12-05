@@ -99,6 +99,7 @@
 | 3 | `PromptBuilder` | 버전이 붙은 프롬프트 템플릿, 사용자 입력은 구분자로 감싼 데이터 영역에만 | REQ-INJ-01 |
 | 4 | `LlmClient` | 실제 구현 또는 가짜 구현. 호출당 타임아웃 25초(30초 제한 안), 일시적 오류만 재시도 최대 2회(0.5초, 1초 지수 백오프) | REQ-LLM-01, 02 |
 | 5 | `SchemaValidator` | 작업별 출력 스키마 검증, 실패 시 1회 재요청 | REQ-LLM-03 |
+| 5.5 | `LlmTask.withPlainText` | AI가 만든 문장 필드에서 가운뎃점, 긴 대시, 화살표, 이모지를 정리(`llm.domain.PlainTextRules`) | REQ-LLM-07 |
 | 6 | `OutputGuard` | 점수 범위, 전 항목 만점, 시스템 프롬프트 표식 유출 검사 | REQ-INJ-03, 04 |
 | 7 | `LlmCallLogger` | 작업, 프롬프트 버전, 토큰, 지연, 성공 여부 기록 | REQ-LLM-05 |
 
@@ -114,6 +115,7 @@
 - 입구는 `llm.application.LlmGateway.execute(task, input, LlmCallContext(userId, forceFake))` 하나다. 작업 정의(`CompetencyExtractionTask`, `QuestionGenerationTask`, `FollowUpQuestionTask`, `AnswerScoringTask`)와 입력, 출력 타입은 `llm.application.task`에 있다.
 - 1, 2단계와 6단계는 `LlmInputFilter`, `LlmOutputFilter` 빈의 `order` 순서로 끼어든다. `PiiMaskingInputFilter`(100)는 `privacy.application.PiiMaskingService`로 데이터 영역 전체를 함께 가린다(#5). `InjectionGuardInputFilter`(200)는 `llm.application.InjectionGuard`로 공격 문장이 든 문장을 `[차단된 지시문]`으로 바꾸고 `injection_events`에 문장마다 한 행(사용자, 출처, 패턴 ID, 시각)을 남긴다(#6). `OutputGuardFilter`는 시스템 프롬프트 표식 유출(모든 작업)과 범위 밖 점수, 근거 없는 전 항목 만점(채점)을 거부하고, 거부는 스키마 실패와 같은 횟수만큼 재요청된다.
 - 탐지 규칙은 `llm.domain.InjectionDetector`, 출력 규칙은 `llm.domain.OutputGuardRules`(순수 함수)에 있다. 공격, 정상 문장 세트는 `backend/src/test/resources/injection/attacks.txt`, `benign.txt`다. 공고, 이력서 모듈은 저장 응답에 경고를 실으려고 `InjectionGuard.inspect(text)`를 부르고(기록하지 않음) 화면은 `frontend/src/features/injection/InjectionWarning`으로 보여 준다. 공고는 등록, 재분석, 상세 응답의 `injectionWarning.blockedCount`로 싣는다(저장하지 않고 응답할 때마다 계산, #39). 전 항목 만점 근거 최소 글자 수는 `app.llm.output-guard.min-perfect-rationale-length`(20)다.
+- 화면 문구 규칙(가운뎃점, 긴 대시, 화살표, 이모지 금지)은 프롬프트 공통 머리말(`PromptBuilder.WRITING_RULES`)로 요청하고, 모델이 어겨도 남지 않게 게이트웨이가 `toOutput` 직후 `task.withPlainText`로 AI 문장 필드를 정리한다(#87). 규칙은 `llm.domain.PlainTextRules`(순수 함수, `scripts/text/plain_text.py`와 같은 문자 기준)다. 가운뎃점, 긴 대시, 화살표는 쉼표로, 이모지는 지운다. 정리 대상은 역량 이름과 설명, 질문 문장, 경험 제목과 설명, 부족 역량 근거, 꼬리 질문, 채점 근거, 피드백, 개선 답안, 강점, 약점이다. 입력과 맞춰 보는 참조 필드(질문 생성, 부족 역량 분석의 `competency`)와 사용자 입력(공고, 이력서, 답변)은 바꾸지 않는다.
 - 마스킹 규칙은 `privacy.domain.PiiMasker`(순수 함수)에 있다. 다른 모듈이 저장용 마스킹본이 필요하면 `PiiMaskingService.mask`나 `maskAll`을 부른다(REQ-PII-07).
 - `forceFake=true`면 `LLM_PROVIDER`와 관계없이 가짜 LLM을 쓴다 (데모 계정).
 - 최종 실패는 `LlmUnavailableException`(`code: LLM_UNAVAILABLE`, 503)으로 알린다. 면접 `FAILED`, 이용권 환불(REQ-LLM-04)은 이 예외를 받은 면접(#9), 이용권(#7) 모듈이 한다.

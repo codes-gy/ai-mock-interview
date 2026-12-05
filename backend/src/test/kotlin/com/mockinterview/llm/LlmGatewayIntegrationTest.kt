@@ -62,7 +62,7 @@ class LlmGatewayIntegrationTest : IntegrationTest() {
 
         val row = logs().single()
         row["task"] shouldBe "FOLLOW_UP_QUESTION"
-        row["prompt_version"] shouldBe "v1"
+        row["prompt_version"] shouldBe FollowUpQuestionTask.promptVersion
         row["provider"] shouldBe "fake"
         ((row["input_tokens"] as Int) > 0) shouldBe true
         ((row["output_tokens"] as Int) > 0) shouldBe true

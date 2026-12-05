@@ -231,7 +231,7 @@ class LlmGatewayTest {
         recorder.records shouldHaveSize 3
         recorder.records.forEach {
             it.task shouldBe LlmTaskType.ANSWER_SCORING
-            it.promptVersion shouldBe "v1"
+            it.promptVersion shouldBe AnswerScoringTask.promptVersion
             it.provider shouldBe "scripted"
             it.latencyMs shouldBe 1500L
         }

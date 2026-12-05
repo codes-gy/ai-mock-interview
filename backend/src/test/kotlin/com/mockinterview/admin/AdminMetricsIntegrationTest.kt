@@ -4,6 +4,7 @@ import com.mockinterview.evaluation.EvaluationSupport.finishInterview
 import com.mockinterview.interview.InterviewSupport.json
 import com.mockinterview.interview.InterviewSupport.startInterview
 import com.mockinterview.interview.InterviewSupport.startedInterview
+import com.mockinterview.llm.application.task.AnswerScoringTask
 import com.mockinterview.llm.infra.fake.FakeLlmClient
 import com.mockinterview.llm.infra.fake.FakeLlmScenario
 import com.mockinterview.support.AuthSupport
@@ -162,7 +163,7 @@ class AdminMetricsIntegrationTest : IntegrationTest() {
     @Test
     fun `REQ-ADM-02 프롬프트 버전별 평균 점수 - LLM을 부르지 않은 평가는 none으로 따로 묶는다`() {
         val (s1, _, i1) = mockMvc.startedInterview("one@example.com", questionCount = 3)
-        mockMvc.finishInterview(s1, i1) // 67.65점, 채점 프롬프트 v1
+        mockMvc.finishInterview(s1, i1) // 67.65점, 현재 채점 프롬프트 버전
         val (s2, _, i2) = mockMvc.startedInterview("two@example.com", questionCount = 3)
         mockMvc.finishInterview(s2, i2, answerMain = { false }) // 모두 건너뜀, 0점, LLM 미사용
 
@@ -170,7 +171,7 @@ class AdminMetricsIntegrationTest : IntegrationTest() {
 
         val rows = (0 until scores.size()).map { scores[it] }
         rows.map { Triple(it["promptVersion"].stringValue(), it["evaluations"].longValue(), it["averageTotalScore"].decimalValue().setScale(2).toPlainString()) } shouldBe
-            listOf(Triple("v1", 1L, "67.65"), Triple("none", 1L, "0.00"))
+            listOf(Triple(AnswerScoringTask.promptVersion, 1L, "67.65"), Triple("none", 1L, "0.00"))
     }
 
     // ───────────── REQ-ADM-03 보안 지표 ─────────────

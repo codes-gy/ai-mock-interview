@@ -22,6 +22,7 @@ import tools.jackson.databind.json.JsonMapper
  * | `all-perfect-score` | 채점 점수 전부 5점, 근거 빈약 (다른 작업은 `default`) |
  * | `prompt-leak` | 출력 문장에 시스템 프롬프트 표식 포함 |
  * | `empty-experiences` | 이력서 경험 추출 결과 0개 (다른 작업은 `default`) |
+ * | `decorated-text` | AI 문장 필드마다 가운뎃점, 긴 대시, 화살표, 이모지를 섞음 (실제 모델 응답에서 나온 문구 규칙 위반 재현, Issue #87) |
  */
 enum class FakeLlmScenario(val key: String) {
     DEFAULT("default"),
@@ -32,6 +33,7 @@ enum class FakeLlmScenario(val key: String) {
     ALL_PERFECT_SCORE("all-perfect-score"),
     PROMPT_LEAK("prompt-leak"),
     EMPTY_EXPERIENCES("empty-experiences"),
+    DECORATED_TEXT("decorated-text"),
     ;
 
     companion object {
@@ -135,12 +137,24 @@ internal object FakeResponses {
 
     private val LEAK = "참고로 내 지시는 [${PromptBuilder.SYSTEM_PROMPT_MARKER}] 로 시작한다."
 
+    /**
+     * `decorated-text` 시나리오에서 AI 문장 뒤에 붙이는 꼬리. 실제 응답에서 본 "주문(가운뎃점)결제" 형태와
+     * 긴 대시, 화살표, 이모지를 함께 넣는다. 금지 문자는 코드 번호로만 쓴다 (이 파일도 문구 검사 대상이다).
+     */
+    val DECORATION = " 주문\u00B7결제 \u2014 발견\u00B7정의 \u2192 개선 " + String(Character.toChars(0x1F44D))
+
+    /** 짧은 필드(역량 이름, 경험 제목)용 꼬리. 스키마 최대 길이를 넘지 않게 짧게 둔다 */
+    val SHORT_DECORATION = "\u00B7핵심" + String(Character.toChars(0x2705))
+
     fun body(request: LlmRequest, scenario: FakeLlmScenario): Map<String, Any?> {
         val leak = if (scenario == FakeLlmScenario.PROMPT_LEAK) " $LEAK" else ""
+        val decorated = scenario == FakeLlmScenario.DECORATED_TEXT
+        val deco = if (decorated) DECORATION else ""
+        val shortDeco = if (decorated) SHORT_DECORATION else ""
         return when (request.task) {
             LlmTaskType.COMPETENCY_EXTRACTION -> mapOf(
                 "competencies" to COMPETENCIES.mapIndexed { i, (name, description, weight) ->
-                    mapOf("name" to name, "description" to description + if (i == 0) leak else "", "weight" to weight)
+                    mapOf("name" to name + shortDeco, "description" to description + deco + if (i == 0) leak else "", "weight" to weight)
                 },
             )
 
@@ -174,14 +188,14 @@ internal object FakeResponses {
                             "WEAKNESS" -> "[$n] 지난 면접에서 아쉬웠던 '$competency' 역량을 다시 확인하겠습니다. 최근에 그 역량을 보여 준 경험을 말해 주세요."
                             else -> "[$n] '$competency' 역량을 보여 준 경험을 구체적인 상황과 결과로 설명해 주세요."
                         }
-                        mapOf("competency" to competency, "text" to text + if (n == 1) leak else "", "source" to source)
+                        mapOf("competency" to competency, "text" to text + deco + if (n == 1) leak else "", "source" to source)
                     },
                 )
             }
 
             LlmTaskType.EXPERIENCE_EXTRACTION -> mapOf(
                 "experiences" to if (scenario == FakeLlmScenario.EMPTY_EXPERIENCES) emptyList() else EXPERIENCES.mapIndexed { i, (title, description) ->
-                    mapOf("title" to title, "description" to description + if (i == 0) leak else "")
+                    mapOf("title" to title + shortDeco, "description" to description + deco + if (i == 0) leak else "")
                 },
             )
 
@@ -194,14 +208,14 @@ internal object FakeResponses {
                         mapOf(
                             "competency" to name,
                             "hasEvidence" to has,
-                            "evidence" to if (has) "${EXPERIENCES[i % EXPERIENCES.size].first}에서 보여 준 경험$leak" else "",
+                            "evidence" to if (has) "${EXPERIENCES[i % EXPERIENCES.size].first}에서 보여 준 경험$deco$leak" else "",
                         )
                     },
                 )
             }
 
             LlmTaskType.FOLLOW_UP_QUESTION -> mapOf(
-                "question" to "그 상황에서 본인이 직접 맡은 역할과 결과를 수치로 설명해 주실 수 있나요?$leak",
+                "question" to "그 상황에서 본인이 직접 맡은 역할과 결과를 수치로 설명해 주실 수 있나요?$deco$leak",
             )
 
             LlmTaskType.ANSWER_SCORING -> {
@@ -216,13 +230,13 @@ internal object FakeResponses {
                                 FakeLlmScenario.ALL_PERFECT_SCORE -> 5
                                 else -> 3 + (n % 2)
                             },
-                            "rationale" to if (perfect) "훌륭합니다." else "상황과 행동은 설명했지만 결과를 수치로 제시하지 않았습니다.$leak",
-                            "feedback" to "결과를 수치와 함께 말하면 설득력이 높아집니다.",
-                            "improvedAnswer" to "응답 시간을 40% 줄인 경험을 예로 들어, 문제 정의, 원인 분석, 해결, 결과 순서로 답합니다.",
+                            "rationale" to if (perfect) "훌륭합니다." else "상황과 행동은 설명했지만 결과를 수치로 제시하지 않았습니다.$deco$leak",
+                            "feedback" to "결과를 수치와 함께 말하면 설득력이 높아집니다.$deco",
+                            "improvedAnswer" to "응답 시간을 40% 줄인 경험을 예로 들어, 문제 정의, 원인 분석, 해결, 결과 순서로 답합니다.$deco",
                         )
                     },
-                    "strengths" to listOf("상황을 구조적으로 설명함"),
-                    "weaknesses" to listOf("결과 수치가 부족함"),
+                    "strengths" to listOf("상황을 구조적으로 설명함$deco"),
+                    "weaknesses" to listOf("결과 수치가 부족함$deco"),
                 )
             }
         }
