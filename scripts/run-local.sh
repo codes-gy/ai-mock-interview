@@ -6,12 +6,12 @@
 #   scripts/run-local.sh --real      # 실제 Claude API (ANTHROPIC_API_KEY 환경변수 필요, 사용한 만큼 요금)
 #   scripts/run-local.sh --reset     # DB를 지우고 새로 시작 (--real과 함께 써도 된다)
 #
-# 실제 AI로 띄우는 예 (PowerShell):
-#   $env:ANTHROPIC_API_KEY = "<발급받은 키>"
-#   bash scripts/run-local.sh --real
+# 실제 AI로 띄우는 예: 저장소 루트의 .env.example을 .env로 복사해 키를 채운 뒤
+#   scripts/run-local.sh --real
+# Windows PowerShell에서는 & "C:\Program Files\Git\bin\bash.exe" scripts/run-local.sh --real
 #
-# 키는 이 터미널의 환경변수에서만 읽는다. 파일에 저장하거나 화면에 출력하지 않는다.
-# 운영자 화면을 보려면 ADMIN_EMAILS 환경변수에 가입할 이메일을 넣고 실행한다.
+# .env(git에서 제외됨)나 터미널 환경변수에서 키를 읽는다. 키를 화면이나 로그에 출력하지 않는다.
+# 운영자 화면을 보려면 ADMIN_EMAILS에 가입할 이메일을 넣는다.
 #
 # 주소: 프론트 http://localhost:3000, 백엔드 http://localhost:8080, API 문서 http://localhost:8080/api/docs
 # 포트를 바꾸려면 FRONTEND_PORT, BACKEND_PORT, DB_PORT 환경변수를 쓴다.
@@ -30,14 +30,21 @@ for arg in "$@"; do
   case "$arg" in
     --real) PROVIDER=real ;;
     --reset) RESET=1 ;;
-    -h|--help) sed -n '2,18p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,19p' "$0"; exit 0 ;;
     *) echo "알 수 없는 옵션: $arg (--real, --reset, --help)"; exit 2 ;;
   esac
 done
 
+if [[ -f "$ROOT/.env" ]]; then # 메모장에서 저장한 CRLF 줄끝도 읽도록 CR 문자를 지운다
+  set -a
+  # shellcheck disable=SC1090
+  source <(tr -d '\r' <"$ROOT/.env")
+  set +a
+fi
+
 if [[ "$PROVIDER" == "real" && -z "${ANTHROPIC_API_KEY:-}" ]]; then
   echo "실제 AI 모드에는 ANTHROPIC_API_KEY 환경변수가 필요합니다."
-  echo "PowerShell: \$env:ANTHROPIC_API_KEY = \"<발급받은 키>\"  후 다시 실행"
+  echo ".env에 ANTHROPIC_API_KEY=<발급받은 키> 를 넣고 다시 실행하세요 (.env.example 참고)"
   exit 1
 fi
 
