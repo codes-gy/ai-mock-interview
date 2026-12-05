@@ -18,7 +18,7 @@ import java.time.Clock
  * 2. 프롬프트 구성: 버전이 붙은 템플릿, 사용자 텍스트는 데이터 영역에만
  * 3. 클라이언트 호출: 일시적 오류만 최대 [LlmProperties.maxRetries]회 재시도, 지수 백오프 (REQ-LLM-02)
  * 4. 스키마 검증: 실패하면 [LlmProperties.schemaRetries]회 재요청 (REQ-LLM-03)
- * 5. 출력 필터: 점수 이상, 프롬프트 유출(#6). 거부도 재요청 대상
+ * 5. 출력 필터: 점수 이상, 프롬프트 유출(#6). 거부도 재요청 대상. 그 전에 AI 문장 필드에서 문구 규칙 위반 문자를 정리한다(#87)
  * 6. 호출 기록: 공급자를 부를 때마다 한 행 (REQ-LLM-05)
  *
  * 끝내 실패하면 [LlmUnavailableException]을 던진다. 호출한 모듈이 보상(면접 FAILED, 환불)을 맡는다.
@@ -96,7 +96,8 @@ class LlmGateway(
         }
         val schemaErrors = task.outputSchema.validate(json)
         if (schemaErrors.isNotEmpty()) return Interpretation(null, LlmErrorType.SCHEMA_INVALID, schemaErrors.take(5).joinToString())
-        val output = task.toOutput(json)
+        // 화면 문구 규칙 정리를 중복, 일관성 검사보다 먼저 한다 (Issue #87)
+        val output = task.withPlainText(task.toOutput(json))
         val consistency = task.consistencyErrors(input, output)
         if (consistency.isNotEmpty()) return Interpretation(null, LlmErrorType.SCHEMA_INVALID, consistency.take(5).joinToString())
         for (filter in outputFilters) {

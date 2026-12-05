@@ -44,6 +44,14 @@ interface LlmTask<I : Any, O : Any> {
 
     /** [outputSchema] 검증을 통과한 JSON을 결과 타입으로 바꾼다. */
     fun toOutput(json: JsonNode): O
+
+    /**
+     * 화면에 보일 AI 문장 필드에 문구 규칙([com.mockinterview.llm.domain.PlainTextRules.clean])을 적용한 결과 (Issue #87).
+     * 게이트웨이가 [toOutput] 직후, [consistencyErrors] 전에 부른다.
+     * 다른 값과 맞춰 보는 참조 필드(역량 이름 참조, 질문 번호, 출처)는 바꾸지 않는다. 사용자 입력은 여기까지 오지 않는다.
+     * 새 작업을 만들 때 어느 필드가 AI 문장인지 반드시 정하도록 기본 구현을 두지 않는다.
+     */
+    fun withPlainText(output: O): O
 }
 
 /** 데이터 영역에 들어갈 사용자 텍스트 한 덩어리. [name]은 영문 식별자(`job_posting`, `answer` 등). */

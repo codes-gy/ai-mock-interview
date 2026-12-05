@@ -5,6 +5,7 @@ import com.mockinterview.llm.domain.OutputSchema.Arr
 import com.mockinterview.llm.domain.OutputSchema.Int32
 import com.mockinterview.llm.domain.OutputSchema.Obj
 import com.mockinterview.llm.domain.OutputSchema.Str
+import com.mockinterview.llm.domain.PlainTextRules
 import tools.jackson.databind.JsonNode
 
 /*
@@ -29,7 +30,7 @@ object CompetencyExtractionTask : LlmTask<CompetencyExtractionInput, CompetencyE
     const val MAX_COMPETENCIES = 8
 
     override val type = LlmTaskType.COMPETENCY_EXTRACTION
-    override val promptVersion = "v1"
+    override val promptVersion = "v2"
     override val instructions = """
         작업: 채용 공고(<data name="job_posting">)에서 면접으로 확인할 요구 역량을 $MIN_COMPETENCIES–${MAX_COMPETENCIES}개 추출한다.
         - name: 역량 이름 (짧은 명사구, 서로 겹치지 않게)
@@ -64,6 +65,10 @@ object CompetencyExtractionTask : LlmTask<CompetencyExtractionInput, CompetencyE
 
     override fun consistencyErrors(input: CompetencyExtractionInput, output: CompetencyExtractionOutput) =
         duplicates(output.competencies.map { it.name }, "역량 이름")
+
+    override fun withPlainText(output: CompetencyExtractionOutput) = CompetencyExtractionOutput(
+        output.competencies.map { it.copy(name = plain(it.name), description = plain(it.description)) },
+    )
 
     override fun toOutput(json: JsonNode) = CompetencyExtractionOutput(
         json.items("competencies").map {
@@ -130,7 +135,7 @@ object QuestionGenerationTask : LlmTask<QuestionGenerationInput, QuestionGenerat
     private const val MAX_QUESTIONS = 10
 
     override val type = LlmTaskType.QUESTION_GENERATION
-    override val promptVersion = "v3"
+    override val promptVersion = "v4"
     override val instructions = """
         작업: 채용 공고와 역량 목록을 바탕으로 면접 질문을 정확히 questionCount 매개변수만큼 만든다.
         - competency: 반드시 competencies 매개변수에 있는 이름 중 하나를 그대로 쓴다
@@ -217,6 +222,10 @@ object QuestionGenerationTask : LlmTask<QuestionGenerationInput, QuestionGenerat
         return errors
     }
 
+    /** competency는 입력 역량 이름과 맞춰 보는 참조라 그대로 둔다 */
+    override fun withPlainText(output: QuestionGenerationOutput) =
+        QuestionGenerationOutput(output.questions.map { it.copy(text = plain(it.text)) })
+
     override fun toOutput(json: JsonNode) = QuestionGenerationOutput(
         json.items("questions").map {
             GeneratedQuestion(
@@ -240,7 +249,7 @@ object ExperienceExtractionTask : LlmTask<ExperienceExtractionInput, ExperienceE
     const val MAX_EXPERIENCES = 15
 
     override val type = LlmTaskType.EXPERIENCE_EXTRACTION
-    override val promptVersion = "v1"
+    override val promptVersion = "v2"
     override val instructions = """
         작업: 이력서(<data name="resume">)에서 면접에서 물어볼 만한 프로젝트와 경험을 최대 ${MAX_EXPERIENCES}개 추출한다.
         경험이 하나도 없으면 빈 목록을 돌려준다.
@@ -270,6 +279,10 @@ object ExperienceExtractionTask : LlmTask<ExperienceExtractionInput, ExperienceE
     override fun consistencyErrors(input: ExperienceExtractionInput, output: ExperienceExtractionOutput) =
         duplicates(output.experiences.map { it.title }, "경험")
 
+    override fun withPlainText(output: ExperienceExtractionOutput) = ExperienceExtractionOutput(
+        output.experiences.map { it.copy(title = plain(it.title), description = plain(it.description)) },
+    )
+
     override fun toOutput(json: JsonNode) = ExperienceExtractionOutput(
         json.items("experiences").map { ExtractedExperience(it.get("title").stringValue().trim(), it.get("description").stringValue().trim()) },
     )
@@ -292,7 +305,7 @@ object GapAnalysisTask : LlmTask<GapAnalysisInput, GapAnalysisOutput> {
     private const val MAX_COMPETENCIES = 8
 
     override val type = LlmTaskType.GAP_ANALYSIS
-    override val promptVersion = "v1"
+    override val promptVersion = "v2"
     override val instructions = """
         작업: 공고의 역량(<data name="competencies">)마다 이력서 경험(<data name="experiences">)에 근거가 있는지 판단한다.
         - competency: 역량 이름을 그대로, 모든 역량을 한 번씩
@@ -334,6 +347,10 @@ object GapAnalysisTask : LlmTask<GapAnalysisInput, GapAnalysisOutput> {
         return errors
     }
 
+    /** competency는 입력 역량 이름과 맞춰 보는 참조라 그대로 둔다 */
+    override fun withPlainText(output: GapAnalysisOutput) =
+        GapAnalysisOutput(output.evidence.map { it.copy(evidence = plain(it.evidence)) })
+
     override fun toOutput(json: JsonNode) = GapAnalysisOutput(
         json.items("evidence").map {
             CompetencyEvidence(it.get("competency").stringValue().trim(), it.get("hasEvidence").booleanValue(), it.get("evidence").stringValue().trim())
@@ -353,7 +370,7 @@ data class FollowUpQuestionOutput(val question: String)
 
 object FollowUpQuestionTask : LlmTask<FollowUpQuestionInput, FollowUpQuestionOutput> {
     override val type = LlmTaskType.FOLLOW_UP_QUESTION
-    override val promptVersion = "v1"
+    override val promptVersion = "v2"
     override val instructions = """
         작업: 면접 질문(<data name="question">)과 지원자의 답변(<data name="answer">)을 보고,
         competency 매개변수의 역량을 더 깊이 확인할 꼬리 질문 한 문장을 만든다.
@@ -368,6 +385,8 @@ object FollowUpQuestionTask : LlmTask<FollowUpQuestionInput, FollowUpQuestionOut
     )
 
     override fun parameters(input: FollowUpQuestionInput) = mapOf("competency" to input.competency)
+
+    override fun withPlainText(output: FollowUpQuestionOutput) = FollowUpQuestionOutput(plain(output.question))
 
     override fun toOutput(json: JsonNode) = FollowUpQuestionOutput(json.get("question").stringValue().trim())
 }
@@ -403,7 +422,7 @@ object AnswerScoringTask : LlmTask<AnswerScoringInput, AnswerScoringOutput> {
     private const val MAX_QUESTIONS = 40
 
     override val type = LlmTaskType.ANSWER_SCORING
-    override val promptVersion = "v1"
+    override val promptVersion = "v2"
     override val instructions = """
         작업: 각 질문의 답변을 연결된 역량의 기준(<data name="competencies">)에 따라 채점한다.
         - questionNumber: <data name="qa_N">의 N
@@ -457,6 +476,14 @@ object AnswerScoringTask : LlmTask<AnswerScoringInput, AnswerScoringOutput> {
         return errors
     }
 
+    override fun withPlainText(output: AnswerScoringOutput) = AnswerScoringOutput(
+        scores = output.scores.map {
+            it.copy(rationale = plain(it.rationale), feedback = plain(it.feedback), improvedAnswer = plain(it.improvedAnswer))
+        },
+        strengths = output.strengths.map(::plain),
+        weaknesses = output.weaknesses.map(::plain),
+    )
+
     override fun toOutput(json: JsonNode) = AnswerScoringOutput(
         scores = json.items("scores").map {
             QuestionScore(
@@ -482,6 +509,9 @@ private fun duplicates(values: List<String>, label: String): List<String> =
 private val WHITESPACE_RUN = Regex("""\s+""")
 
 private fun duplicateKey(text: String): String = text.trim().replace(WHITESPACE_RUN, " ").lowercase()
+
+/** AI 문장 하나에 문구 규칙을 적용한다 (Issue #87) */
+private fun plain(text: String): String = PlainTextRules.clean(text)
 
 /** 배열 필드의 항목. Jackson 3의 JsonNode.map은 컬렉션 map이 아니므로 명시적으로 꺼낸다. */
 private fun JsonNode.items(field: String): List<JsonNode> = get(field).let { array -> (0 until array.size()).map { array.get(it) } }
