@@ -50,6 +50,13 @@ class LlmConfigTest {
     }
 
     @Test
+    fun `REQ-LLM-02 작업별 타임아웃을 설정에서 읽고 없는 작업은 기본값을 쓴다`() {
+        val properties = bind("app.llm.tasks.answer-scoring.timeout" to "90s")
+        properties.timeoutFor(com.mockinterview.llm.application.task.LlmTaskType.ANSWER_SCORING) shouldBe java.time.Duration.ofSeconds(90)
+        properties.timeoutFor(com.mockinterview.llm.application.task.LlmTaskType.QUESTION_GENERATION) shouldBe java.time.Duration.ofSeconds(25)
+    }
+
+    @Test
     fun `REQ-LLM-02 작업별 effort와 max-tokens를 설정에서 읽는다`() {
         val properties = bind(
             "app.llm.tasks.follow-up-question.effort" to "low",

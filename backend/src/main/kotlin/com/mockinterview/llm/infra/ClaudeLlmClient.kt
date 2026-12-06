@@ -3,6 +3,7 @@ package com.mockinterview.llm.infra
 import com.anthropic.client.AnthropicClient
 import com.anthropic.client.okhttp.AnthropicOkHttpClient
 import com.anthropic.core.JsonValue
+import com.anthropic.core.RequestOptions
 import com.anthropic.errors.AnthropicIoException
 import com.anthropic.errors.AnthropicServiceException
 import com.anthropic.models.beta.AnthropicBeta
@@ -30,6 +31,7 @@ import java.time.Duration
  * - 거절: 서버 측 폴백(`fallbacks: "default"`, beta `server-side-fallback-2026-07-01`)을 켠다.
  *   폴백까지 거절하면 `stop_reason: refusal`, [LlmErrorType.REFUSAL] (재시도 안 함).
  * - `max_tokens`로 잘린 응답은 [LlmErrorType.TRUNCATED] (재시도 안 함).
+ * - 타임아웃: 생성자 값이 기본이고, 요청에 작업별 타임아웃이 실려 있으면 그 값으로 덮는다.
  * - 재시도: SDK 재시도는 0으로 끈다. 게이트웨이가 REQ-LLM-02 규칙으로 재시도한다 (이중 재시도 방지).
  *
  * `llm` 패키지 밖에서 참조할 수 없다 (ArchUnit, ADR-004).
@@ -52,7 +54,8 @@ class ClaudeLlmClient(
 
     override fun complete(request: LlmRequest): LlmResponse {
         val message = try {
-            client.beta().messages().create(toParams(request))
+            val options = request.timeout?.let { RequestOptions.builder().timeout(it).build() } ?: RequestOptions.none()
+            client.beta().messages().create(toParams(request), options)
         } catch (e: AnthropicServiceException) {
             throw LlmClientException(classify(e.statusCode()), "Claude API 오류 status=${e.statusCode()} type=${e.errorType().orElse(null)}", e)
         } catch (e: AnthropicIoException) {

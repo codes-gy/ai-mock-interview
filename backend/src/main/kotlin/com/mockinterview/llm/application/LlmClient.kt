@@ -2,6 +2,7 @@ package com.mockinterview.llm.application
 
 import com.mockinterview.llm.application.task.LlmTaskType
 import com.mockinterview.llm.domain.LlmErrorType
+import java.time.Duration
 
 /**
  * LLM 공급자 추상화 (REQ-LLM-01). 구현은 가짜(`FakeLlmClient`)와 실제(`ClaudeLlmClient`) 두 가지다.
@@ -35,6 +36,8 @@ data class LlmRequest(
     val effort: LlmEffort,
     val maxTokens: Int,
     val parameters: Map<String, Any?> = emptyMap(),
+    /** 이 호출의 타임아웃. 비우면 클라이언트 기본값 */
+    val timeout: Duration? = null,
 )
 
 data class LlmResponse(

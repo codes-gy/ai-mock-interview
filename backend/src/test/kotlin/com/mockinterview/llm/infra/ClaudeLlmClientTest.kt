@@ -135,6 +135,22 @@ class ClaudeLlmClientTest {
     }
 
     @Test
+    fun `REQ-LLM-02 요청에 실린 작업별 타임아웃이 클라이언트 기본값보다 우선한다`() {
+        server.enqueue(200, message("{}"), delayMillis = 3_000)
+
+        shouldThrow<LlmClientException> {
+            client(timeout = Duration.ofSeconds(5)).complete(request.copy(timeout = Duration.ofMillis(300)))
+        }.type shouldBe LlmErrorType.TIMEOUT
+    }
+
+    @Test
+    fun `REQ-LLM-02 작업별 타임아웃이 기본값보다 길면 그만큼 기다려 응답을 받는다`() {
+        server.enqueue(200, message("""{"ok":true}"""), delayMillis = 800)
+
+        client(timeout = Duration.ofMillis(300)).complete(request.copy(timeout = Duration.ofSeconds(5))).text shouldContain "ok"
+    }
+
+    @Test
     fun `REQ-LLM-02 실제 클라이언트의 재시도는 게이트웨이가 한 곳에서 한다 (500 두 번 뒤 성공 = 요청 3번)`() {
         server.enqueue(500, error("api_error"))
         server.enqueue(500, error("api_error"))

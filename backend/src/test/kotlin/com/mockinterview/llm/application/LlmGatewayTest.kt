@@ -148,6 +148,40 @@ class LlmGatewayTest {
     }
 
     @Test
+    fun `REQ-LLM-02 작업별 타임아웃이 없으면 요청에 기본 타임아웃을 싣는다`() {
+        val client = ScriptedLlmClient(Reply(validScoringJson()))
+        score(client)
+
+        client.requests.single().timeout shouldBe Duration.ofSeconds(25)
+    }
+
+    @Test
+    fun `REQ-LLM-02 채점처럼 작업별 타임아웃을 정하면 그 작업 요청에만 싣는다`() {
+        val scoringOnly = LlmProperties(tasks = mapOf("answer-scoring" to LlmProperties.TaskSettings(timeout = Duration.ofSeconds(90))))
+        val client = ScriptedLlmClient(Reply(validScoringJson()))
+        val gateway = LlmGateway(
+            scoringOnly, LlmClientSelector(fake = client, real = null), emptyList(), emptyList(),
+            recorder, clock, JsonMapper.builder().build(), sleeper,
+        )
+
+        score(client, gateway)
+
+        client.requests.single().timeout shouldBe Duration.ofSeconds(90)
+        scoringOnly.timeoutFor(LlmTaskType.FOLLOW_UP_QUESTION) shouldBe Duration.ofSeconds(25)
+    }
+
+    @Test
+    fun `REQ-LLM-02 작업별 타임아웃은 0보다 크고 3분 이하여야 시작할 수 있다`() {
+        listOf(Duration.ZERO, Duration.ofSeconds(181)).forEach { bad ->
+            shouldThrow<IllegalArgumentException> {
+                LlmProperties(tasks = mapOf("answer-scoring" to LlmProperties.TaskSettings(timeout = bad)))
+            }.message shouldContain "answer-scoring"
+        }
+        LlmProperties(tasks = mapOf("answer-scoring" to LlmProperties.TaskSettings(timeout = Duration.ofMinutes(3))))
+            .timeoutFor(LlmTaskType.ANSWER_SCORING) shouldBe Duration.ofMinutes(3)
+    }
+
+    @Test
     fun `REQ-LLM-02 타임아웃을 30초 이상으로 설정하면 시작할 수 없다`() {
         shouldThrow<IllegalArgumentException> { LlmProperties(timeout = Duration.ofSeconds(30)) }
             .message shouldContain "30초"
