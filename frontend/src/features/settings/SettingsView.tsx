@@ -73,7 +73,7 @@ function SettingsContent({ isDemo }: { isDemo: boolean }) {
         <Link href="/dashboard" className="text-sm text-zinc-500 underline">
           대시보드
         </Link>
-        <h1 className="text-2xl font-bold">설정</h1>
+        <h1 className="font-serif text-3xl font-bold tracking-tight">설정</h1>
       </header>
 
       <section aria-labelledby="privacy-title" className="flex flex-col gap-2 border-t border-zinc-300 pt-5 dark:border-zinc-700">

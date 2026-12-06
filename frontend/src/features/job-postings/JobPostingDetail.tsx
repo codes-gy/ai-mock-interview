@@ -88,7 +88,7 @@ function DetailContent({ id }: { id: number }) {
           공고 목록
         </Link>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h1 className="text-2xl font-bold">공고 상세</h1>
+          <h1 className="font-serif text-3xl font-bold tracking-tight">공고 상세</h1>
           <button type="button" onClick={onDelete} disabled={busy} className="text-sm text-red-600 underline disabled:opacity-60">
             삭제
           </button>

@@ -37,6 +37,11 @@
   --color-ink: var(--ink);
   --color-navy: var(--navy);
   --color-signal: var(--signal);
+  --color-seat: var(--seat-bg);
+  --color-seat-ink: var(--seat-ink);
+  --color-seat-muted: var(--seat-muted);
+  --color-seat-line: var(--seat-line);
+  --color-seat-signal: var(--seat-signal);
 
   --font-sans: var(--font-plex), "Malgun Gothic", system-ui, sans-serif;
   --font-serif: var(--font-myeongjo), "Batang", serif;
@@ -49,6 +54,12 @@
   --ink: #18202b;
   --navy: #1f3a6b;
   --signal: #a8570c;
+  /* 면접관 자리 (남색 바탕) */
+  --seat-bg: #172a4f;
+  --seat-ink: #f1f4f9;
+  --seat-muted: #aebbd3;
+  --seat-line: #3a5181;
+  --seat-signal: #f2b66d;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -58,6 +69,11 @@
     --ink: #e4e8ef;
     --navy: #9db6e3;
     --signal: #e3a35c;
+    --seat-bg: #121d33;
+    --seat-ink: #e8edf5;
+    --seat-muted: #95a5c2;
+    --seat-line: #2c3d60;
+    --seat-signal: #f0b46a;
   }
 }
 
@@ -121,4 +137,23 @@ body {
   .home-time-bar > span {
     animation: none;
   }
+}
+
+/* 면접관 자리. 질문과 남은 시간, 평가 요약이 놓인다 */
+.seat {
+  background: var(--seat-bg);
+  color: var(--seat-ink);
+}
+.seat a {
+  color: inherit;
+}
+.seat-time-bar {
+  height: 4px;
+  background: color-mix(in oklab, var(--seat-ink) 18%, transparent);
+}
+.seat-time-bar > span {
+  background: var(--seat-ink);
+}
+.seat-time-bar[data-low="true"] > span {
+  background: var(--seat-signal);
 }

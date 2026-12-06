@@ -59,7 +59,8 @@ export function AppHeader() {
         <>
           <nav
             aria-label="주요 화면"
-            className="flex flex-1 flex-wrap items-center gap-x-3 gap-y-1 text-sm"
+            // 좁은 화면에서는 이름과 계정 버튼 아래 한 줄로 두고 옆으로 밀어 본다
+            className="order-last -mx-1 flex w-full items-center gap-x-4 overflow-x-auto text-sm whitespace-nowrap md:order-none md:mx-0 md:w-auto md:flex-1"
           >
             {NAV_LINKS.map((l) => (
               <Link
@@ -81,7 +82,7 @@ export function AppHeader() {
               </Link>
             )}
           </nav>
-          <div className="flex items-center gap-2 text-sm">
+          <div className="ml-auto flex items-center gap-2 text-sm">
             {state.me.isDemo && (
               <span className="rounded bg-emerald-50 px-2 py-0.5 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">
                 데모

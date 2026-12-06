@@ -69,12 +69,12 @@ function ReportContent({ id }: { id: number }) {
 
   const report = state.report;
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-4 py-12">
+    <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-8 px-5 py-12 sm:px-8">
       <header className="flex flex-col gap-2">
-        <Link href="/dashboard" className="text-sm text-zinc-500 underline">
+        <Link href="/dashboard" className="text-sm text-zinc-500 underline underline-offset-4">
           대시보드
         </Link>
-        <h1 className="text-2xl font-bold">면접 리포트</h1>
+        <h1 className="font-serif text-3xl font-bold tracking-tight">면접 리포트</h1>
       </header>
 
       <section role="status" aria-live="polite" aria-label="평가 상태">
@@ -94,9 +94,10 @@ function ReportContent({ id }: { id: number }) {
 
       {report.status === "EVALUATED" && (
         <>
-          <ReportBody report={report} feedbackOf={feedback.display} />
           {/* 결과를 먼저 보여 주고 공유는 그 아래에 둔다 */}
-          <ShareLinks interviewId={id} />
+          <ReportBody report={report} feedbackOf={feedback.display}>
+            <ShareLinks interviewId={id} />
+          </ReportBody>
         </>
       )}
     </main>
@@ -156,67 +157,82 @@ const fullFeedback = (_seq: number, full: string): ShownText => ({ text: full, s
  * 총점, 등급, 역량별 점수, 강점과 약점, 질문별 피드백, 답변 분석 (공유 화면도 쓴다).
  * [feedbackOf]는 질문별로 지금 보일 피드백을 준다. 작성자 화면은 실시간 표시(REQ-RT-01)에 쓴다
  */
-export function ReportBody({ report, feedbackOf = fullFeedback }: { report: ReportBodyData; feedbackOf?: (seq: number, full: string) => ShownText }) {
+export function ReportBody({
+  report,
+  feedbackOf = fullFeedback,
+  children,
+}: {
+  report: ReportBodyData;
+  feedbackOf?: (seq: number, full: string) => ShownText;
+  /** 질문별 피드백과 답변 분석 아래에 이어 붙일 내용 (작성자 화면의 공유 링크) */
+  children?: React.ReactNode;
+}) {
   return (
-    <>
-      <section aria-label="총점" className="flex items-end gap-5 border-b border-zinc-300 pb-6 dark:border-zinc-700">
-        <p className="font-serif text-7xl leading-none font-bold text-navy" aria-label="등급">
-          {report.grade}
-        </p>
-        <p className="pb-1 text-lg text-zinc-600 dark:text-zinc-400">
-          총점 <span className="text-2xl font-semibold text-ink tabular-nums">{Number(report.totalScore ?? 0).toFixed(2)}</span> / 100
-        </p>
-      </section>
+    <div className="grid gap-10 lg:grid-cols-[minmax(0,23rem)_minmax(0,1fr)] lg:items-start lg:gap-14">
+      {/* 면접관 자리: 평가 요약. 넓은 화면에서는 질문별 피드백을 읽는 동안 옆에 붙어 있다 */}
+      <aside className="seat flex flex-col gap-8 rounded-xl p-6 sm:p-8 lg:sticky lg:top-6">
+        <section aria-label="총점" className="flex items-end gap-5">
+          <p className="font-serif text-8xl leading-none font-bold text-seat-ink" aria-label="등급">
+            {report.grade}
+          </p>
+          <p className="pb-2 text-seat-muted">
+            총점 <span className="text-2xl font-semibold text-seat-ink tabular-nums">{Number(report.totalScore ?? 0).toFixed(2)}</span> / 100
+          </p>
+        </section>
 
-      <section aria-labelledby="competency-title" className="flex flex-col gap-3">
-        <h2 id="competency-title" className="text-lg font-semibold">
-          역량별 점수
-        </h2>
-        <ul aria-label="역량별 점수" className="flex flex-col divide-y divide-zinc-200 border-y border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
-          {report.competencyScores.map((c) => (
-            <li key={c.competencyName} className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-2 py-3 sm:grid-cols-[1fr_10rem_auto]">
-              <span>
-                {c.competencyName} <span className="text-sm text-zinc-500">가중치 {c.weight}</span>
-              </span>
-              {/* 5점 만점에서 얼마나 찼는지. 숫자가 옆에 있으므로 화면 읽기에서는 숨긴다 */}
-              <span aria-hidden="true" className="col-span-2 row-start-2 h-1.5 rounded-full bg-zinc-200 sm:col-span-1 sm:row-start-1 sm:col-start-2 dark:bg-zinc-800">
-                <span className="block h-full rounded-full bg-navy" style={{ width: `${Math.max(0, Math.min(100, (Number(c.score) / 5) * 100))}%` }} />
-              </span>
-              <span className="font-semibold tabular-nums">{Number(c.score).toFixed(2)} / 5</span>
-            </li>
-          ))}
-        </ul>
-      </section>
+        <section aria-labelledby="competency-title" className="flex flex-col gap-3">
+          <h2 id="competency-title" className="text-sm font-semibold text-seat-muted">
+            역량별 점수
+          </h2>
+          <ul aria-label="역량별 점수" className="flex flex-col gap-4">
+            {report.competencyScores.map((c) => (
+              <li key={c.competencyName} className="flex flex-col gap-1.5">
+                <span className="flex items-baseline justify-between gap-3">
+                  <span>
+                    {c.competencyName} <span className="text-sm text-seat-muted">가중치 {c.weight}</span>
+                  </span>
+                  <span className="font-semibold tabular-nums">{Number(c.score).toFixed(2)} / 5</span>
+                </span>
+                {/* 5점 만점에서 얼마나 찼는지. 숫자가 옆에 있으므로 화면 읽기에서는 숨긴다 */}
+                <span aria-hidden="true" className="h-1 rounded-full bg-seat-line">
+                  <span className="block h-full rounded-full bg-seat-ink" style={{ width: `${Math.max(0, Math.min(100, (Number(c.score) / 5) * 100))}%` }} />
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
 
-      <div className="grid gap-4 sm:grid-cols-2">
         <Highlights title="강점" items={report.strengths} />
         <Highlights title="약점" items={report.weaknesses} />
+      </aside>
+
+      <div className="flex flex-col gap-12">
+        <section aria-labelledby="questions-title" className="flex flex-col gap-3">
+          <h2 id="questions-title" className="font-serif text-2xl font-bold">
+            질문별 피드백
+          </h2>
+          <ol aria-label="질문별 피드백" className="flex flex-col divide-y divide-zinc-200 border-t border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
+            {report.questions.map((q) => (
+              <QuestionItem key={q.seq} q={q} feedback={feedbackOf(q.seq, q.feedback)} />
+            ))}
+          </ol>
+        </section>
+
+        {report.answerMetrics && <SummarySection summary={report.answerMetrics} />}
+        {children}
       </div>
-
-      <section aria-labelledby="questions-title" className="flex flex-col gap-3">
-        <h2 id="questions-title" className="text-lg font-semibold">
-          질문별 피드백
-        </h2>
-        <ol aria-label="질문별 피드백" className="flex flex-col divide-y divide-zinc-200 border-t border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
-          {report.questions.map((q) => (
-            <QuestionItem key={q.seq} q={q} feedback={feedbackOf(q.seq, q.feedback)} />
-          ))}
-        </ol>
-      </section>
-
-      {report.answerMetrics && <SummarySection summary={report.answerMetrics} />}
-    </>
+    </div>
   );
 }
 
 function Highlights({ title, items }: { title: string; items: string[] }) {
   return (
-    <section aria-label={title} className="border-l-2 border-zinc-900 pl-4 dark:border-zinc-300">
-      <h2 className="font-semibold">{title}</h2>
+    <section aria-label={title} className="flex flex-col gap-2 border-t border-seat-line pt-5">
+      <h2 className="text-sm font-semibold text-seat-muted">{title}</h2>
       {items.length === 0 ? (
-        <p className="mt-2 text-sm text-zinc-500">없음</p>
+        <p className="text-sm text-seat-muted">없음</p>
       ) : (
-        <ul className="interviewer mt-2 flex list-disc flex-col gap-1 pl-5">
+        <ul className="interviewer flex list-disc flex-col gap-2 pl-5 text-[0.95rem]">
           {items.map((t) => (
             <li key={t}>{t}</li>
           ))}

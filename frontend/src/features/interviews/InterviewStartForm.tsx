@@ -103,7 +103,7 @@ function FormContent() {
         <Link href="/dashboard" className="text-sm text-zinc-500 underline">
           대시보드
         </Link>
-        <h1 className="text-2xl font-bold">면접 시작</h1>
+        <h1 className="font-serif text-3xl font-bold tracking-tight">면접 시작</h1>
         <p className="text-sm text-zinc-500">시작하면 이용권 1개를 씁니다. 질문을 만들지 못하면 자동으로 돌려드립니다.</p>
       </header>
 

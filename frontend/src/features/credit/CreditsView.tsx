@@ -57,7 +57,7 @@ export function CreditsView() {
       {() => (
         <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-4 py-16">
           <header className="flex items-center justify-between gap-4">
-            <h1 className="text-2xl font-bold">이용권</h1>
+            <h1 className="font-serif text-3xl font-bold tracking-tight">이용권</h1>
             <Link href="/dashboard" className="text-sm text-zinc-600 underline dark:text-zinc-400">
               대시보드
             </Link>

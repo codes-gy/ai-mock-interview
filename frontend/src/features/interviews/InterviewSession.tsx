@@ -69,70 +69,110 @@ function SessionContent({ id }: { id: number }) {
   }
 
   const interview = state.interview;
-  return (
-    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-4 py-12">
-      <header className="flex flex-col gap-2">
-        <Link href="/dashboard" className="text-sm text-zinc-500 underline">
-          대시보드
-        </Link>
-        <h1 className="text-sm font-semibold text-zinc-600 dark:text-zinc-400">모의 면접</h1>
-      </header>
-
-      <section role="status" aria-live="polite" aria-label="면접 상태">
-        {interview.step === "GENERATING_QUESTIONS" && <Notice tone="info">{SESSION_MESSAGES.generatingQuestions}</Notice>}
-        {interview.step === "GENERATING_FOLLOW_UP" && <Notice tone="info">{SESSION_MESSAGES.generatingFollowUp}</Notice>}
-        {interview.step !== "ANSWERING" && questionStream.streaming && (
-          <p aria-label="받고 있는 질문" className="interviewer text-2xl sm:text-[1.7rem]">
-            {questionStream.streaming.text}
-          </p>
-        )}
-        {interview.step === "ENDED" && <Ended interview={interview} />}
-      </section>
-
-      {interview.step === "ANSWERING" && interview.currentQuestion && readAloud.supported && (
-        <div className="flex flex-wrap items-center gap-3 text-sm">
-          <label className="flex items-center gap-2">
-            <input type="checkbox" checked={readAloud.on} onChange={(e) => readAloud.toggle(e.target.checked)} />
-            질문 읽어 주기
-          </label>
-          <button type="button" onClick={readAloud.replay} className="underline">
-            질문 다시 듣기
-          </button>
-        </div>
+  const header = (
+    <header className="flex flex-col gap-1">
+      <Link href="/dashboard" className="text-sm text-seat-muted underline underline-offset-4">
+        대시보드
+      </Link>
+      <h1 className="text-sm font-semibold text-seat-muted">모의 면접</h1>
+    </header>
+  );
+  const status = (
+    <section role="status" aria-live="polite" aria-label="면접 상태" className="flex flex-col gap-4 empty:hidden">
+      {interview.step === "GENERATING_QUESTIONS" && <Notice tone="info">{SESSION_MESSAGES.generatingQuestions}</Notice>}
+      {interview.step === "GENERATING_FOLLOW_UP" && <Notice tone="info">{SESSION_MESSAGES.generatingFollowUp}</Notice>}
+      {interview.step !== "ANSWERING" && questionStream.streaming && (
+        <p aria-label="받고 있는 질문" className="interviewer text-2xl sm:text-[2rem] sm:leading-[1.5]">
+          {questionStream.streaming.text}
+        </p>
       )}
-
-      {interview.step === "ANSWERING" && interview.currentQuestion && (
-        <QuestionCard
-          key={interview.currentQuestion.id}
-          interviewId={id}
-          question={interview.currentQuestion}
-          questionCount={interview.questionCount}
-          onAccepted={setInterview}
-          display={questionStream.display(interview.currentQuestion.id, interview.currentQuestion.text)}
-        />
-      )}
-
+      {interview.step === "ENDED" && <Ended interview={interview} />}
+    </section>
+  );
+  const readAloudControls = interview.step === "ANSWERING" && interview.currentQuestion && readAloud.supported && (
+    <div className="flex flex-wrap items-center gap-4 text-sm text-seat-muted">
+      <label className="flex items-center gap-2">
+        <input type="checkbox" checked={readAloud.on} onChange={(e) => readAloud.toggle(e.target.checked)} className="accent-white" />
+        질문 읽어 주기
+      </label>
+      <button type="button" onClick={readAloud.replay} className="underline underline-offset-4">
+        질문 다시 듣기
+      </button>
+    </div>
+  );
+  const candidateFooter = (
+    <div className="mt-auto flex flex-col gap-4 border-t border-zinc-200 pt-6 dark:border-zinc-800">
       {interview.status === "IN_PROGRESS" && <AbandonButton id={id} onDone={setInterview} />}
-
       {interview.jobPosting && (
-        <details className="rounded-lg bg-zinc-50 p-4 dark:bg-zinc-900">
-          <summary className="cursor-pointer text-sm font-medium">
+        <details className="text-sm">
+          <summary className="cursor-pointer font-medium">
             면접 공고 보기{interview.jobPosting.deleted ? " (목록에서 삭제한 공고)" : ""}
           </summary>
-          <p className="mt-3 whitespace-pre-wrap text-sm text-zinc-700 dark:text-zinc-300">{interview.jobPosting.rawText}</p>
+          <p className="mt-3 max-h-80 overflow-y-auto whitespace-pre-wrap text-zinc-700 dark:text-zinc-300">{interview.jobPosting.rawText}</p>
         </details>
       )}
+    </div>
+  );
+
+  if (interview.step === "ANSWERING" && interview.currentQuestion) {
+    return (
+      <QuestionCard
+        key={interview.currentQuestion.id}
+        interviewId={id}
+        question={interview.currentQuestion}
+        questionCount={interview.questionCount}
+        onAccepted={setInterview}
+        display={questionStream.display(interview.currentQuestion.id, interview.currentQuestion.text)}
+        interviewerTop={
+          <>
+            {header}
+            {status}
+          </>
+        }
+        interviewerBottom={readAloudControls}
+        candidateBottom={candidateFooter}
+      />
+    );
+  }
+  return (
+    <Seats
+      interviewer={
+        <>
+          {header}
+          {status}
+        </>
+      }
+      candidate={
+        <>
+          {/* 끝난 면접의 안내는 면접관 자리(면접 상태)에만 둔다. 같은 문장을 두 번 보이지 않게 한다 */}
+          {interview.step !== "ENDED" && <p className="text-sm text-zinc-500">질문이 준비되면 여기에 답변을 씁니다.</p>}
+          {candidateFooter}
+        </>
+      }
+    />
+  );
+}
+
+/**
+ * 마주 앉은 두 자리. 왼쪽(모바일은 위)은 면접관 자리로 질문과 남은 시간을, 오른쪽은 지원자 자리로 답변을 둔다.
+ */
+function Seats({ interviewer, candidate }: { interviewer: React.ReactNode; candidate: React.ReactNode }) {
+  return (
+    <main className="grid flex-1 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
+      <div className="seat flex flex-col gap-10 px-5 py-10 sm:px-10 lg:px-14 lg:py-16">{interviewer}</div>
+      <div className="flex flex-col gap-6 px-5 py-10 sm:px-10 lg:px-14 lg:py-16">{candidate}</div>
     </main>
   );
 }
 
 function Notice({ tone, children }: { tone: "info" | "error" | "done"; children: React.ReactNode }) {
   const colors = {
-    info: "bg-amber-50 text-amber-900 dark:bg-amber-950 dark:text-amber-200",
-    error: "bg-red-50 text-red-800 dark:bg-red-950 dark:text-red-200",
-    done: "bg-emerald-50 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200",
+    // 면접관 자리(남색 바탕) 위에 놓이는 안내다
+    info: "border-seat-line text-seat-ink",
+    error: "border-seat-signal text-seat-ink",
+    done: "border-seat-ink text-seat-ink",
   }[tone];
-  return <div className={`flex flex-col gap-2 rounded-lg p-4 ${colors}`}>{children}</div>;
+  return <div className={`flex flex-col gap-2 border-l-2 py-1 pl-4 text-lg ${colors}`}>{children}</div>;
 }
 
 function Ended({ interview }: { interview: InterviewView }) {
@@ -200,6 +240,9 @@ function QuestionCard({
   questionCount,
   onAccepted,
   display,
+  interviewerTop,
+  interviewerBottom,
+  candidateBottom,
 }: {
   interviewId: number;
   question: CurrentQuestion;
@@ -207,6 +250,9 @@ function QuestionCard({
   onAccepted: (interview: InterviewView) => void;
   /** 화면에 보일 질문 텍스트. 조각을 받는 중이면 앞부분이다 (REQ-RT-01) */
   display: { text: string; streaming: boolean };
+  interviewerTop: React.ReactNode;
+  interviewerBottom: React.ReactNode;
+  candidateBottom: React.ReactNode;
 }) {
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -252,78 +298,96 @@ function QuestionCard({
   const limitMillis = question.timeLimitSeconds * 1000;
   const left = limitMillis > 0 ? Math.max(0, Math.min(1, remaining / limitMillis)) : 0;
   return (
-    <section aria-labelledby={ids.title} className="flex flex-col gap-5">
-      {/* 남은 시간 막대. 숫자는 아래 "남은 시간"이 읽어 주므로 화면 읽기에서는 숨긴다 */}
-      <div className="time-bar" data-low={remaining <= LOW_TIME_MILLIS} aria-hidden="true">
-        <span style={{ width: `${left * 100}%` }} />
-      </div>
-      <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-zinc-500">
-        <p>
-          질문 {question.seq} / {questionCount}
-          {question.followUpIndex > 0 && <span className="ml-2 rounded-full border border-zinc-300 px-2 py-0.5 dark:border-zinc-700">꼬리 질문 {question.followUpIndex}</span>}
-          {question.followUpIndex === 0 && SOURCE_LABEL[question.source] && (
-            <span className="ml-2 rounded-full bg-emerald-50 px-2 py-0.5 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">{SOURCE_LABEL[question.source]}</span>
-          )}
-          <span className="ml-2">{question.competencyName}</span>
-        </p>
-        <p aria-label="남은 시간" className={timeOver ? "font-semibold text-red-600" : remaining <= LOW_TIME_MILLIS ? "font-semibold text-signal" : "tabular-nums"}>
-          남은 시간 {formatSeconds(remaining)}
-        </p>
-      </div>
-      <h2 id={ids.title} aria-busy={display.streaming} className="interviewer text-2xl text-ink sm:text-[1.7rem]">
-        {display.text}
-      </h2>
-      {timeOver && (
-        <p role="alert" className="text-sm text-red-600">
-          {SESSION_MESSAGES.timeOver}
-        </p>
-      )}
-      <form onSubmit={onSubmit} className="flex flex-col gap-2">
-        <label htmlFor={ids.answer} className="font-medium">
-          답변
-        </label>
-        <VoicePanel voice={voice} disabled={pending} />
-        <textarea
-          ref={answerRef}
-          id={ids.answer}
-          rows={8}
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          aria-invalid={length > ANSWER_MAX_LENGTH ? true : undefined}
-          aria-describedby={ids.count}
-          className="rounded-lg border border-zinc-300 bg-white p-4 leading-relaxed dark:border-zinc-700 dark:bg-zinc-950"
-        />
-        <p id={ids.count} className={`text-right text-sm ${length > ANSWER_MAX_LENGTH ? "text-red-600" : "text-zinc-500"}`}>
-          {length.toLocaleString("ko-KR")} / {ANSWER_MAX_LENGTH.toLocaleString("ko-KR")}자
-        </p>
-        {error && (
-          <p role="alert" className="text-sm text-red-600">
-            {error}
-          </p>
-        )}
-        <div className="flex gap-3">
-          <button
-            type="submit"
-            disabled={pending}
-            className="rounded-lg bg-zinc-900 px-4 py-2 font-semibold text-white disabled:opacity-60 dark:bg-zinc-100 dark:text-zinc-900"
-          >
-            {pending ? "제출하는 중…" : "답변 제출"}
-          </button>
-          <button
-            type="button"
-            disabled={pending}
-            onClick={() => void send("")}
-            className="rounded-lg border border-zinc-300 px-4 py-2 disabled:opacity-60 dark:border-zinc-700"
-          >
-            건너뛰기
-          </button>
-        </div>
-      </form>
-    </section>
+    <Seats
+      interviewer={
+        <>
+          {interviewerTop}
+          <section aria-labelledby={ids.title} className="flex flex-1 flex-col justify-center gap-8">
+            <p className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-seat-muted">
+              <span className="font-semibold text-seat-ink tabular-nums">
+                질문 {question.seq} / {questionCount}
+              </span>
+              {question.followUpIndex > 0 && <span className="rounded-full border border-seat-line px-2.5 py-0.5">꼬리 질문 {question.followUpIndex}</span>}
+              {question.followUpIndex === 0 && SOURCE_LABEL[question.source] && (
+                <span className="rounded-full border border-seat-line px-2.5 py-0.5">{SOURCE_LABEL[question.source]}</span>
+              )}
+              <span>{question.competencyName}</span>
+            </p>
+            <h2 id={ids.title} aria-busy={display.streaming} className="interviewer text-[1.75rem] text-seat-ink sm:text-[2.25rem] sm:leading-[1.5]">
+              {display.text}
+            </h2>
+            <div className="flex flex-col gap-2">
+              {/* 남은 시간 막대. 숫자는 옆의 "남은 시간"이 읽어 주므로 화면 읽기에서는 숨긴다 */}
+              <div className="time-bar seat-time-bar" data-low={remaining <= LOW_TIME_MILLIS} aria-hidden="true">
+                <span style={{ width: `${left * 100}%` }} />
+              </div>
+              <p
+                aria-label="남은 시간"
+                className={`text-sm tabular-nums ${timeOver || remaining <= LOW_TIME_MILLIS ? "font-semibold text-seat-signal" : "text-seat-muted"}`}
+              >
+                남은 시간 {formatSeconds(remaining)}
+              </p>
+            </div>
+            {timeOver && (
+              <p role="alert" className="text-sm font-medium text-seat-signal">
+                {SESSION_MESSAGES.timeOver}
+              </p>
+            )}
+          </section>
+          {interviewerBottom}
+        </>
+      }
+      candidate={
+        <>
+          <form onSubmit={onSubmit} className="flex flex-1 flex-col gap-3">
+            <label htmlFor={ids.answer} className="text-lg font-semibold">
+              답변
+            </label>
+            <VoicePanel voice={voice} disabled={pending} />
+            <textarea
+              ref={answerRef}
+              id={ids.answer}
+              rows={12}
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              aria-invalid={length > ANSWER_MAX_LENGTH ? true : undefined}
+              aria-describedby={ids.count}
+              placeholder="상황, 맡은 일, 한 일, 결과 순서로 써 보세요."
+              className="min-h-64 flex-1 rounded-lg border border-zinc-300 bg-white p-4 leading-relaxed placeholder:text-zinc-400 dark:border-zinc-700 dark:bg-zinc-950"
+            />
+            <p id={ids.count} className={`text-right text-sm tabular-nums ${length > ANSWER_MAX_LENGTH ? "text-red-600" : "text-zinc-500"}`}>
+              {length.toLocaleString("ko-KR")} / {ANSWER_MAX_LENGTH.toLocaleString("ko-KR")}자
+            </p>
+            {error && (
+              <p role="alert" className="text-sm text-red-600">
+                {error}
+              </p>
+            )}
+            <div className="flex gap-3">
+              <button
+                type="submit"
+                disabled={pending}
+                className="rounded-lg bg-zinc-900 px-6 py-3 font-semibold text-white hover:bg-emerald-800 disabled:opacity-60 dark:bg-zinc-100 dark:text-zinc-900"
+              >
+                {pending ? "제출하는 중…" : "답변 제출"}
+              </button>
+              <button
+                type="button"
+                disabled={pending}
+                onClick={() => void send("")}
+                className="rounded-lg px-4 py-3 text-zinc-600 underline underline-offset-4 hover:text-ink disabled:opacity-60 dark:text-zinc-400"
+              >
+                건너뛰기
+              </button>
+            </div>
+          </form>
+          {candidateBottom}
+        </>
+      }
+    />
   );
 }
 
-/** 음성 답변 버튼과 안내 (REQ-VOI-01, 02) */
 function VoicePanel({ voice, disabled }: { voice: ReturnType<typeof useVoiceAnswer>; disabled: boolean }) {
   return (
     <div className="flex flex-col gap-2">

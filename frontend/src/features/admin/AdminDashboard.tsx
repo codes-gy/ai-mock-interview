@@ -79,7 +79,7 @@ function MetricsContent() {
         <Link href="/dashboard" className="text-sm text-zinc-500 underline">
           대시보드
         </Link>
-        <h1 className="text-2xl font-bold">운영 대시보드</h1>
+        <h1 className="font-serif text-3xl font-bold tracking-tight">운영 대시보드</h1>
       </header>
 
       <form onSubmit={onSubmit} className="flex flex-wrap items-end gap-3 text-sm">

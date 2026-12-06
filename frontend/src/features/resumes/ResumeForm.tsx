@@ -62,7 +62,7 @@ function FormContent() {
           이력서 목록
         </Link>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h1 className="text-2xl font-bold">이력서 등록</h1>
+          <h1 className="font-serif text-3xl font-bold tracking-tight">이력서 등록</h1>
           <button
             type="button"
             onClick={() => {

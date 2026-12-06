@@ -30,7 +30,7 @@ function ListContent() {
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-4 py-12">
       <header className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-2xl font-bold">채용 공고</h1>
+        <h1 className="font-serif text-3xl font-bold tracking-tight">채용 공고</h1>
         <Link
           href="/job-postings/new"
           className="rounded-lg bg-zinc-900 px-4 py-2 text-sm font-semibold text-white dark:bg-zinc-100 dark:text-zinc-900"
