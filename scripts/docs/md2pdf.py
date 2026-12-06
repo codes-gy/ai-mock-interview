@@ -101,7 +101,8 @@ def find_browser() -> str:
 def html_to_pdf(html: str, out: Path, browser: str) -> None:
     # 예전 PDF가 남아 있으면 브라우저가 실패해도 성공처럼 보이므로 먼저 지운다
     out.unlink(missing_ok=True)
-    with tempfile.TemporaryDirectory() as tmp:
+    # 브라우저가 임시 폴더의 파일을 늦게 놓아서 정리가 실패할 수 있다. PDF는 이미 만들어졌으므로 정리 실패는 무시한다
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         html_path = Path(tmp) / "doc.html"
         html_path.write_text(html, encoding="utf-8")
         # 다른 앱(에디터, 에이전트 앱) 안에서 실행하면 Windows 호환성 설정 __COMPAT_LAYER가 물려 온다.
