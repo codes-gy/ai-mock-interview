@@ -99,7 +99,8 @@ export function AppHeader() {
               className="flex items-center gap-1.5 rounded-full bg-primary-soft px-3 py-1.5 font-semibold text-primary-700 hover:bg-primary-100 dark:bg-primary-950 dark:text-primary-300"
             >
               <Ticket aria-hidden="true" className="size-4" />
-              이용권 {state.me.creditBalance}개
+              {/* 좁은 화면에서는 아이콘과 숫자만 보인다. 화면 읽기에는 "이용권 N개"로 읽힌다 */}
+              <span className="max-sm:sr-only">이용권</span> {state.me.creditBalance}개
             </Link>
             <LogoutButton />
           </div>

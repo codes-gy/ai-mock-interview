@@ -142,19 +142,23 @@ body {
   }
 }
 
-/* 대시보드 점수 추이 표 */
+/* 데이터 표 (대시보드 점수 추이, 운영 대시보드) */
 .growth-table th,
-.growth-table td {
+.growth-table td,
+.data-table th,
+.data-table td {
   padding: 0.625rem 1rem;
   white-space: nowrap;
 }
-.growth-table thead th {
+.growth-table thead th,
+.data-table thead th {
   position: sticky;
   top: 0;
   background: color-mix(in oklab, var(--line) 45%, var(--surface));
   color: var(--muted);
   font-weight: 600;
 }
-.growth-table tbody tr + tr {
+.growth-table tbody tr + tr,
+.data-table tbody tr + tr {
   border-top: 1px solid var(--line);
 }
