@@ -36,7 +36,8 @@ object ResumePolicy {
     const val EMPTY_FILE_MESSAGE = "빈 파일입니다"
     const val BLANK_MESSAGE = "이력서 내용을 입력해 주세요"
     const val LENGTH_MESSAGE = "이력서 텍스트는 20,000자 이하여야 합니다"
-    const val ONE_INPUT_MESSAGE = "PDF 파일과 텍스트 중 하나만 보내 주세요"
+    /** 이력서는 PDF로만 받는다 (ADR-016) */
+    const val PDF_ONLY_MESSAGE = "이력서는 PDF 파일로 올려 주세요"
 
     fun fileSizeViolation(bytes: Long): String? = when {
         bytes <= 0 -> EMPTY_FILE_MESSAGE

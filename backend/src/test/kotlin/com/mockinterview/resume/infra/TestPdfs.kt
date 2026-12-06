@@ -5,13 +5,17 @@ import org.apache.pdfbox.pdmodel.PDPage
 import org.apache.pdfbox.pdmodel.PDPageContentStream
 import org.apache.pdfbox.pdmodel.encryption.AccessPermission
 import org.apache.pdfbox.pdmodel.encryption.StandardProtectionPolicy
+import org.apache.pdfbox.pdmodel.font.PDType0Font
 import org.apache.pdfbox.pdmodel.font.PDType1Font
 import org.apache.pdfbox.pdmodel.font.Standard14Fonts
 import org.apache.pdfbox.pdmodel.graphics.image.LosslessFactory
 import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
 
-/** 테스트용 PDF를 메모리에서 만든다. 표준 글꼴은 한글을 담지 못하므로 영문만 쓴다. 개인정보는 넣지 않는다. */
+/**
+ * 테스트용 PDF를 메모리에서 만든다. 표준 글꼴은 한글을 담지 못하므로 [korean]은 테스트 리소스의 한글 글꼴을 넣는다.
+ * 개인정보는 형식만 맞춘 가짜 값만 쓴다.
+ */
 object TestPdfs {
 
     /** 줄마다 한 쪽씩 텍스트를 쓴 PDF */
@@ -28,6 +32,28 @@ object TestPdfs {
                 line.chunked(100).forEachIndexed { i, chunk ->
                     if (i > 0) cs.newLineAtOffset(0f, -14f)
                     cs.showText(chunk)
+                }
+                cs.endText()
+            }
+        }
+    }
+
+    /**
+     * 한글 텍스트 PDF. 이력서는 PDF로만 올리므로(ADR-016) 한글 이력서 문장은 이 PDF에 담아 올린다.
+     * 줄바꿈마다 한 줄씩 쓰고, 한 쪽에 40줄이 넘으면 다음 쪽으로 넘긴다.
+     */
+    fun korean(text: String): ByteArray = build { doc ->
+        val font = TestPdfs::class.java.getResourceAsStream("/fonts/KoreanTest.ttf").use { PDType0Font.load(doc, it) }
+        text.lines().chunked(40).forEach { lines ->
+            val page = PDPage()
+            doc.addPage(page)
+            PDPageContentStream(doc, page).use { cs ->
+                cs.beginText()
+                cs.setFont(font, 11f)
+                cs.newLineAtOffset(40f, 740f)
+                lines.forEachIndexed { i, line ->
+                    if (i > 0) cs.newLineAtOffset(0f, -16f)
+                    cs.showText(line)
                 }
                 cs.endText()
             }

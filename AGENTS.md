@@ -36,6 +36,7 @@ AI 모의면접 플랫폼. 채용 공고와 이력서로 맞춤 질문을 만들
 | 변이 테스트 | `cd backend && ./gradlew pitest` (Windows는 영문 경로 작업 폴더에서, docs/03-testing.md 11.2절) |
 | 부하 테스트 | `KEEP_UP=1 scripts/e2e.sh` 후 `scripts/load.sh http://localhost:<백엔드 포트>` |
 | 요구사항-테스트 대응표 | `python scripts/traceability.py` (결과 `docs/08-traceability.md`) |
+| 예시 이력서와 테스트용 PDF 다시 만들기 | `python scripts/fixtures/make_resume_pdfs.py` (Edge 또는 Chrome 필요. 백엔드 테스트용 한글 글꼴까지 다시 만들려면 `--font`, fonttools와 brotli 필요) |
 | 화면 글꼴 다시 만들기 | `python scripts/fonts/subset_pretendard.py` (fonttools, brotli 필요. 화면에 새 한글을 많이 넣었을 때만) |
 | 문구 검사 | `python scripts/text/plain_text.py repo` (저장소 전체), `python scripts/text/plain_text.py check <파일...>` (파일 지정) |
 | CI 실패 로그 | `gh run view <run-id> --log-failed` |

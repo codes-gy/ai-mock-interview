@@ -47,6 +47,8 @@ class SecurityConfig {
 
         http
             .csrf { it.disable() }
+            // 이력서 원본 PDF를 이력서 화면 안에 띄운다(REQ-RES-05). 같은 사이트의 프레임만 허용하고 다른 사이트가 감싸는 것은 막는다
+            .headers { headers -> headers.frameOptions { it.sameOrigin() } }
             .sessionManagement { it.sessionCreationPolicy(SessionCreationPolicy.STATELESS) }
             .addFilterBefore(originCheck, UsernamePasswordAuthenticationFilter::class.java)
             .addFilterAfter(AccessTokenAuthenticationFilter(accessTokens, activeUsers), OriginCheckFilter::class.java)

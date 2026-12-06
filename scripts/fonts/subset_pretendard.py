@@ -14,7 +14,9 @@ from fontTools import subset
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 SRC = ROOT / "frontend/node_modules/pretendard/dist/web/variable/woff2/PretendardVariable.woff2"
-OUT = ROOT / "frontend/src/app/fonts/PretendardSubset.woff2"
+OUT = ROOT / "frontend/src/app/fonts/UiSansSubset.woff2"
+# OFL의 예약 글꼴 이름(Pretendard)은 변형본(글자를 줄인 파일)에 쓸 수 없어 다른 이름을 붙인다
+RENAMED_FAMILY = "MockInterview UI Sans"
 
 
 def ks_x_1001_hangul() -> set[str]:
@@ -35,6 +37,18 @@ def source_hangul() -> set[str]:
     return chars
 
 
+def rename(font, family: str) -> None:
+    """글꼴 안의 이름 정보(가족, 전체 이름, PostScript 이름)를 바꾼다. 저작권과 라이선스 문구는 그대로 둔다"""
+    ps = family.replace(" ", "")
+    for record in font["name"].names:
+        if record.nameID in (1, 16):
+            record.string = family
+        elif record.nameID in (3, 4):
+            record.string = f"{family} Regular" if record.nameID == 4 else f"{ps}-Subset"
+        elif record.nameID == 6:
+            record.string = ps
+
+
 def main() -> None:
     text = ks_x_1001_hangul() | source_hangul()
     unicodes = {ord(c) for c in text}
@@ -51,6 +65,7 @@ def main() -> None:
     subsetter = subset.Subsetter(options)
     subsetter.populate(unicodes=unicodes)
     subsetter.subset(font)
+    rename(font, RENAMED_FAMILY)
     OUT.parent.mkdir(parents=True, exist_ok=True)
     subset.save_font(font, str(OUT), options)
     print(f"{OUT.relative_to(ROOT)}: {OUT.stat().st_size:,} bytes, {len(text):,} 한글")

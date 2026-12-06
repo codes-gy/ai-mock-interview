@@ -5,10 +5,11 @@ import { AppHeader, AppHeaderShell } from "@/features/layout/AppHeader";
 import { THEME_INIT_SCRIPT } from "@/features/layout/theme";
 import "./globals.css";
 
-// Pretendard 가변 글꼴에서 자주 쓰는 글자만 남긴 파일(약 470KB, 원본 2MB). scripts/fonts/subset_pretendard.py로 만든다.
+// Pretendard 가변 글꼴에서 자주 쓰는 글자만 남긴 변형본(약 470KB, 원본 2MB). scripts/fonts/subset_pretendard.py로 만든다.
+// OFL에 따라 변형본에는 예약 이름(Pretendard)을 쓰지 않는다. 라이선스는 fonts/OFL.txt
 // 남기지 않은 드문 글자는 다음 글꼴(맑은 고딕 등)로 보인다
 const pretendard = localFont({
-  src: "./fonts/PretendardSubset.woff2",
+  src: "./fonts/UiSansSubset.woff2",
   weight: "45 920",
   display: "swap",
   variable: "--font-pretendard",

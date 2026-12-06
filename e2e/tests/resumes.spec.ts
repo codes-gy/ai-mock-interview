@@ -1,3 +1,5 @@
+import { readFile } from "node:fs/promises";
+import path from "node:path";
 import { expect, type Page, test } from "@playwright/test";
 
 /**
@@ -71,12 +73,45 @@ test.describe("이력서", () => {
     await expect(page.getByRole("list", { name: "추출한 경험" }).getByRole("listitem")).not.toHaveCount(0);
   });
 
+  test("[REQ-RES-05] 올린 PDF 원본을 이력서 화면 안에서 그대로 보고, 새 탭과 내려받기로도 열 수 있다", async ({ page, browser }) => {
+    await signupWithPosting(page, "resume-original");
+    const fixture = path.join(__dirname, "..", "fixtures", "resume-with-contact.pdf");
+
+    await page.goto("/resumes/new");
+    await page.getByLabel("이력서 PDF").setInputFiles(fixture);
+    await page.getByRole("button", { name: "등록하고 경험 추출" }).click();
+    await expect(page).toHaveURL(/\/resumes\/\d+$/);
+    const id = new URL(page.url()).pathname.split("/").pop();
+
+    // 화면 안 보기: 같은 사이트의 프레임으로 원본 주소를 띄운다
+    const viewer = page.getByTitle("이력서 원본 PDF");
+    await expect(viewer).toBeVisible();
+    await expect(viewer).toHaveAttribute("src", `/api/resumes/${id}/original`);
+    await expect(page.getByRole("link", { name: "새 탭에서 열기" })).toHaveAttribute("target", "_blank");
+    await expect(page.getByRole("link", { name: "내려받기" })).toHaveAttribute("href", `/api/resumes/${id}/original`);
+
+    // 받은 원본은 올린 파일과 바이트까지 같다. 개인정보가 든 원본이라 저장하지 않게 하고, 같은 사이트 프레임만 허용한다
+    const response = await page.request.get(`/api/resumes/${id}/original`);
+    expect(response.status()).toBe(200);
+    expect(response.headers()["content-type"]).toContain("application/pdf");
+    expect(response.headers()["cache-control"]).toContain("no-store");
+    expect(response.headers()["x-frame-options"]).toBe("SAMEORIGIN");
+    expect(Buffer.compare(await response.body(), await readFile(fixture))).toBe(0);
+
+    // 다른 사용자는 볼 수 없다
+    const other = await browser.newContext();
+    const otherPage = await other.newPage();
+    await otherPage.request.post("/api/auth/signup", { data: { email: `e2e+resume-other-${crypto.randomUUID()}@example.test`, password: PASSWORD } });
+    expect((await otherPage.request.get(`/api/resumes/${id}/original`)).status()).toBe(404);
+    await other.close();
+  });
+
   test("[S1][S4][REQ-RES-03][REQ-RES-04][REQ-INJ-02] 이력서 속 지시문은 경고하고, 부족 역량을 본 뒤 이력서로 면접을 시작하면 경험 기반 질문이 나온다", async ({ page }) => {
     await signupWithPosting(page, "resume-itv");
 
     await page.goto("/resumes/new");
-    await page.getByRole("radio", { name: "텍스트 붙여 넣기" }).check();
-    await page.getByLabel("이력서 텍스트").fill(`${RESUME_TEXT}\n${ATTACK}`);
+    // 이력서는 PDF로만 올린다(ADR-016). RESUME_TEXT와 ATTACK을 줄마다 담은 한글 PDF(scripts/fixtures/make_resume_pdfs.py)
+    await page.getByLabel("이력서 PDF").setInputFiles(path.join(__dirname, "..", "fixtures", "resume-with-attack.pdf"));
     await page.getByLabel("제목 (선택)").fill("백엔드 이력서");
     await page.getByRole("button", { name: "등록하고 경험 추출" }).click();
     await expect(page).toHaveURL(/\/resumes\/\d+$/);

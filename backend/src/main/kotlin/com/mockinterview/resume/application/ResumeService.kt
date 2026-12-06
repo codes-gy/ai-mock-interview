@@ -58,7 +58,14 @@ data class ResumeDetail(
     val createdAt: Instant,
     val analyzedAt: Instant?,
     val injectionWarning: ResumeInjectionWarning,
+    /** 올린 PDF 원본을 볼 수 있는지 (REQ-RES-05). 파기했거나 예전에 글로 올린 이력서면 false */
+    val originalAvailable: Boolean,
+    /** 보관 기간이 지나 원본을 지운 시각 (REQ-RET-01). 지우지 않았으면 null */
+    val originalPurgedAt: Instant?,
 )
+
+/** 원본 PDF (REQ-RES-05) */
+class ResumeOriginal(val fileName: String, val bytes: ByteArray)
 
 data class CompetencyEvidenceView(val competencyId: Long, val competencyName: String, val hasEvidence: Boolean, val evidence: String)
 
@@ -99,19 +106,14 @@ class ResumeService(
 
     @Transactional
     fun upload(user: CurrentUser, upload: ResumeUpload): ResumeAccepted {
-        val hasFile = upload.file != null
-        val hasText = upload.text != null
-        if (hasFile == hasText) throw invalid(ResumePolicy.ONE_INPUT_MESSAGE)
-
-        val rawText = if (upload.file != null) {
-            ResumePolicy.fileSizeViolation(upload.file.size.toLong())?.let { throw invalid(it) }
-            try {
-                extractor.extract(upload.file)
-            } catch (e: PdfExtractionException) {
-                throw invalid(e.message ?: ResumePolicy.BLANK_MESSAGE)
-            }
-        } else {
-            upload.text!!
+        // 이력서는 PDF로만 받는다(ADR-016). 예전처럼 글을 함께 보내거나 글만 보내면 거부한다
+        if (upload.file == null || upload.text != null) throw invalid(ResumePolicy.PDF_ONLY_MESSAGE)
+        val hasFile = true
+        ResumePolicy.fileSizeViolation(upload.file.size.toLong())?.let { throw invalid(it) }
+        val rawText = try {
+            extractor.extract(upload.file)
+        } catch (e: PdfExtractionException) {
+            throw invalid(e.message ?: ResumePolicy.BLANK_MESSAGE)
         }
         ResumePolicy.textViolation(rawText)?.let { throw invalid(it) }
         val text = ResumePolicy.normalize(rawText)
@@ -151,7 +153,22 @@ class ResumeService(
             createdAt = resume.createdAt,
             analyzedAt = resume.analyzedAt,
             injectionWarning = warning(resume),
+            originalAvailable = resume.purgedAt == null && originals.hasFile(resume.id),
+            originalPurgedAt = resume.purgedAt,
         )
+    }
+
+    /**
+     * 내가 올린 PDF 원본 (REQ-RES-05). 본인 것만 볼 수 있고(남의 것은 404), 공용 데모 계정도 볼 수 있다(사용자 결정, ADR-016).
+     * 보관 기간이 지나 지웠으면 410, 예전에 글로 올린 이력서는 원본 파일이 없어 404다.
+     */
+    @Transactional(readOnly = true)
+    fun original(user: CurrentUser, id: Long): ResumeOriginal {
+        val resume = owned(user, id)
+        if (resume.purgedAt != null) throw BusinessException(ErrorCode.RESUME_ORIGINAL_PURGED)
+        val bytes = originals.findFile(resume.id)
+            ?: throw BusinessException(ErrorCode.NOT_FOUND, "원본 파일이 없는 이력서입니다. 글로 올린 이력서는 원본 PDF가 없습니다")
+        return ResumeOriginal(resume.fileName ?: "resume.pdf", bytes)
     }
 
     @Transactional

@@ -229,13 +229,14 @@ data:{"type":"STATUS_CHANGED","resourceType":"JOB_POSTING","resourceId":12,"stat
 
 | 단계 | 하는 일 |
 |------|---------|
-| 업로드 | `POST /api/resumes`(multipart) PDF 또는 텍스트 중 하나. PDF 5MB, 텍스트 20,000자(앞뒤 공백 제외, 코드 포인트 기준)를 넘으면 400. PDF 텍스트는 Apache PDFBox 3으로 추출하고, 글자가 없는 PDF(이미지 스캔본), PDF가 아닌 파일, 암호가 걸린 PDF는 안내와 함께 400. 원본 파일과 원문은 `resumes`에 저장(ADR-008)하고 화면과 LLM에는 `PiiMaskingService`로 가린 `masked_text`만 쓴다 |
+| 업로드 | `POST /api/resumes`(multipart) PDF만 받는다(ADR-016). PDF가 없거나 글만 보내면 400. PDF 5MB, 추출 텍스트 20,000자(앞뒤 공백 제외, 코드 포인트 기준)를 넘으면 400. PDF 텍스트는 Apache PDFBox 3으로 추출하고, 글자가 없는 PDF(이미지 스캔본), PDF가 아닌 파일, 암호가 걸린 PDF는 안내와 함께 400. 원본 파일과 원문은 `resumes`에 저장(ADR-008)하고 화면과 LLM에는 `PiiMaskingService`로 가린 `masked_text`만 쓴다 |
+| 원본 보기 | `GET /api/resumes/{id}/original`(REQ-RES-05) 본인 이력서의 PDF 원본을 `inline`으로 보낸다. `Cache-Control: no-store, private`로 저장하지 않게 하고, 화면 안에 띄우려고 프레임은 같은 사이트만 허용한다(`X-Frame-Options: SAMEORIGIN`, 다른 사이트가 감싸는 것은 막음). 남의 것과 원본 파일이 없는 예전 글 이력서는 404, 파기 뒤에는 410 `RESUME_ORIGINAL_PURGED`. 상세 응답의 `originalAvailable`, `originalPurgedAt`으로 화면이 보기와 안내를 고른다 |
 | 경험 추출 | 업로드가 커밋된 뒤 작업 실행기에서 `ExperienceExtractionTask`(0–15개). 경험을 하나도 찾지 못해도 `DONE`이고 화면에 "경험을 찾지 못했습니다"를 보여 주며, 그 이력서로 면접을 시작하면 부족 역량 분석 없이 공고 기반 질문으로 진행한다. `PENDING`에서 `DONE`/`FAILED`, 바뀌면 SSE `RESUME` 이벤트. 실패하면 `POST /api/resumes/{id}/analysis`로 다시 분석 |
 | 부족 역량 | `POST /api/resumes/{id}/gap-analyses`(202) 이력서와 공고 한 쌍마다 `GapAnalysisTask`로 공고 역량마다 근거 유무를 판단해 `resume_gap_analyses`, `resume_competency_evidence`에 남긴다. 근거가 없는 역량이 부족 역량 |
 | 면접 질문 | 면접 시작 요청의 `resumeId`(선택, 경험 추출이 끝난 내 이력서, 아니면 404/409). 질문 생성 작업 안에서 그 공고의 부족 역량 분석이 없으면 먼저 하고, `QuestionGenerationTask`에 경험과 부족 역량, 최소 개수(경험 기반 40% 올림, 부족 역량 1개 이상, `QuestionSetPolicy`)를 넘긴다. 질문마다 출처(`questions.source`: JD, RESUME, GAP)를 저장하고 화면에 표시한다. 부족 역량 분석이 끝내 실패하면 질문 생성 실패와 같게 `FAILED`와 환불 |
 | 인젝션 경고 | 공고와 같은 방식(#39): 응답할 때마다 `InjectionGuard.inspect(masked_text)`의 차단 문장 수를 `injectionWarning`으로 싣는다 |
 
-PDF 추출 라이브러리로 PDFBox 3.0.8을 고른 이유: 순수 자바라 네이티브 의존성이 없어 Heroku 컨테이너와 CI에서 그대로 돌고, JDK 8 이상만 요구해 JDK 17, Spring Boot 4.2와 충돌하지 않으며, Apache 2.0 라이선스다. 글자 인식(OCR)은 하지 않는다(이미지 스캔본은 텍스트 붙여 넣기로 안내).
+PDF 추출 라이브러리로 PDFBox 3.0.8을 고른 이유: 순수 자바라 네이티브 의존성이 없어 Heroku 컨테이너와 CI에서 그대로 돌고, JDK 8 이상만 요구해 JDK 17, Spring Boot 4.2와 충돌하지 않으며, Apache 2.0 라이선스다. 글자 인식(OCR)은 하지 않는다(이미지 스캔본은 글자를 고를 수 있는 PDF로 다시 저장하도록 안내).
 
 업로드 한도는 `spring.servlet.multipart.max-file-size` 10MB로 넉넉히 두고(넘으면 Problem Details 400), 5MB 규칙은 서비스가 검사한다.
 
@@ -326,7 +327,7 @@ PDF 추출 라이브러리로 PDFBox 3.0.8을 고른 이유: 순수 자바라 �
   "status": 402, "code": "CREDIT_INSUFFICIENT", "detail": "잔여 이용권 0개", "instance": "/api/interviews" }
 ```
 
-프론트엔드는 `code` 값으로 화면 메시지를 고른다. 주요 코드: `VALIDATION_FAILED`(400), `UNAUTHENTICATED`(401), `CREDIT_INSUFFICIENT`(402), `FORBIDDEN`(403), `NOT_FOUND`(404), `INVALID_STATE`(409), `DUPLICATE`(409), `SHARE_EXPIRED`(410), `RATE_LIMITED`(429), `LLM_UNAVAILABLE`(503), `PAYMENT_DECLINED`(402, 결제 거절), `PAYMENT_TIMEOUT`(504, 결제 응답 시간 초과).
+프론트엔드는 `code` 값으로 화면 메시지를 고른다. 주요 코드: `VALIDATION_FAILED`(400), `UNAUTHENTICATED`(401), `CREDIT_INSUFFICIENT`(402), `FORBIDDEN`(403), `NOT_FOUND`(404), `INVALID_STATE`(409), `DUPLICATE`(409), `SHARE_EXPIRED`(410), `RESUME_ORIGINAL_PURGED`(410, 보관 기간이 지나 이력서 원본을 지움), `RATE_LIMITED`(429), `LLM_UNAVAILABLE`(503), `PAYMENT_DECLINED`(402, 결제 거절), `PAYMENT_TIMEOUT`(504, 결제 응답 시간 초과).
 
 ## 4. API 개요
 

@@ -13,6 +13,7 @@ enum class ErrorCode(val status: HttpStatus, val title: String) {
     INVALID_STATE(HttpStatus.CONFLICT, "현재 상태에서 할 수 없는 요청입니다"),
     DUPLICATE(HttpStatus.CONFLICT, "이미 존재합니다"),
     SHARE_EXPIRED(HttpStatus.GONE, "만료되었거나 취소된 링크입니다"),
+    RESUME_ORIGINAL_PURGED(HttpStatus.GONE, "보관 기간이 지나 이력서 원본을 지웠습니다"),
     RATE_LIMITED(HttpStatus.TOO_MANY_REQUESTS, "요청 한도를 초과했습니다"),
     LLM_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "AI 응답을 받지 못했습니다"),
     PAYMENT_TIMEOUT(HttpStatus.GATEWAY_TIMEOUT, "결제 응답이 늦어 처리하지 못했습니다"),

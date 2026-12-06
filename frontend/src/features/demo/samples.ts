@@ -26,20 +26,12 @@ export const SAMPLE_JOB_POSTING = {
 - 스스로 문제를 정의하고 끝까지 해결해 본 경험`,
 } as const;
 
+/**
+ * 예시 이력서. 이력서는 PDF로만 올리므로(ADR-016) public 폴더의 가상 인물 PDF를 받아 고른 파일로 넣는다.
+ * PDF는 scripts/fixtures/make_resume_pdfs.py로 만든다. 연락처는 형식만 맞춘 가짜 값이다.
+ */
 export const SAMPLE_RESUME = {
   title: "예시 이력서 (가상 인물)",
-  text: `한도윤 (가상 인물)
-연락처 010-0000-0000, sample.candidate@example.com
-
-경력
-가상 쇼핑몰 회사, 백엔드 개발자 (3년)
-- 주문 서비스의 응답 시간이 점심 시간마다 2초를 넘던 문제를 맡아, 조회 쿼리를 분석하고 캐시를 도입해 평균 응답 시간을 40% 줄였습니다
-- 결제 중복 요청으로 같은 주문이 두 번 결제되던 장애를 멱등 키로 막았고, 이후 같은 장애가 다시 나지 않았습니다
-- 매주 운영 담당자와 장애 회고를 열어 알림 기준을 함께 정리했습니다
-
-프로젝트
-- 재고 동기화 배치를 실시간 메시지 처리로 바꿔 재고 불일치 문의를 월 30건에서 5건으로 줄였습니다
-
-기술
-Kotlin, Spring Boot, PostgreSQL, Redis, Kafka`,
+  fileUrl: "/samples/sample-resume.pdf",
+  fileName: "예시 이력서 (가상 인물).pdf",
 } as const;

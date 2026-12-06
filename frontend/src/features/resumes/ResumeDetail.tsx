@@ -1,6 +1,7 @@
 "use client";
 
 import { BackLink } from "@/features/layout/BackLink";
+import { Download, ExternalLink, FileText } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useId, useState } from "react";
@@ -9,7 +10,7 @@ import { InjectionWarning } from "@/features/injection/InjectionWarning";
 import { type JobPostingSummary, listJobPostings } from "@/features/job-postings/api";
 import { StatusBadge } from "@/features/job-postings/StatusBadge";
 import { toUserMessage } from "@/lib/errors";
-import { deleteResume, type GapAnalysis, getGapAnalysis, requestGapAnalysis, restartResumeAnalysis } from "./api";
+import { deleteResume, type GapAnalysis, getGapAnalysis, requestGapAnalysis, restartResumeAnalysis, resumeOriginalUrl } from "./api";
 import { useResume } from "./useResume";
 import { buttonClass } from "@/lib/ui";
 
@@ -21,6 +22,7 @@ export const RESUME_DETAIL_MESSAGES = {
   gapPending: "공고 역량과 비교하고 있습니다.",
   gapFailed: "부족 역량 분석에 실패했습니다. 다시 분석해 주세요.",
   noPosting: "역량 분석이 끝난 공고가 없습니다. 공고를 먼저 등록하면 부족 역량을 볼 수 있습니다.",
+  originalPurged: "올린 지 30일이 지나 원본 PDF를 지웠습니다. 개인정보를 가린 본문과 추출한 경험은 그대로 남아 있습니다.",
 } as const;
 
 /** /resumes/[id] 경로에서 id를 읽는다 */
@@ -107,6 +109,8 @@ function DetailContent({ id }: { id: number }) {
 
       <InjectionWarning source="이력서" warning={resume.injectionWarning} />
 
+      {resume.sourceType === "PDF" && <OriginalPdf id={id} fileName={resume.fileName ?? "resume.pdf"} available={resume.originalAvailable} purged={resume.originalPurgedAt != null} />}
+
       <section aria-label="분석 상태" role="status" aria-live="polite">
         {resume.analysisStatus === "PENDING" && (
           <p className="rounded-xl bg-amber-50 p-4 text-amber-900 dark:bg-amber-950 dark:text-amber-200">{RESUME_DETAIL_MESSAGES.pending}</p>
@@ -164,6 +168,41 @@ function DetailContent({ id }: { id: number }) {
         </pre>
       </section>
     </main>
+  );
+}
+
+/**
+ * 올린 PDF 원본을 그대로 보여 준다 (REQ-RES-05). 브라우저의 PDF 보기로 화면 안에 띄우고,
+ * 화면 안 보기가 어려운 브라우저(휴대폰 등)를 위해 새 탭에서 열기와 내려받기를 둔다. 보관 기간이 지나면 안내만 보인다.
+ */
+function OriginalPdf({ id, fileName, available, purged }: { id: number; fileName: string; available: boolean; purged: boolean }) {
+  const url = resumeOriginalUrl(id);
+  return (
+    <section aria-labelledby="original-title" className="card flex flex-col gap-4 p-5 sm:p-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 id="original-title" className="flex items-center gap-2 text-lg font-bold">
+          <FileText aria-hidden="true" className="size-5 text-muted" />
+          올린 원본
+        </h2>
+        {available && (
+          <div className="flex gap-2">
+            <a href={url} target="_blank" rel="noreferrer" className={buttonClass("secondary", "sm")}>
+              <ExternalLink aria-hidden="true" className="size-4" />
+              새 탭에서 열기
+            </a>
+            <a href={url} download={fileName} className={buttonClass("secondary", "sm")}>
+              <Download aria-hidden="true" className="size-4" />
+              내려받기
+            </a>
+          </div>
+        )}
+      </div>
+      {available ? (
+        <iframe src={url} title="이력서 원본 PDF" className="h-[75vh] min-h-[480px] w-full rounded-xl bg-zinc-100 ring-1 ring-line dark:bg-zinc-800" />
+      ) : (
+        purged && <p className="rounded-xl bg-zinc-50 p-4 text-sm text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">{RESUME_DETAIL_MESSAGES.originalPurged}</p>
+      )}
+    </section>
   );
 }
 

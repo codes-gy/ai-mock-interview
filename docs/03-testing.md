@@ -126,6 +126,7 @@ test('[S1] 가입부터 리포트 확인까지', ...)
 | 백엔드 변이 | `cd backend && ./gradlew pitest` (domain 패키지, 단위 테스트만, 약 2분 30초). 결과: `backend/build/reports/pitest/index.html`. Windows에서 경로에 한글이 있으면 동작하지 않으므로(11장) 영문 경로의 작업 폴더에서 실행한다: `git worktree add C:/work/pit HEAD`. CI에서는 수동 워크플로 `gh workflow run mutation.yml` |
 | 부하 | `KEEP_UP=1 scripts/e2e.sh`로 서버를 띄운 뒤 `scripts/load.sh http://localhost:<백엔드 포트>` (k6가 없으면 Docker 이미지 `grafana/k6`로 실행). `VUS`, `PARALLEL`, `P95_MS`로 조절 |
 | 요구사항-테스트 대응표 | `python scripts/traceability.py` (결과: `docs/08-traceability.md`), 최신인지 확인만: `--check` |
+| 예시 이력서와 테스트용 PDF 다시 만들기 | `python scripts/fixtures/make_resume_pdfs.py` (Edge 또는 Chrome 필요. 백엔드 테스트용 한글 글꼴까지 다시 만들려면 `--font`, fonttools와 brotli 필요) |
 | 화면 글꼴 다시 만들기 | `python scripts/fonts/subset_pretendard.py` (fonttools, brotli 필요. 화면에 새 한글을 많이 넣었을 때만) |
 
 ## 9. CI와 병합 차단
@@ -153,7 +154,7 @@ test('[S1] 가입부터 리포트 확인까지', ...)
 
 ### 11.1 요구사항-테스트 대응표
 
-[요구사항과 테스트 대응표](08-traceability.md)를 `python scripts/traceability.py`로 테스트 이름에서 만든다. 2026-12-04 main `ec48107` 기준 요구사항 75개 모두에 테스트가 있었고, 사용자 요청으로 REQ-CRD-06, 07(Issue #83)을 더한 뒤에도 77개 모두에 테스트가 있다. AI 생성 문장의 문구 규칙 REQ-LLM-07(Issue #87)을 더해 78개다. 구현된 모듈인데 테스트가 없는 요구사항과 기획서에 없는 REQ-ID를 쓴 테스트는 0개다. (처음 기록한 시점에는 75개 중 39개였다.)
+[요구사항과 테스트 대응표](08-traceability.md)를 `python scripts/traceability.py`로 테스트 이름에서 만든다. 2026-12-04 main `ec48107` 기준 요구사항 75개 모두에 테스트가 있었고, 사용자 요청으로 REQ-CRD-06, 07(Issue #83)을 더한 뒤에도 77개 모두에 테스트가 있다. AI 생성 문장의 문구 규칙 REQ-LLM-07(Issue #87)을 더해 78개, 이력서 원본 보기 REQ-RES-05(ADR-016)를 더해 79개다. 구현된 모듈인데 테스트가 없는 요구사항과 기획서에 없는 REQ-ID를 쓴 테스트는 0개다. (처음 기록한 시점에는 75개 중 39개였다.)
 
 ### 11.2 변이 테스트 (PIT)
 
