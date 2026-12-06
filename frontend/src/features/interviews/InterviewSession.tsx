@@ -10,6 +10,7 @@ import { toUserMessage } from "@/lib/errors";
 import { abandonInterview, ANSWER_MAX_LENGTH, countChars, type CurrentQuestion, type InterviewView, submitAnswer } from "./api";
 import { useInterview } from "./useInterview";
 import { useQuestionStream } from "./useQuestionStream";
+import { spokenQuestion } from "./voice/spokenText";
 import { useQuestionReading, useReadAloudSetting, useVoiceAnswer, VOICE_MESSAGES } from "./voice/voice";
 import { badgeClass, buttonClass, cx } from "@/lib/ui";
 
@@ -241,7 +242,8 @@ function QuestionCard({
     textModeRef.current = textMode;
   });
   // 질문을 글과 함께 읽고, 다 읽으면 바로 듣기 시작한다 (REQ-VOI-03, REQ-VOI-01)
-  const reading = useQuestionReading(question.text, readAloud.on, () => {
+  // 읽을 때는 "첫 번째 질문입니다."처럼 순서를 말하고 화면 글의 번호와 기호는 읽지 않는다 (spokenText.ts)
+  const reading = useQuestionReading(spokenQuestion(question), readAloud.on, () => {
     if (!textModeRef.current) startListening.current();
   });
   useEffect(() => {

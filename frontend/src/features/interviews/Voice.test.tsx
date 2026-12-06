@@ -8,6 +8,7 @@ import { server } from "@/test/msw/server";
 import type { CurrentQuestion, InterviewView } from "./api";
 import { InterviewSession } from "./InterviewSession";
 import { type ListenHandlers, SpeechEngineContext, type SpeechEngine, type VoiceFailure } from "./voice/speech";
+import { spokenQuestion } from "./voice/spokenText";
 import { READ_ALOUD_KEY, VOICE_MESSAGES } from "./voice/voice";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: vi.fn(), push: vi.fn() }), useParams: () => ({ id: "5" }) }));
@@ -135,7 +136,7 @@ describe("음성 답변", () => {
     const user = userEvent.setup();
 
     // 질문은 글과 함께 바로 읽는다. 읽는 동안에는 듣지 않는다(질문 소리를 답으로 알아듣지 않게)
-    await waitFor(() => expect(speech.spoken).toEqual([question().text]));
+    await waitFor(() => expect(speech.spoken).toEqual([spokenQuestion(question())]));
     expect(screen.getByText(VOICE_MESSAGES.waiting)).toBeInTheDocument();
     expect(speech.listening).toBe(false);
     // 음성이 브라우저 회사 서버로 갈 수 있음을 알린다
@@ -161,7 +162,7 @@ describe("음성 답변", () => {
     await screen.findByText(/질문 2 \/ 3/);
     expect(bodies).toEqual([{ questionId: 11, text: "캐시를 도입했습니다 응답 시간이 줄었습니다 40%" }]);
     // 다음 질문도 읽고, 다 읽으면 다시 듣는다
-    await waitFor(() => expect(speech.spoken).toEqual([question().text, NEXT.text]));
+    await waitFor(() => expect(speech.spoken).toEqual([spokenQuestion(question()), spokenQuestion(NEXT)]));
     speech.finishSpeaking();
     expect(speech.listening).toBe(true);
     expect(speech.listens).toBe(2);
@@ -244,7 +245,7 @@ describe("음성 답변", () => {
     expect(screen.queryByRole("button", { name: "음성으로 답하기" })).not.toBeInTheDocument();
     expect(screen.getByLabelText("답변")).toBeEnabled();
     // 질문은 여전히 소리로도 읽는다
-    await waitFor(() => expect(speech.spoken).toEqual([question().text]));
+    await waitFor(() => expect(speech.spoken).toEqual([spokenQuestion(question())]));
   });
 
   it("[REQ-VOI-02] 인식에 실패하면 알아들은 부분은 남기고 글 입력으로 바꾸며, 다시 시도할 수 있다", async () => {
@@ -296,6 +297,75 @@ describe("음성 답변", () => {
   });
 });
 
+describe("브라우저 음성 합성", () => {
+  /** speechSynthesis를 흉내 낸다. 읽은 문장과 쓴 음성, 속도를 기록하고 끝 알림은 테스트가 보낸다 */
+  function stubSynthesis(voices: Array<{ name: string; lang: string }>) {
+    const spoken: Array<{ text: string; voice: string | undefined; rate: number; lang: string }> = [];
+    const queue: Array<{ onend: (() => void) | null }> = [];
+    vi.stubGlobal(
+      "SpeechSynthesisUtterance",
+      class {
+        text: string;
+        lang = "";
+        rate = 1;
+        pitch = 1;
+        voice: { name: string } | null = null;
+        onend: (() => void) | null = null;
+        onerror: (() => void) | null = null;
+        constructor(text: string) {
+          this.text = text;
+        }
+      },
+    );
+    const synthesis = {
+      getVoices: () => voices.map((v) => ({ ...v, localService: true, voiceURI: v.name, default: false })),
+      cancel: vi.fn(),
+      speak: (u: { text: string; voice: { name: string } | null; rate: number; lang: string; onend: (() => void) | null }) => {
+        spoken.push({ text: u.text, voice: u.voice?.name, rate: u.rate, lang: u.lang });
+        queue.push(u);
+      },
+      addEventListener: vi.fn(),
+    };
+    vi.stubGlobal("speechSynthesis", synthesis);
+    Object.defineProperty(window, "speechSynthesis", { value: synthesis, configurable: true });
+    const finishNext = () => queue.shift()?.onend?.();
+    return { spoken, finishNext, synthesis };
+  }
+
+  afterEach(() => {
+    Reflect.deleteProperty(window, "speechSynthesis");
+  });
+
+  it("[REQ-VOI-03] 문장마다 나눠 차례로 읽고, 자연스러운 한국어 음성과 조금 느린 속도를 쓰며, 마지막 문장이 끝나야 끝을 알린다", async () => {
+    const { browserSpeechEngine } = await import("./voice/speech");
+    const { spoken, finishNext, synthesis } = stubSynthesis([
+      { name: "Microsoft Heami - Korean (Korea)", lang: "ko-KR" },
+      { name: "Microsoft SunHi Online (Natural) - Korean (Korea)", lang: "ko-KR" },
+    ]);
+    const ended = vi.fn();
+
+    browserSpeechEngine().speak("첫 번째 질문입니다. 어떤 일을 했나요?", ended);
+
+    expect(synthesis.cancel).toHaveBeenCalled(); // 앞의 읽기는 멈춘다
+    expect(spoken.map((s) => s.text)).toEqual(["첫 번째 질문입니다.", "어떤 일을 했나요?"]);
+    expect(new Set(spoken.map((s) => s.voice))).toEqual(new Set(["Microsoft SunHi Online (Natural) - Korean (Korea)"]));
+    expect(spoken.every((s) => s.lang === "ko-KR" && s.rate > 0.85 && s.rate < 1)).toBe(true);
+    finishNext();
+    expect(ended).not.toHaveBeenCalled();
+    finishNext();
+    expect(ended).toHaveBeenCalledTimes(1);
+  });
+
+  it("[REQ-VOI-03] 경계 한국어 음성이 없으면 음성을 지정하지 않고 언어만 한국어로 둔다", async () => {
+    const { browserSpeechEngine } = await import("./voice/speech");
+    const { spoken } = stubSynthesis([{ name: "Samantha", lang: "en-US" }]);
+
+    browserSpeechEngine().speak("질문입니다.");
+
+    expect(spoken).toEqual([{ text: "질문입니다.", voice: undefined, rate: spoken[0].rate, lang: "ko-KR" }]);
+  });
+});
+
 describe("질문 읽어 주기", () => {
   it("[REQ-VOI-03] 기본으로 켜져 있어 질문이 나오면 글과 함께 읽고, 다음 질문도 읽으며, 다시 들을 수 있다", async () => {
     serve();
@@ -304,15 +374,15 @@ describe("질문 읽어 주기", () => {
     const user = userEvent.setup();
 
     expect(await screen.findByRole("checkbox", { name: "질문 읽어 주기" })).toBeChecked();
-    await waitFor(() => expect(speech.spoken).toEqual([question().text]));
+    await waitFor(() => expect(speech.spoken).toEqual([spokenQuestion(question())]));
 
     await user.click(screen.getByRole("button", { name: "글로 답하기" }));
     await user.type(screen.getByLabelText("답변"), "답변");
     await user.click(screen.getByRole("button", { name: "답변 제출" }));
     await screen.findByText(/질문 2 \/ 3/);
-    await waitFor(() => expect(speech.spoken).toEqual([question().text, NEXT.text]));
+    await waitFor(() => expect(speech.spoken).toEqual([spokenQuestion(question()), spokenQuestion(NEXT)]));
     await user.click(screen.getByRole("button", { name: "질문 다시 듣기" }));
-    expect(speech.spoken.at(-1)).toBe(NEXT.text);
+    expect(speech.spoken.at(-1)).toBe(spokenQuestion(NEXT));
   });
 
   it("[REQ-VOI-03] 끄면 읽던 것을 멈추고 바로 듣기 시작하며, 다음 질문부터 읽지 않고, 끈 설정을 기억한다", async () => {
@@ -321,7 +391,7 @@ describe("질문 읽어 주기", () => {
     const { unmount } = renderWith(speech);
     const user = userEvent.setup();
     const toggle = await screen.findByRole("checkbox", { name: "질문 읽어 주기" });
-    await waitFor(() => expect(speech.spoken).toEqual([question().text]));
+    await waitFor(() => expect(speech.spoken).toEqual([spokenQuestion(question())]));
 
     const cancelsBefore = speech.cancels;
     await user.click(toggle);
@@ -332,7 +402,7 @@ describe("질문 읽어 주기", () => {
     await user.click(screen.getByRole("button", { name: "답변 제출" }));
     await screen.findByText(/질문 2 \/ 3/);
 
-    expect(speech.spoken).toEqual([question().text]);
+    expect(speech.spoken).toEqual([spokenQuestion(question())]);
     // 읽지 않으면 다음 질문은 바로 듣는다
     await waitFor(() => expect(speech.listens).toBe(2));
     expect(window.localStorage.getItem(READ_ALOUD_KEY)).toBe("off");
@@ -357,7 +427,7 @@ describe("질문 읽어 주기", () => {
     renderWith(speech);
     const user = userEvent.setup();
 
-    await waitFor(() => expect(speech.spoken).toEqual([question().text]));
+    await waitFor(() => expect(speech.spoken).toEqual([spokenQuestion(question())]));
     await user.click(await screen.findByRole("checkbox", { name: "질문 읽어 주기" }));
     expect(screen.getByRole("checkbox", { name: "질문 읽어 주기" })).not.toBeChecked();
   });
