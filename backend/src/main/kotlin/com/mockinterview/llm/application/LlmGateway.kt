@@ -50,6 +50,7 @@ class LlmGateway(
             effort = settings.effort,
             maxTokens = settings.maxTokens,
             parameters = task.parameters(input),
+            timeout = properties.timeoutFor(task.type),
         )
         val client = clients.select(context)
 

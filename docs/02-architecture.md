@@ -97,7 +97,7 @@
 | 1 | `PiiMasker` | 전화번호, 이메일, 주민번호, 주소, 본인 이름을 가림 | REQ-PII-01–06 |
 | 2 | `InjectionGuard` | 공격 문장 탐지, 무력화, 탐지 기록 | REQ-INJ-02 |
 | 3 | `PromptBuilder` | 버전이 붙은 프롬프트 템플릿, 사용자 입력은 구분자로 감싼 데이터 영역에만 | REQ-INJ-01 |
-| 4 | `LlmClient` | 실제 구현 또는 가짜 구현. 호출당 타임아웃 25초(30초 제한 안), 일시적 오류만 재시도 최대 2회(0.5초, 1초 지수 백오프) | REQ-LLM-01, 02 |
+| 4 | `LlmClient` | 실제 구현 또는 가짜 구현. 호출당 타임아웃 25초, 답변 채점만 90초(작업별 설정, 백그라운드 작업이라 Heroku 30초 제한과 무관), 일시적 오류만 재시도 최대 2회(0.5초, 1초 지수 백오프) | REQ-LLM-01, 02 |
 | 5 | `SchemaValidator` | 작업별 출력 스키마 검증, 실패 시 1회 재요청 | REQ-LLM-03 |
 | 5.5 | `LlmTask.withPlainText` | AI가 만든 문장 필드에서 가운뎃점, 긴 대시, 화살표, 이모지를 정리(`llm.domain.PlainTextRules`) | REQ-LLM-07 |
 | 6 | `OutputGuard` | 점수 범위, 전 항목 만점, 시스템 프롬프트 표식 유출 검사 | REQ-INJ-03, 04 |

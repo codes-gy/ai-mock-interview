@@ -52,7 +52,7 @@ app:
     provider: ${LLM_PROVIDER:fake}          # fake | real
     api-key: ${ANTHROPIC_API_KEY:}          # real일 때만 필요. 없으면 시작 실패
     model: claude-opus-5-5
-    timeout: 25s                            # 호출당. Heroku 30초 응답 제한보다 짧게
+    timeout: 25s                            # 호출당 기본값. 작업별 timeout이 있으면 그 값 (LLM 작업은 백그라운드라 Heroku 30초 제한과 무관, ADR-012)
     max-retries: 2                          # 일시적 오류(타임아웃, 429, 5xx)만
     initial-backoff: 500ms                  # 지수 백오프: 0.5초 후 1초
     backoff-multiplier: 2.0
@@ -61,7 +61,7 @@ app:
       competency-extraction: { effort: medium, max-tokens: 8000 }
       question-generation:   { effort: medium, max-tokens: 8000 }
       follow-up-question:    { effort: low,    max-tokens: 4000 }
-      answer-scoring:        { effort: medium, max-tokens: 16000 }
+      answer-scoring:        { effort: medium, max-tokens: 16000, timeout: 90s }   # 질문과 꼬리 질문 전체를 한 번에 평가해서 길다
       experience-extraction: { effort: low,    max-tokens: 8000 }
       gap-analysis:          { effort: medium, max-tokens: 8000 }
     fake:
