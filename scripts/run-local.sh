@@ -105,6 +105,8 @@ BACKEND_PID=$!
 wait_for "http://localhost:$BACKEND_PORT/api/health" "백엔드" 180
 
 echo "프론트 빌드와 실행"
+# 프론트도 E2E와 다른 빌드 폴더(.next-local)를 쓴다. E2E가 .next를 다시 빌드해도 이 서버는 그대로다
+export NEXT_DIST_DIR=.next-local
 (cd "$ROOT/frontend" && BACKEND_URL="http://localhost:$BACKEND_PORT" npm run build >"$LOGS/frontend-build.log" 2>&1) \
   || { tail -n 40 "$LOGS/frontend-build.log"; exit 1; }
 (cd "$ROOT/frontend" && BACKEND_URL="http://localhost:$BACKEND_PORT" \

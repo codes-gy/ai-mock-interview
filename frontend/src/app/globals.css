@@ -1,6 +1,21 @@
 @import "tailwindcss";
 
 /*
+ * 다크 모드: html의 data-theme이 "dark"면 다크, "light"면 라이트, 없으면 운영체제 설정을 따른다.
+ * 머리말의 전환 버튼(ThemeToggle)이 data-theme을 정한다.
+ */
+@custom-variant dark {
+  &:where([data-theme="dark"], [data-theme="dark"] *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where(:root:not([data-theme="light"]), :root:not([data-theme="light"]) *) {
+      @slot;
+    }
+  }
+}
+
+/*
  * 디자인 방향: 밝고 깔끔한 서비스형.
  * 연회색 바탕 위에 흰 카드, 파란 강조색 하나, Pretendard 한 가지 글꼴.
  *
@@ -63,14 +78,28 @@
   --line: #e5e8eb;
 }
 
+:root {
+  color-scheme: light;
+}
+
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
     --page: #101318;
     --surface: #1b2028;
     --text: #e8ebee;
     --muted: #a3adb9;
     --line: #333d4b;
   }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #101318;
+  --surface: #1b2028;
+  --text: #e8ebee;
+  --muted: #a3adb9;
+  --line: #333d4b;
 }
 
 ::placeholder {

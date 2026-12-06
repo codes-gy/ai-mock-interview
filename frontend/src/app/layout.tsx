@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import localFont from "next/font/local";
 import { Suspense } from "react";
 import { AppHeader, AppHeaderShell } from "@/features/layout/AppHeader";
+import { THEME_INIT_SCRIPT } from "@/features/layout/theme";
 import "./globals.css";
 
 // Pretendard 가변 글꼴에서 자주 쓰는 글자만 남긴 파일(약 470KB, 원본 2MB). scripts/fonts/subset_pretendard.py로 만든다.
@@ -20,7 +21,12 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="ko" className={`h-full antialiased ${pretendard.variable}`}>
+    // 테마 스크립트가 html에 data-theme을 붙이므로 서버 결과와 달라도 경고하지 않는다
+    <html lang="ko" className={`h-full antialiased ${pretendard.variable}`} suppressHydrationWarning>
+      <head>
+        {/* 저장한 테마를 첫 화면을 그리기 전에 적용한다 (Next.js 문서 preventing-flash-before-hydration, Themes) */}
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
       <body className="min-h-full flex flex-col">
         {/* 머리말은 현재 경로(usePathname)를 읽으므로 미리 렌더링할 때는 빈 머리말을 두고 브라우저에서 채운다 */}
         <Suspense fallback={<AppHeaderShell />}>
