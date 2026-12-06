@@ -49,10 +49,20 @@ object PromptBuilder {
         }
     }.trimEnd()
 
+    /**
+     * 목록은 항목마다 따옴표로 감싼 JSON 배열로 쓴다. 역량 이름에 쉼표가 들어갈 수 있어서
+     * 쉼표로만 이어 붙이면 모델이 한 이름을 둘로 읽는다(실제 Claude로 확인한 질문 생성 실패).
+     */
     private fun render(value: Any?): String = when (value) {
         null -> "(없음)"
-        is Collection<*> -> value.joinToString(", ") { render(it) }
+        is Collection<*> -> value.joinToString(", ", "[", "]") { quote(it) }
         else -> value.toString()
+    }
+
+    private fun quote(item: Any?): String = when (item) {
+        null -> "null"
+        is Number, is Boolean -> item.toString()
+        else -> "\"" + item.toString().replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n") + "\""
     }
 
     /** 사용자 텍스트가 데이터 영역을 닫고 지시 영역으로 빠져나가지 못하게 한다. */
