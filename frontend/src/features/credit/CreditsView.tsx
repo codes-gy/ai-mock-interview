@@ -116,7 +116,8 @@ function CreditLedgerPanel() {
     );
   }
 
-  const { balance, entries } = state.ledger;
+  const { balance } = state.ledger;
+  const entries = newestFirst(state.ledger.entries);
   return (
     <div className="grid items-start gap-6 lg:grid-cols-[24rem_minmax(0,1fr)] xl:grid-cols-[28rem_minmax(0,1fr)]">
       <div className="flex min-w-0 flex-col gap-6 lg:sticky lg:top-20">
@@ -168,6 +169,14 @@ function CreditLedgerPanel() {
       </section>
     </div>
   );
+}
+
+/**
+ * 화면에는 최신 내역을 맨 위에 둔다(REQ-CRD-05). API는 오래된 것부터 주므로 여기서 뒤집는다.
+ * 같은 시각이면 나중에 생긴 것(번호가 큰 것)이 위에 온다
+ */
+function newestFirst(entries: Entry[]): Entry[] {
+  return [...entries].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt) || b.id - a.id);
 }
 
 type PurchaseState =

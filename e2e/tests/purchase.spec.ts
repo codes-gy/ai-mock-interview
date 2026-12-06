@@ -91,8 +91,9 @@ test.describe("이용권 충전", () => {
     await expect(purchase.getByText("이용권 5개를 충전했습니다.")).toBeVisible();
     await expect(page.getByLabel("이용권 잔액")).toContainText("5개");
     const rows = page.getByRole("table", { name: "이용권 내역" }).getByRole("row");
-    await expect(rows.last()).toContainText("충전");
-    await expect(rows.last()).toContainText("+5");
+    // 방금 충전한 내역이 맨 위(머리글 다음)에 온다
+    await expect(rows.nth(1)).toContainText("충전");
+    await expect(rows.nth(1)).toContainText("+5");
 
     // 충전한 이용권으로 면접을 시작한다
     await page.goto("/interviews/new");

@@ -10,7 +10,7 @@ import { CreditsView } from "./CreditsView";
 const router = { replace: vi.fn(), push: vi.fn() };
 vi.mock("next/navigation", () => ({ useRouter: () => router, usePathname: () => "/dashboard" }));
 
-/** 형식만 맞춘 가짜 내역 (시간순) */
+/** 형식만 맞춘 가짜 내역. API는 오래된 것부터 준다 */
 const LEDGER = {
   balance: 3,
   entries: [
@@ -26,21 +26,40 @@ beforeEach(() => {
 });
 
 describe("이용권 화면", () => {
-  it("[REQ-CRD-05] 잔액과 내역(유형, 수량, 시각)을 시간순으로 보여 준다", async () => {
+  it("[REQ-CRD-05] 잔액과 내역(유형, 수량, 시각)을 최신 내역이 맨 위에 오게 보여 준다", async () => {
     server.use(http.get("*/api/credits/ledger", () => HttpResponse.json(LEDGER)));
     render(<CreditsView />);
 
     expect(await screen.findByLabelText("이용권 잔액")).toHaveTextContent("3개");
     const rows = within(screen.getByRole("table", { name: "이용권 내역" })).getAllByRole("row").slice(1);
     expect(rows).toHaveLength(3);
-    expect(rows[0]).toHaveTextContent("가입 지급");
-    expect(rows[0]).toHaveTextContent("+3");
-    expect(rows[0]).toHaveTextContent("2026. 12. 5. 오전 9:00"); // 한국 시간
+    expect(rows[0]).toHaveTextContent("환불");
+    expect(rows[0]).toHaveTextContent("+1");
+    expect(rows[0]).toHaveTextContent("시스템 오류");
     expect(rows[1]).toHaveTextContent("면접 사용");
     expect(rows[1]).toHaveTextContent("-1");
-    expect(rows[2]).toHaveTextContent("환불");
-    expect(rows[2]).toHaveTextContent("+1");
-    expect(rows[2]).toHaveTextContent("시스템 오류");
+    expect(rows[2]).toHaveTextContent("가입 지급");
+    expect(rows[2]).toHaveTextContent("+3");
+    expect(rows[2]).toHaveTextContent("2026. 12. 5. 오전 9:00"); // 한국 시간
+  });
+
+  it("[REQ-CRD-05] 같은 시각의 내역은 나중에 생긴 것(번호가 큰 것)이 위에 온다", async () => {
+    server.use(
+      http.get("*/api/credits/ledger", () =>
+        HttpResponse.json({
+          balance: 7,
+          entries: [
+            { id: 4, type: "PURCHASE", amount: 5, createdAt: "2026-12-05T00:00:00Z" },
+            { id: 5, type: "USE", amount: -1, interviewId: 12, createdAt: "2026-12-05T00:00:00Z" },
+          ],
+        }),
+      ),
+    );
+    render(<CreditsView />);
+
+    const rows = within(await screen.findByRole("table", { name: "이용권 내역" })).getAllByRole("row").slice(1);
+    expect(rows[0]).toHaveTextContent("면접 사용");
+    expect(rows[1]).toHaveTextContent("충전");
   });
 
   it("[REQ-CRD-06][REQ-CRD-07] 운영자 지급과 회수는 다른 유형과 구분해 사유와 함께 보여 준다", async () => {
@@ -59,12 +78,12 @@ describe("이용권 화면", () => {
     render(<CreditsView />);
 
     const rows = within(await screen.findByRole("table", { name: "이용권 내역" })).getAllByRole("row").slice(1);
+    expect(rows[0]).toHaveTextContent("운영자 회수");
+    expect(rows[0]).toHaveTextContent("잘못 지급");
+    expect(rows[0]).toHaveTextContent("-1");
     expect(rows[1]).toHaveTextContent("운영자 지급");
     expect(rows[1]).toHaveTextContent("이벤트 보상");
     expect(rows[1]).toHaveTextContent("+2");
-    expect(rows[2]).toHaveTextContent("운영자 회수");
-    expect(rows[2]).toHaveTextContent("잘못 지급");
-    expect(rows[2]).toHaveTextContent("-1");
   });
 
   it("[REQ-CRD-05] 내역이 없으면 빈 상태 안내를 보여 준다", async () => {
@@ -164,8 +183,8 @@ describe("이용권 충전", () => {
     expect(await screen.findByText("이용권 10개를 충전했습니다.")).toBeInTheDocument();
     expect(screen.getByLabelText("이용권 잔액")).toHaveTextContent("13개");
     const rows = within(screen.getByRole("table", { name: "이용권 내역" })).getAllByRole("row").slice(1);
-    expect(rows.at(-1)).toHaveTextContent("충전");
-    expect(rows.at(-1)).toHaveTextContent("+10");
+    expect(rows[0]).toHaveTextContent("충전"); // 방금 충전한 내역이 맨 위
+    expect(rows[0]).toHaveTextContent("+10");
     expect(sent).toEqual([{ bundle: 10 }]);
   });
 

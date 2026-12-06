@@ -51,6 +51,9 @@ test.describe("공고 등록", () => {
     await page.getByLabel("지원 직무 (선택)").fill("백엔드 개발자");
     await page.getByLabel("연차 (선택)").fill("3");
     const accepted = page.waitForResponse((r) => r.url().endsWith("/api/job-postings") && r.request().method() === "POST");
+    // E2E 액세스 토큰은 5초다. 주소 검사까지 거치면 등록 직후 SSE를 여는 순간에 만료될 수 있어(401 뒤에는 주기 조회로 바뀜)
+    // 등록 직전에 토큰을 새로 받는다. 이 테스트는 SSE가 프록시를 거쳐 열리는지를 본다
+    expect(await page.evaluate(() => fetch("/api/auth/refresh", { method: "POST" }).then((r) => r.ok))).toBe(true);
     const stream = page.waitForResponse((r) => r.url().endsWith("/api/events"));
     await page.getByRole("button", { name: "공고 읽고 역량 분석" }).click();
 
