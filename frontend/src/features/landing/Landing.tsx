@@ -1,7 +1,7 @@
 import {
   BarChart3,
   ChevronDown,
-  ClipboardPaste,
+  Link2,
   FileText,
   Lock,
   MessageCircleMore,
@@ -29,7 +29,7 @@ const FACTS = [
 ] as const;
 
 const STEPS = [
-  { icon: ClipboardPaste, title: "공고 붙여 넣기", body: "지원할 공고 본문을 붙여 넣으면 AI가 요구 역량과 중요도를 뽑습니다. 이력서도 올리면 내 경험에서 질문을 만듭니다." },
+  { icon: Link2, title: "공고 주소 넣기", body: "지원할 공고 페이지 주소를 넣으면 본문을 읽어 와 AI가 요구 역량과 중요도를 뽑습니다. 이력서도 올리면 내 경험에서 질문을 만듭니다." },
   { icon: MessagesSquare, title: "면접 보기", body: "질문마다 180초 안에 글이나 말로 답합니다. 답이 부족하면 AI가 그 부분을 다시 파고듭니다." },
   { icon: BarChart3, title: "리포트 받기", body: "역량별 점수와 등급, 질문별 피드백과 개선 답안을 받습니다. 링크로 다른 사람에게 보여 줄 수도 있습니다." },
 ] as const;

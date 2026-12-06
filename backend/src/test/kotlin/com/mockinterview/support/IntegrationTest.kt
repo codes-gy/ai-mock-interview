@@ -31,6 +31,9 @@ import org.testcontainers.postgresql.PostgreSQLContainer
         "app.realtime.chunk-interval=0ms",
         // 주기 작업(heartbeat, 오래 멈춘 작업 복구)은 테스트가 직접 호출한다 (ADR-012)
         "app.async.scheduling-enabled=false",
+        // 공고 주소 읽기 테스트는 테스트가 띄운 로컬 HTTP 서버를 읽는다 (ADR-017)
+        "app.job-posting.fetch.allow-private-hosts=true",
+        "app.job-posting.fetch.timeout=2s",
     ],
 )
 @AutoConfigureMockMvc

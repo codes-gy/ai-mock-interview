@@ -1,6 +1,7 @@
 "use client";
 
 import { BackLink } from "@/features/layout/BackLink";
+import { ExternalLink, Link2 } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
@@ -145,10 +146,53 @@ function DetailContent({ id }: { id: number }) {
         </section>
       )}
 
-      <details className="card p-5">
-        <summary className="cursor-pointer text-sm font-medium">공고 본문 보기</summary>
-        <p className="mt-3 whitespace-pre-wrap text-sm text-zinc-700 dark:text-zinc-300">{posting.rawText}</p>
-      </details>
+      <PostingSource sourceUrl={posting.sourceUrl} rawText={posting.rawText} />
     </main>
+  );
+}
+
+/** http, https 주소의 호스트 이름. 주소가 아니면 null(링크를 그리지 않는다) */
+function hostOf(url: string): string | null {
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === "http:" || parsed.protocol === "https:" ? parsed.hostname : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * 공고 원문 (ADR-017): 사용자가 넣은 원문 공고 링크와 서버가 그 페이지에서 읽어 온 본문을 함께 보여 준다.
+ * 주소 등록 전에 본문으로 등록한 공고는 본문만 보여 준다.
+ */
+function PostingSource({ sourceUrl, rawText }: { sourceUrl?: string | null; rawText: string }) {
+  const host = sourceUrl ? hostOf(sourceUrl) : null;
+  return (
+    <section aria-labelledby="posting-source-title" className="card flex flex-col gap-3 p-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 id="posting-source-title" className="text-lg font-semibold">
+          {host ? "공고 원문" : "공고 본문"}
+        </h2>
+        {host && sourceUrl && (
+          <a href={sourceUrl} target="_blank" rel="noopener noreferrer" className={buttonClass("secondary", "sm")}>
+            <ExternalLink aria-hidden="true" className="size-4" />
+            원문 공고 열기<span className="sr-only"> (새 탭)</span>
+          </a>
+        )}
+      </div>
+      {host && sourceUrl && (
+        <p className="flex min-w-0 items-center gap-1.5 text-sm text-muted">
+          <Link2 aria-hidden="true" className="size-4 shrink-0" />
+          <span>{host}</span>
+          <span className="min-w-0 truncate text-xs" title={sourceUrl}>
+            {sourceUrl.slice(sourceUrl.indexOf(host) + host.length)}
+          </span>
+        </p>
+      )}
+      <details className="rounded-xl border border-line px-4 py-3">
+        <summary className="cursor-pointer text-sm font-medium">{host ? "읽어 온 공고 본문" : "본문 펼쳐 보기"}</summary>
+        <p className="mt-3 whitespace-pre-wrap text-sm text-zinc-700 dark:text-zinc-300">{rawText}</p>
+      </details>
+    </section>
   );
 }

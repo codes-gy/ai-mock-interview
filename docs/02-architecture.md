@@ -205,6 +205,7 @@ data:{"type":"STATUS_CHANGED","resourceType":"JOB_POSTING","resourceId":12,"stat
 - 하루 시작 상한은 한국 시간(`app.interview.daily-limit-zone`) 자정 기준이다. 시스템 실패(`FAILED`)한 면접은 세지 않고 포기, 만료는 센다
 - 포기, 만료 환불의 "답변 0개"는 건너뛰기 답변도 답변으로 센다
 - 조회, 답변, 포기 요청은 먼저 별도 트랜잭션에서 만료를 판단한다. 뒤의 요청이 409로 롤백되어도 만료와 환불은 남는다
+- 공고 주소 등록(ADR-017): `POST /api/job-postings`는 `url`(필수)과 `rawText`(선택)를 받는다. `rawText`가 없으면 `JobPostingService`가 트랜잭션 밖에서 포트 `PostingPageReader`로 페이지를 읽고, 저장만 `TransactionTemplate`으로 묶는다. 구현은 `jobposting.infra`의 `PostingPageFetcher`(HTTP)와 `PostingTextExtractor`(Jsoup, JSON-LD `JobPosting`을 먼저 보고 없으면 메뉴, 머리말, 바닥글을 뺀 화면 글자)다. 내부망 주소(루프백, 사설망, 링크 로컬, 공유 주소, IPv6 고유 로컬)로는 요청하지 않고, 넘겨주기는 주소마다 다시 검사하며 3번까지, 응답은 HTML만 2MB까지, 대기 10초다(`app.job-posting.fetch`). 로컬 실행과 E2E, 통합 테스트만 `allow-private-hosts`로 내부 주소를 허용한다. 읽지 못하면 422 `JOB_POSTING_FETCH_FAILED`이고 아무것도 저장하지 않는다. 그때 화면이 본문 붙여 넣기 칸을 열고 `url`과 `rawText`를 함께 보내면 페이지를 읽지 않는다. 주소는 `job_postings.source_url`에 두고 상세 응답의 `sourceUrl`로 준다
 - 공고 삭제: 공고 모듈의 포트 `JobPostingUsage`를 면접 모듈이 구현한다. 면접에 쓴 공고는 `deleted_at`만 채워 목록, 상세, 새 면접 선택에서 숨기고, 면접 화면은 `JobPostingService.findForInterview`로 내용을 계속 보여 준다
 
 ### 3.3.3 평가와 리포트 (Issue #10)
@@ -327,7 +328,7 @@ PDF 추출 라이브러리로 PDFBox 3.0.8을 고른 이유: 순수 자바라 �
   "status": 402, "code": "CREDIT_INSUFFICIENT", "detail": "잔여 이용권 0개", "instance": "/api/interviews" }
 ```
 
-프론트엔드는 `code` 값으로 화면 메시지를 고른다. 주요 코드: `VALIDATION_FAILED`(400), `UNAUTHENTICATED`(401), `CREDIT_INSUFFICIENT`(402), `FORBIDDEN`(403), `NOT_FOUND`(404), `INVALID_STATE`(409), `DUPLICATE`(409), `SHARE_EXPIRED`(410), `RESUME_ORIGINAL_PURGED`(410, 보관 기간이 지나 이력서 원본을 지움), `RATE_LIMITED`(429), `LLM_UNAVAILABLE`(503), `PAYMENT_DECLINED`(402, 결제 거절), `PAYMENT_TIMEOUT`(504, 결제 응답 시간 초과).
+프론트엔드는 `code` 값으로 화면 메시지를 고른다. 주요 코드: `VALIDATION_FAILED`(400), `UNAUTHENTICATED`(401), `CREDIT_INSUFFICIENT`(402), `FORBIDDEN`(403), `NOT_FOUND`(404), `INVALID_STATE`(409), `DUPLICATE`(409), `SHARE_EXPIRED`(410), `RESUME_ORIGINAL_PURGED`(410, 보관 기간이 지나 이력서 원본을 지움), `JOB_POSTING_FETCH_FAILED`(422, 공고 페이지를 읽지 못함. `detail`에 이유), `RATE_LIMITED`(429), `LLM_UNAVAILABLE`(503), `PAYMENT_DECLINED`(402, 결제 거절), `PAYMENT_TIMEOUT`(504, 결제 응답 시간 초과).
 
 ## 4. API 개요
 
@@ -346,7 +347,7 @@ PDF 추출 라이브러리로 PDFBox 3.0.8을 고른 이유: 순수 자바라 �
 | POST | `/admin/credits/adjustments` | 이용권 부여, 회수 (ADMIN, `Idempotency-Key` 필수, 수량 1–100, 사유 필수, 잔액보다 많이 회수하면 409) | CRD-06, 07 |
 | GET | `/admin/credits/adjustments` | 운영자 부여, 회수 최근 내역 (사용자 번호, 운영자 번호만) | CRD-06 |
 | POST, GET | `/admin/purge-runs` | 이력서 원본 파기 작업 수동 실행과 실행 기록 (ADMIN) | RET-04 |
-| POST, GET | `/job-postings` | 공고 등록(202, 역량 추출은 비동기)과 목록 | JD-01, 02 |
+| POST, GET | `/job-postings` | 공고 등록(주소의 페이지를 읽어 본문을 얻고 202, 역량 추출은 비동기, 읽지 못하면 422 `JOB_POSTING_FETCH_FAILED`)과 목록 | JD-01, 02 |
 | GET, DELETE | `/job-postings/{id}` | 공고 상세, 삭제 | JD-02 |
 | POST | `/job-postings/{id}/analysis` | 분석에 실패한 공고 다시 분석 (202, 그 외 상태는 409) | JD-02 |
 | GET | `/events` | 내 작업 상태 변화 스트림 (SSE, 15초 heartbeat) | ADR-012 |
@@ -410,7 +411,7 @@ PDF 추출 라이브러리로 PDFBox 3.0.8을 고른 이유: 순수 자바라 �
 | `/` | 소개, 데모 로그인 버튼 | | S1 |
 | `/signup`, `/login` | 가입, 로그인 | 입력 오류, 서버 오류 | S1 |
 | `/dashboard` | 최근 면접, 이용권 잔액, 점수 추이 | 빈 상태, 로딩, 오류 | S1, GRW |
-| `/job-postings`, `/job-postings/new`, `/job-postings/[id]` | 공고 목록, 등록, 역량 보기 | 길이 검증, 분석 중 | S1 |
+| `/job-postings`, `/job-postings/new`, `/job-postings/[id]` | 공고 목록, 주소로 등록(읽지 못하면 본문 붙여 넣기), 원문 링크와 역량 보기 | 주소 검증, 읽기 실패, 분석 중 | S1 |
 | `/resumes`, `/resumes/new`, `/resumes/[id]` | 이력서 목록, 업로드, 마스킹본과 부족 역량 | 파일 크기 오류, 추출 실패, 인젝션 경고 | S1, S4 |
 | `/interviews/new` | 공고, 이력서, 질문 수 선택 | 이용권 부족(402), 진행 중 면접 있음(409) | S1 |
 | `/interviews/[id]` | 면접 진행: 질문 스트리밍, 타이머, 답변 입력, 음성 답변 | 시간 초과, 연결 끊김, 실패(환불 안내) | S1, S2, S6 |

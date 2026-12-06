@@ -44,6 +44,10 @@ class JobPosting(
     val yearsOfExperience: Int?,
 
     now: Instant,
+
+    /** 사용자가 넣은 공고 주소 (ADR-017). 주소 등록 전에 본문으로 등록한 공고는 null */
+    @Column(name = "source_url", length = PostingUrlPolicy.MAX_LENGTH)
+    val sourceUrl: String? = null,
 ) {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

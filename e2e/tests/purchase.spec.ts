@@ -1,4 +1,5 @@
 import { type APIResponse, expect, type Page, test } from "@playwright/test";
+import { postingPageUrl } from "./posting-page";
 
 /**
  * 모의 결제 충전 (REQ-CRD-02): 이용권을 다 쓴 사용자가 충전한 뒤 다시 면접을 시작한다.
@@ -58,8 +59,8 @@ test.describe("이용권 충전", () => {
     await page.getByRole("button", { name: "가입하기", exact: true }).click();
     await expect(page).toHaveURL(/\/dashboard$/);
     await page.goto("/job-postings/new");
-    await page.getByLabel("공고 본문").fill(POSTING);
-    await page.getByRole("button", { name: "등록하고 역량 분석" }).click();
+    await page.getByLabel("공고 주소").fill(await postingPageUrl(POSTING));
+    await page.getByRole("button", { name: "공고 읽고 역량 분석" }).click();
     await expect(page.getByRole("list", { name: "요구 역량" })).toBeVisible();
     const jobPostingId = Number(new URL(page.url()).pathname.split("/").pop());
 

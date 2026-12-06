@@ -29,7 +29,10 @@ export function getJobPosting(id: number) {
 }
 
 export interface RegisterInput {
-  rawText: string;
+  /** 공고 페이지 주소. 서버가 읽어 본문을 얻는다 (ADR-017) */
+  url: string;
+  /** 페이지를 읽지 못했을 때만 붙여 넣은 본문. 보내면 서버는 페이지를 읽지 않는다 */
+  rawText: string | null;
   jobRole: string;
   yearsOfExperience: string;
 }
@@ -40,6 +43,7 @@ export function registerJobPosting(input: RegisterInput) {
   return unwrap(
     api.POST("/api/job-postings", {
       body: {
+        url: input.url.trim(),
         rawText: input.rawText,
         jobRole: jobRole === "" ? null : jobRole,
         yearsOfExperience: years === "" ? null : Number(years),

@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { postingPageUrl } from "./posting-page";
 
 /**
  * S1 면접 부분: 공고 등록 후 면접을 시작해 질문과 꼬리 질문에 답하고 완료까지 (가짜 LLM).
@@ -41,8 +42,8 @@ async function signupWithPosting(page: Page, prefix: string, posting = POSTING) 
   await expect(page).toHaveURL(/\/dashboard$/);
 
   await page.goto("/job-postings/new");
-  await page.getByLabel("공고 본문").fill(posting);
-  await page.getByRole("button", { name: "등록하고 역량 분석" }).click();
+  await page.getByLabel("공고 주소").fill(await postingPageUrl(posting));
+  await page.getByRole("button", { name: "공고 읽고 역량 분석" }).click();
   await expect(page.getByRole("list", { name: "요구 역량" })).toBeVisible();
 }
 

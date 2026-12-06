@@ -8,16 +8,27 @@ import com.mockinterview.common.error.ErrorCode
 import com.mockinterview.jobposting.domain.AnalysisStatus
 import com.mockinterview.jobposting.domain.JobPosting
 import com.mockinterview.jobposting.domain.JobPostingPolicy
+import com.mockinterview.jobposting.domain.PostingUrlPolicy
 import com.mockinterview.jobposting.infra.JobPostingRepository
 import com.mockinterview.llm.application.InjectionGuard
 import com.mockinterview.llm.application.LlmCallContext
 import org.springframework.data.repository.findByIdOrNull
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import org.springframework.transaction.support.TransactionTemplate
 import java.time.Clock
 import java.time.Instant
 
-data class RegisterJobPostingCommand(val rawText: String, val jobRole: String?, val yearsOfExperience: Int?)
+/**
+ * 공고 등록 (ADR-017). 보통은 [url]만 받아 서버가 페이지를 읽는다. 페이지를 읽지 못했을 때만 사용자가 [rawText]에 본문을 붙여 넣어
+ * 다시 보내고, 그때는 페이지를 읽지 않고 그 본문을 쓴다.
+ */
+data class RegisterJobPostingCommand(
+    val url: String?,
+    val rawText: String? = null,
+    val jobRole: String? = null,
+    val yearsOfExperience: Int? = null,
+)
 
 /**
  * 공고 본문에서 지시문처럼 보여 AI 분석에서 뺀 문장 수 (REQ-INJ-02, 시나리오 S4). 원문은 싣지 않는다.
@@ -50,6 +61,9 @@ data class JobPostingSummary(
 
 data class JobPostingDetail(
     val id: Long,
+    /** 사용자가 넣은 공고 주소. 주소 등록 전에 본문으로 등록한 공고는 null */
+    val sourceUrl: String?,
+    /** 서버가 페이지에서 읽어 온 본문, 또는 읽지 못해 사용자가 붙여 넣은 본문 */
     val rawText: String,
     val jobRole: String?,
     val yearsOfExperience: Int?,
@@ -88,26 +102,51 @@ class JobPostingService(
     private val analyzer: JobPostingAnalyzer,
     private val injectionGuard: InjectionGuard,
     private val usages: List<JobPostingUsage>,
+    private val pageReader: PostingPageReader,
+    private val transactions: TransactionTemplate,
     private val clock: Clock,
 ) {
-    @Transactional
+    /**
+     * 공고 등록 (REQ-JD-01, ADR-017). 페이지 읽기는 최대 몇 초 걸리므로 트랜잭션 밖에서 하고, 저장만 트랜잭션으로 묶는다.
+     * 페이지를 읽지 못하거나 읽은 본문이 너무 짧으면 422 `JOB_POSTING_FETCH_FAILED`이고 아무것도 저장하지 않는다.
+     */
     fun register(user: CurrentUser, command: RegisterJobPostingCommand): JobPostingAccepted {
-        val violation = JobPostingPolicy.textViolation(command.rawText)
+        val violation = PostingUrlPolicy.violation(command.url)
+            ?: command.rawText?.let(JobPostingPolicy::textViolation)
             ?: JobPostingPolicy.jobRoleViolation(command.jobRole)
             ?: JobPostingPolicy.yearsViolation(command.yearsOfExperience)
         if (violation != null) throw BusinessException(ErrorCode.VALIDATION_FAILED, violation)
 
-        val posting = postings.save(
-            JobPosting(
-                userId = user.id,
-                rawText = JobPostingPolicy.normalize(command.rawText),
-                jobRole = JobPostingPolicy.normalizeJobRole(command.jobRole),
-                yearsOfExperience = command.yearsOfExperience,
-                now = clock.instant(),
-            ),
-        )
-        submitAnalysis(user, posting)
-        return accepted(posting)
+        val url = PostingUrlPolicy.normalize(command.url!!)
+        val text = command.rawText?.let(JobPostingPolicy::normalize) ?: readPage(url)
+
+        return transactions.execute {
+            val posting = postings.save(
+                JobPosting(
+                    userId = user.id,
+                    rawText = text,
+                    jobRole = JobPostingPolicy.normalizeJobRole(command.jobRole),
+                    yearsOfExperience = command.yearsOfExperience,
+                    now = clock.instant(),
+                    sourceUrl = url,
+                ),
+            )
+            submitAnalysis(user, posting)
+            accepted(posting)
+        }!!
+    }
+
+    /** 공고 페이지를 읽어 본문을 얻는다. 읽지 못했거나 본문이 최소 길이보다 짧으면 422 */
+    private fun readPage(url: String): String {
+        val text = try {
+            JobPostingPolicy.normalize(pageReader.read(PostingUrlPolicy.toUri(url)))
+        } catch (e: PostingFetchException) {
+            throw BusinessException(ErrorCode.JOB_POSTING_FETCH_FAILED, e.message ?: e.failure.message)
+        }
+        if (JobPostingPolicy.length(text) < JobPostingPolicy.MIN_TEXT_LENGTH) {
+            throw BusinessException(ErrorCode.JOB_POSTING_FETCH_FAILED, PostingFetchFailure.NO_TEXT.message)
+        }
+        return text
     }
 
     /** 분석이 실패한 공고를 다시 분석한다. 대기 중이거나 완료된 공고는 409 */
@@ -142,6 +181,7 @@ class JobPostingService(
         val posting = postings.findByIdOrNull(id).active().ownedBy(user) { it.userId }
         return JobPostingDetail(
             id = posting.id,
+            sourceUrl = posting.sourceUrl,
             rawText = posting.rawText,
             jobRole = posting.jobRole,
             yearsOfExperience = posting.yearsOfExperience,

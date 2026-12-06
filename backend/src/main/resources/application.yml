@@ -127,6 +127,13 @@ app:
       claude-opus-5-5:   { input-per-million: 4.00, output-per-million: 20.00 }
       claude-sonnet-5-5: { input-per-million: 2.00, output-per-million: 10.00 }
       claude-haiku-5-5:  { input-per-million: 0.10, output-per-million: 0.50 }   # 프롬프트 10만 토큰 이하 기준
+  # 공고 주소로 페이지 읽기 (REQ-JD-01, ADR-017). 내부망 주소는 막는다(로컬 실행과 E2E만 허용)
+  job-posting:
+    fetch:
+      timeout: 10s                  # 연결과 응답 대기 각각
+      max-bytes: 2097152            # 응답 최대 2MB
+      max-redirects: 3              # 넘겨주기(리다이렉트) 최대 횟수
+      allow-private-hosts: ${JOB_POSTING_FETCH_ALLOW_PRIVATE_HOSTS:false}
   # 평가 정책 값 (기획서 7장, REQ-EVAL-05)
   evaluation:
     max-retries: 2                # 평가 실패 후 재평가 최대 횟수 (이용권 차감 없음)

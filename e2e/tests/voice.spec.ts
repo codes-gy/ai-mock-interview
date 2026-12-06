@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { postingPageUrl } from "./posting-page";
 
 /**
  * S6 음성 면접 (REQ-VOI-01, 02, 03). 면접은 질문을 읽은 뒤 자동으로 음성 답변을 듣기 시작한다.
@@ -26,8 +27,8 @@ async function startInterview(page: Page, prefix: string) {
   await page.getByRole("button", { name: "가입하기", exact: true }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
   await page.goto("/job-postings/new");
-  await page.getByLabel("공고 본문").fill(POSTING);
-  await page.getByRole("button", { name: "등록하고 역량 분석" }).click();
+  await page.getByLabel("공고 주소").fill(await postingPageUrl(POSTING));
+  await page.getByRole("button", { name: "공고 읽고 역량 분석" }).click();
   await expect(page.getByRole("list", { name: "요구 역량" })).toBeVisible();
   await page.goto("/interviews/new");
   await page.getByLabel("질문 수").fill("3");

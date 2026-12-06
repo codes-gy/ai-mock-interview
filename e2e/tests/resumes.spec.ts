@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { expect, type Page, test } from "@playwright/test";
+import { postingPageUrl } from "./posting-page";
 
 /**
  * S1 이력서 단계와 S4(이력서 속 지시문): 이력서를 올리고 경험 추출, 부족 역량을 본 뒤 그 이력서로 면접을 시작한다 (가짜 LLM).
@@ -49,8 +50,8 @@ async function signupWithPosting(page: Page, prefix: string) {
   await page.getByRole("button", { name: "가입하기", exact: true }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
   await page.goto("/job-postings/new");
-  await page.getByLabel("공고 본문").fill(POSTING);
-  await page.getByRole("button", { name: "등록하고 역량 분석" }).click();
+  await page.getByLabel("공고 주소").fill(await postingPageUrl(POSTING));
+  await page.getByRole("button", { name: "공고 읽고 역량 분석" }).click();
   await expect(page.getByRole("list", { name: "요구 역량" })).toBeVisible();
 }
 

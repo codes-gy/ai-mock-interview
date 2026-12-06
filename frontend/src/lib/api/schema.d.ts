@@ -417,7 +417,7 @@ export interface paths {
         /** 내 공고 목록 (최신순) */
         get: operations["list_1"];
         put?: never;
-        /** 공고 등록 (REQ-JD-01). 202로 바로 응답하고 역량 추출은 비동기로 진행한다 (상태 변화는 /api/events) */
+        /** 공고 등록 (REQ-JD-01). 주소의 페이지를 읽어 본문을 얻고 202로 응답한다. 역량 추출은 비동기로 진행한다 (상태 변화는 /api/events). 페이지를 읽지 못하면 422 `JOB_POSTING_FETCH_FAILED`이고, 그때는 본문을 붙여 넣어 다시 보낸다 (ADR-017) */
         post: operations["register"];
         delete?: never;
         options?: never;
@@ -1028,6 +1028,7 @@ export interface components {
             injectionWarning: components["schemas"]["InjectionWarningView"];
             jobRole?: string | null;
             rawText: string;
+            sourceUrl?: string | null;
             /** Format: int32 */
             yearsOfExperience?: number | null;
         };
@@ -1164,8 +1165,10 @@ export interface components {
         RegisterJobPostingRequest: {
             /** @description 지원 직무 (선택) */
             jobRole?: string | null;
-            /** @description 공고 본문. 앞뒤 공백을 뺀 길이가 50자 이상 10000자 이하 */
-            rawText: string;
+            /** @description 공고 본문 (선택). 페이지를 읽지 못해 422 `JOB_POSTING_FETCH_FAILED`를 받았을 때만 붙여 넣어 보낸다. 보내면 페이지를 읽지 않는다. 앞뒤 공백을 뺀 길이가 50자 이상 10000자 이하 */
+            rawText?: string | null;
+            /** @description 공고 주소(http, https). 서버가 이 페이지를 읽어 본문을 얻는다 (ADR-017) */
+            url: string | null;
             /**
              * Format: int32
              * @description 연차 (선택)

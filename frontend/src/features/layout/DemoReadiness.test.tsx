@@ -128,7 +128,7 @@ describe("대시보드", () => {
 });
 
 describe("시연용 예시 채우기", () => {
-  it("[REQ-JD-01] 예시 공고 채우기를 누르면 가상 회사의 공고와 직무, 연차를 입력 칸에 채운다 (서버에는 아직 보내지 않음)", async () => {
+  it("[REQ-JD-01] 예시 공고 채우기를 누르면 가상 회사의 예시 공고 페이지 주소와 직무, 연차를 입력 칸에 채운다 (서버에는 아직 보내지 않음)", async () => {
     asUser();
     let posted = false;
     server.use(http.post("*/api/job-postings", () => ((posted = true), HttpResponse.json({}))));
@@ -137,7 +137,7 @@ describe("시연용 예시 채우기", () => {
 
     await user.click(await screen.findByRole("button", { name: "예시 공고 채우기" }));
 
-    expect(screen.getByLabelText("공고 본문")).toHaveValue(SAMPLE_JOB_POSTING.rawText);
+    expect(screen.getByLabelText("공고 주소")).toHaveValue(`${window.location.origin}${SAMPLE_JOB_POSTING.pagePath}`);
     expect(SAMPLE_JOB_POSTING.rawText).toContain("가상 회사");
     expect(screen.getByLabelText("지원 직무 (선택)")).toHaveValue(SAMPLE_JOB_POSTING.jobRole);
     expect(screen.getByLabelText("연차 (선택)")).toHaveValue(SAMPLE_JOB_POSTING.years);

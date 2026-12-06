@@ -15,7 +15,7 @@ describe("랜딩 페이지", () => {
     expect(screen.getAllByRole("heading", { name: /AI 모의면접/ })).toHaveLength(1);
 
     const steps = within(screen.getByRole("region", { name: "세 단계면 끝납니다" })).getAllByRole("listitem");
-    expect(steps.map((s) => within(s).getByRole("heading").textContent)).toEqual(["공고 붙여 넣기", "면접 보기", "리포트 받기"]);
+    expect(steps.map((s) => within(s).getByRole("heading").textContent)).toEqual(["공고 주소 넣기", "면접 보기", "리포트 받기"]);
     expect(within(screen.getByRole("region", { name: "실제 면접처럼, 끝까지 파고듭니다" })).getAllByRole("article")).toHaveLength(4);
     expect(within(screen.getByRole("region", { name: "자주 묻는 질문" })).getAllByRole("group").length).toBeGreaterThanOrEqual(4);
 

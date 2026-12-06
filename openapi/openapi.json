@@ -1206,6 +1206,12 @@
           "rawText": {
             "type": "string"
           },
+          "sourceUrl": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "yearsOfExperience": {
             "format": "int32",
             "type": [
@@ -1695,10 +1701,21 @@
             ]
           },
           "rawText": {
-            "description": "공고 본문. 앞뒤 공백을 뺀 길이가 50자 이상 10000자 이하",
+            "description": "공고 본문 (선택). 페이지를 읽지 못해 422 `JOB_POSTING_FETCH_FAILED`를 받았을 때만 붙여 넣어 보낸다. 보내면 페이지를 읽지 않는다. 앞뒤 공백을 뺀 길이가 50자 이상 10000자 이하",
             "maxLength": 10000,
             "minLength": 50,
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "url": {
+            "description": "공고 주소(http, https). 서버가 이 페이지를 읽어 본문을 얻는다 (ADR-017)",
+            "maxLength": 2048,
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "yearsOfExperience": {
             "description": "연차 (선택)",
@@ -1712,7 +1729,7 @@
           }
         },
         "required": [
-          "rawText"
+          "url"
         ],
         "type": "object"
       },
@@ -3085,7 +3102,7 @@
             "description": "OK"
           }
         },
-        "summary": "공고 등록 (REQ-JD-01). 202로 바로 응답하고 역량 추출은 비동기로 진행한다 (상태 변화는 /api/events)",
+        "summary": "공고 등록 (REQ-JD-01). 주소의 페이지를 읽어 본문을 얻고 202로 응답한다. 역량 추출은 비동기로 진행한다 (상태 변화는 /api/events). 페이지를 읽지 못하면 422 `JOB_POSTING_FETCH_FAILED`이고, 그때는 본문을 붙여 넣어 다시 보낸다 (ADR-017)",
         "tags": [
           "job-posting-controller"
         ]

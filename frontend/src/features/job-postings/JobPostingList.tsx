@@ -52,7 +52,7 @@ function ListContent() {
             <FileText className="size-7" />
           </span>
           <p className="text-lg font-bold">아직 등록한 공고가 없습니다.</p>
-          <p className="max-w-sm text-sm text-muted">지원할 공고 본문을 붙여 넣으면 면접에서 확인할 역량을 뽑아 드립니다.</p>
+          <p className="max-w-sm text-sm text-muted">지원할 공고의 주소를 넣으면 면접에서 확인할 역량을 뽑아 드립니다.</p>
         </section>
       )}
       {state.kind === "ok" && state.items.length > 0 && (

@@ -3,6 +3,8 @@
  * 규칙은 백엔드 jobposting.domain.JobPostingPolicy와 같다 (기획서 7장: 공고 본문 50자 이상 10,000자 이하).
  */
 
+/** 공고 주소 최대 길이 (백엔드 PostingUrlPolicy.MAX_LENGTH, ADR-017) */
+export const URL_MAX_LENGTH = 2_048;
 export const TEXT_MIN_LENGTH = 50;
 export const TEXT_MAX_LENGTH = 10_000;
 export const JOB_ROLE_MAX_LENGTH = 50;
@@ -10,6 +12,10 @@ export const YEARS_MIN = 0;
 export const YEARS_MAX = 50;
 
 export const JOB_POSTING_MESSAGES = {
+  urlRequired: "공고 주소를 입력해 주세요.",
+  urlFormat: "http:// 또는 https://로 시작하는 공고 페이지 주소를 입력해 주세요.",
+  urlLength: `공고 주소는 ${URL_MAX_LENGTH.toLocaleString("ko-KR")}자 이하로 입력해 주세요.`,
+  fetchFallback: "공고 본문을 아래에 직접 붙여 넣어 주세요.",
   textRequired: "공고 본문을 입력해 주세요.",
   textLength: `공고 본문은 ${TEXT_MIN_LENGTH}자 이상 ${TEXT_MAX_LENGTH.toLocaleString("ko-KR")}자 이하로 입력해 주세요.`,
   jobRoleLength: `직무는 ${JOB_ROLE_MAX_LENGTH}자 이하로 입력해 주세요.`,
@@ -19,6 +25,21 @@ export const JOB_POSTING_MESSAGES = {
 /** 서버와 같은 방식으로 센 글자 수: 앞뒤 공백 제외, 코드 포인트 기준 */
 export function countChars(text: string): number {
   return Array.from(text.trim()).length;
+}
+
+/** 공고 주소: http, https만, 계정 정보(user:pass@)는 받지 않는다. 서버가 같은 규칙으로 다시 검사한다 */
+export function validatePostingUrl(raw: string): string | null {
+  const value = raw.trim();
+  if (value === "") return JOB_POSTING_MESSAGES.urlRequired;
+  if (value.length > URL_MAX_LENGTH) return JOB_POSTING_MESSAGES.urlLength;
+  if (!/^https?:\/\//i.test(value)) return JOB_POSTING_MESSAGES.urlFormat;
+  try {
+    const url = new URL(value);
+    if (url.hostname === "" || url.username !== "" || url.password !== "") return JOB_POSTING_MESSAGES.urlFormat;
+  } catch {
+    return JOB_POSTING_MESSAGES.urlFormat;
+  }
+  return null;
 }
 
 export function validateJobPostingText(text: string): string | null {

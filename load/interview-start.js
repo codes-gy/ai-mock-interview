@@ -64,7 +64,8 @@ function prepare() {
   });
   if (!check(signup, { "가입 201": (r) => r.status === 201 })) fail(`가입 실패 ${signup.status}`);
 
-  const posting = http.post(`${BASE_URL}/api/job-postings`, JSON.stringify({ rawText: POSTING }), { headers: JSON_HEADERS });
+  // 공고는 주소로 등록한다(ADR-017). 부하 측정은 면접 시작이 대상이라 외부 페이지를 읽지 않도록 본문을 함께 보낸다(읽기 실패 후 붙여 넣기 경로)
+  const posting = http.post(`${BASE_URL}/api/job-postings`, JSON.stringify({ url: "https://jobs.example.com/postings/load", rawText: POSTING }), { headers: JSON_HEADERS });
   if (!check(posting, { "공고 등록 202": (r) => r.status === 202 })) fail(`공고 등록 실패 ${posting.status}`);
   const postingId = posting.json("id");
 

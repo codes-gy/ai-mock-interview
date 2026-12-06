@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { countChars, JOB_POSTING_MESSAGES, validateJobPostingText, validateJobRole, validateYears } from "./validation";
+import { countChars, JOB_POSTING_MESSAGES, URL_MAX_LENGTH, validateJobPostingText, validateJobRole, validatePostingUrl, validateYears } from "./validation";
 
 const text = (n: number) => "가".repeat(n);
 
@@ -33,5 +33,26 @@ describe("공고 입력 검증", () => {
     expect(validateYears("51")).toBe(JOB_POSTING_MESSAGES.years);
     expect(validateYears("-1")).toBe(JOB_POSTING_MESSAGES.years);
     expect(validateYears("2.5")).toBe(JOB_POSTING_MESSAGES.years);
+  });
+});
+
+describe("공고 주소 검증", () => {
+  it("[REQ-JD-01] http, https 공고 주소를 받는다 (앞뒤 공백은 무시)", () => {
+    expect(validatePostingUrl("https://www.example.com/wd/12345")).toBeNull();
+    expect(validatePostingUrl("  http://jobs.example.com/posting?id=1  ")).toBeNull();
+    expect(validatePostingUrl("https://jobs.example.com/채용/1")).toBeNull();
+  });
+
+  it("[REQ-JD-01] 비었으면 입력하라고, http, https 주소가 아니면 형식을 안내한다", () => {
+    expect(validatePostingUrl("   ")).toBe(JOB_POSTING_MESSAGES.urlRequired);
+    for (const url of ["jobs.example.com/1", "ftp://jobs.example.com/1", "javascript:alert(1)", "https://user:pass@example.com/a"]) {
+      expect(validatePostingUrl(url)).toBe(JOB_POSTING_MESSAGES.urlFormat);
+    }
+  });
+
+  it("[REQ-JD-01] 경계 주소는 2,048자까지 받는다", () => {
+    const base = "https://example.com/";
+    expect(validatePostingUrl(base + "a".repeat(URL_MAX_LENGTH - base.length))).toBeNull();
+    expect(validatePostingUrl(base + "a".repeat(URL_MAX_LENGTH - base.length + 1))).toBe(JOB_POSTING_MESSAGES.urlLength);
   });
 });

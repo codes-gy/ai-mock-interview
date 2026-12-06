@@ -4,6 +4,8 @@
  * 다른 심사자가 지워도 언제든 다시 채울 수 있게 하려는 것이다.
  */
 export const SAMPLE_JOB_POSTING = {
+  /** 이 본문을 담은 예시 공고 페이지(public 폴더). "예시 공고 채우기"는 이 페이지의 주소를 채운다 (ADR-017) */
+  pagePath: "/samples/job-posting.html",
   jobRole: "백엔드 개발자",
   years: "3",
   rawText: `[가상 회사] 그린마루 테크 백엔드 개발자 채용
