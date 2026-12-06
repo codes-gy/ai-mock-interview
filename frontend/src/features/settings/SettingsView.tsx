@@ -105,7 +105,7 @@ function SettingsContent({ isDemo }: { isDemo: boolean }) {
         )}
       </section>
 
-      <section aria-labelledby="withdraw-title" className="flex flex-col gap-3 rounded-xl border border-red-200 p-4 dark:border-red-900">
+      <section aria-labelledby="withdraw-title" className="card flex flex-col gap-3 p-5 ring-1 ring-red-100 dark:ring-red-950">
         <h2 id="withdraw-title" className="font-semibold">
           회원 탈퇴
         </h2>

@@ -1,5 +1,6 @@
 "use client";
 
+import { Ticket } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { RequireAuth } from "@/features/auth/RequireAuth";
@@ -118,14 +119,20 @@ function CreditLedgerPanel() {
   const { balance, entries } = state.ledger;
   return (
     <>
-      <section aria-label="이용권 잔액" className="card p-5">
-        <p className="text-sm text-zinc-500">남은 이용권</p>
-        <p className="text-3xl font-bold">{balance}개</p>
+      <section aria-label="이용권 잔액" className="flex items-center justify-between gap-4 rounded-2xl bg-primary p-6 text-white sm:p-8">
+        <div className="flex flex-col gap-1">
+          <p className="text-sm font-medium text-white/80">남은 이용권</p>
+          <p className="text-4xl font-extrabold tabular-nums">{balance}개</p>
+        </div>
+        <span aria-hidden="true" className="grid size-14 place-items-center rounded-2xl bg-white/15">
+          <Ticket className="size-7" />
+        </span>
       </section>
       <PurchasePanel onCharged={refresh} />
       {entries.length === 0 ? (
         <p className="text-zinc-500">아직 이용권 내역이 없습니다.</p>
       ) : (
+        <div className="card overflow-x-auto px-6 py-4">
         <table aria-label="이용권 내역" className="w-full text-left text-sm">
           <thead className="text-zinc-500">
             <tr>
@@ -150,6 +157,7 @@ function CreditLedgerPanel() {
             ))}
           </tbody>
         </table>
+        </div>
       )}
     </>
   );
@@ -200,13 +208,13 @@ function PurchasePanel({ onCharged }: { onCharged: () => Promise<void> }) {
 
   const paying = state.kind === "paying";
   return (
-    <section aria-label="이용권 충전" className="card flex flex-col gap-3 p-5">
-      <h2 className="font-semibold">이용권 충전</h2>
-      <div role="radiogroup" aria-label="충전 묶음" className="flex gap-2">
+    <section aria-label="이용권 충전" className="card flex flex-col gap-4 p-6">
+      <h2 className="text-lg font-bold">이용권 충전</h2>
+      <div role="radiogroup" aria-label="충전 묶음" className="grid grid-cols-3 gap-3">
         {PURCHASE_BUNDLES.map((size) => (
           <label
             key={size}
-            className="flex cursor-pointer items-center gap-2 rounded-lg border border-zinc-300 px-3 py-1.5 text-sm has-[:checked]:border-zinc-900 dark:border-zinc-700 dark:has-[:checked]:border-zinc-100"
+            className="flex cursor-pointer flex-col items-center gap-1 rounded-xl border-2 border-zinc-200 px-3 py-4 font-bold has-[:checked]:border-primary has-[:checked]:bg-primary-soft has-[:checked]:text-primary has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary dark:border-zinc-700 dark:has-[:checked]:bg-emerald-950"
           >
             <input
               type="radio"
@@ -215,6 +223,7 @@ function PurchasePanel({ onCharged }: { onCharged: () => Promise<void> }) {
               checked={bundle === size}
               disabled={paying}
               onChange={() => choose(size)}
+              className="sr-only"
             />
             {size}개
           </label>

@@ -1,5 +1,6 @@
 "use client";
 
+import { ChevronRight, FileText } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { RequireAuth } from "@/features/auth/RequireAuth";
@@ -45,9 +46,12 @@ function ListContent() {
         </p>
       )}
       {state.kind === "ok" && state.items.length === 0 && (
-        <section className="card p-8 text-center">
-          <p className="font-semibold">아직 등록한 공고가 없습니다.</p>
-          <p className="mt-1 text-sm text-zinc-500">지원할 공고 본문을 붙여 넣으면 면접에서 확인할 역량을 뽑아 드립니다.</p>
+        <section className="card flex flex-col items-center gap-3 px-6 py-12 text-center">
+          <span aria-hidden="true" className="grid size-14 place-items-center rounded-2xl bg-primary-soft text-primary dark:bg-emerald-950 dark:text-emerald-300">
+            <FileText className="size-7" />
+          </span>
+          <p className="text-lg font-bold">아직 등록한 공고가 없습니다.</p>
+          <p className="max-w-sm text-sm text-zinc-500">지원할 공고 본문을 붙여 넣으면 면접에서 확인할 역량을 뽑아 드립니다.</p>
         </section>
       )}
       {state.kind === "ok" && state.items.length > 0 && (
@@ -56,15 +60,21 @@ function ListContent() {
             <li key={item.id}>
               <Link
                 href={`/job-postings/${item.id}`}
-                className="card flex flex-col gap-2 p-5 transition-shadow hover:shadow-md"
+                className="card flex items-center gap-4 p-5 transition-shadow hover:shadow-md"
               >
-                <span className="font-semibold">{item.excerpt}</span>
+                <span aria-hidden="true" className="grid size-11 shrink-0 place-items-center rounded-xl bg-primary-soft text-primary dark:bg-emerald-950 dark:text-emerald-300">
+                  <FileText className="size-5" />
+                </span>
+                <span className="flex min-w-0 flex-1 flex-col gap-2">
+                <span className="truncate font-semibold">{item.excerpt}</span>
                 <span className="flex flex-wrap items-center gap-2 text-sm text-zinc-500">
                   <StatusBadge status={item.analysisStatus} />
                   {item.jobRole && <span>{item.jobRole}</span>}
                   {item.yearsOfExperience != null && <span>{item.yearsOfExperience}년차</span>}
                   {item.analysisStatus === "DONE" && <span>역량 {item.competencyCount}개</span>}
                 </span>
+                </span>
+                <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-zinc-400" />
               </Link>
             </li>
           ))}

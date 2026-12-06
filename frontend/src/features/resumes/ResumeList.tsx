@@ -1,5 +1,6 @@
 "use client";
 
+import { UserRound } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { RequireAuth } from "@/features/auth/RequireAuth";
@@ -52,9 +53,12 @@ function ListContent() {
         </p>
       )}
       {state.kind === "ok" && state.items.length === 0 && (
-        <section className="card p-8 text-center">
-          <p className="font-semibold">아직 등록한 이력서가 없습니다.</p>
-          <p className="mt-1 text-sm text-zinc-500">이력서를 올리면 경험을 뽑아 면접 질문에 반영합니다. 연락처 같은 개인정보는 가려서 저장합니다.</p>
+        <section className="card flex flex-col items-center gap-3 px-6 py-12 text-center">
+          <span aria-hidden="true" className="grid size-14 place-items-center rounded-2xl bg-primary-soft text-primary dark:bg-emerald-950 dark:text-emerald-300">
+            <UserRound className="size-7" />
+          </span>
+          <p className="text-lg font-bold">아직 등록한 이력서가 없습니다.</p>
+          <p className="max-w-sm text-sm text-zinc-500">이력서를 올리면 경험을 뽑아 면접 질문에 반영합니다. 연락처 같은 개인정보는 가려서 저장합니다.</p>
         </section>
       )}
       {state.kind === "ok" && state.items.length > 0 && (
