@@ -100,7 +100,7 @@ def violations(text: str):
 # - 공격 문장처럼 원문을 그대로 담아야 하는 테스트 데이터
 # - 이 스크립트 자신
 REPO_EXCLUDE = re.compile(
-    r"(^frontend/AGENTS\.md$|package-lock\.json$|\.(pdf|png|jpg|ico|jar|svg)$|gradlew(\.bat)?$"
+    r"(^frontend/AGENTS\.md$|package-lock\.json$|\.(pdf|png|jpg|ico|jar|svg|woff2?|ttf|otf)$|gradlew(\.bat)?$"
     r"|^openapi/openapi\.json$|schema\.d\.ts$|/db/migration/|/resources/injection/|^scripts/text/plain_text\.py$)"
 )
 
