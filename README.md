@@ -62,8 +62,14 @@
 
 ```bash
 scripts/run-local.sh            # 가짜 AI (비용 없음)
-scripts/run-local.sh --real     # 실제 Claude API. ANTHROPIC_API_KEY 환경변수가 필요하고 사용한 만큼 요금이 나간다
+scripts/run-local.sh --real     # 실제 Claude API. ANTHROPIC_API_KEY가 필요하고 사용한 만큼 요금이 나간다
 scripts/run-local.sh --reset    # DB를 지우고 새로 시작
+```
+
+실제 AI 키와 운영자 이메일은 `.env.example`을 `.env`로 복사해 채운다. `.env`는 git에서 빠져 있고, 터미널 환경변수로 넣어도 된다. Windows PowerShell에서는 `bash`가 WSL로 연결될 수 있으니 Git Bash 경로로 실행한다.
+
+```powershell
+& "C:\Program Files\Git\bin\bash.exe" scripts/run-local.sh --real
 ```
 
 따로 띄우려면 아래 순서를 따른다.
