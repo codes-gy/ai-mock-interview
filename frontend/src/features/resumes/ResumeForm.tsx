@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { BackLink } from "@/features/layout/BackLink";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useState } from "react";
 import { RequireAuth } from "@/features/auth/RequireAuth";
@@ -8,6 +8,7 @@ import { toUserMessage } from "@/lib/errors";
 import { SAMPLE_RESUME } from "@/features/demo/samples";
 import { uploadResume } from "./api";
 import { countChars, MAX_FILE_BYTES, TEXT_MAX_LENGTH, validateFile, validateText } from "./validation";
+import { buttonClass } from "@/lib/ui";
 
 type Mode = "pdf" | "text";
 
@@ -56,11 +57,9 @@ function FormContent() {
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-4 py-12">
+    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-5 py-10">
       <header className="flex flex-col gap-1">
-        <Link href="/resumes" className="w-fit text-sm font-medium text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100">
-          이력서 목록
-        </Link>
+        <BackLink href="/resumes">이력서 목록</BackLink>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h1 className="text-2xl font-bold">이력서 등록</h1>
           <button
@@ -70,12 +69,12 @@ function FormContent() {
               setText(SAMPLE_RESUME.text);
               setTitle(SAMPLE_RESUME.title);
             }}
-            className="rounded-xl bg-white font-medium ring-1 ring-zinc-200 hover:bg-zinc-50 dark:bg-zinc-800 dark:ring-zinc-700 dark:hover:bg-zinc-700 px-3 py-1.5 text-sm"
+            className={buttonClass("secondary", "sm")}
           >
             예시 이력서 채우기
           </button>
         </div>
-        <p className="text-sm text-zinc-500">연락처, 이메일, 주민번호, 주소, 이름 항목은 가려서 저장하고 AI에도 가린 내용만 보냅니다.</p>
+        <p className="text-sm text-muted">연락처, 이메일, 주민번호, 주소, 이름 항목은 가려서 저장하고 AI에도 가린 내용만 보냅니다.</p>
       </header>
       <form noValidate onSubmit={onSubmit} aria-label="이력서 등록" className="card flex flex-col gap-5 p-6 sm:p-8">
         <div role="radiogroup" aria-label="등록 방식" className="flex gap-2">
@@ -109,7 +108,7 @@ function FormContent() {
               aria-describedby={fieldError ? "resume-error" : "resume-file-hint"}
               className="text-sm"
             />
-            <p id="resume-file-hint" className="text-xs text-zinc-500">
+            <p id="resume-file-hint" className="text-xs text-muted">
               {MAX_FILE_BYTES / 1024 / 1024}MB 이하. 이미지로 스캔한 PDF는 글자를 읽을 수 없으니 텍스트로 붙여 넣어 주세요.
             </p>
           </div>
@@ -127,7 +126,7 @@ function FormContent() {
               aria-describedby={fieldError ? "resume-error" : "resume-text-hint"}
               className="rounded-xl border-zinc-200 bg-zinc-50 focus:border-primary focus:bg-white focus:outline-none dark:focus:bg-zinc-900 border px-4 py-3 dark:border-zinc-700 dark:bg-zinc-900"
             />
-            <p className="flex justify-between gap-2 text-xs text-zinc-500">
+            <p className="flex justify-between gap-2 text-xs text-muted">
               <span id="resume-text-hint">{TEXT_MAX_LENGTH.toLocaleString("ko-KR")}자 이하</span>
               <span aria-live="polite">{countChars(text).toLocaleString("ko-KR")}자</span>
             </p>
@@ -161,7 +160,7 @@ function FormContent() {
         <button
           type="submit"
           disabled={pending}
-          className="rounded-xl bg-primary hover:bg-primary-strong self-start px-4 py-2 font-semibold text-white disabled:opacity-60"
+          className={buttonClass("primary", "md", "self-start")}
         >
           {pending ? "올리는 중…" : "등록하고 경험 추출"}
         </button>

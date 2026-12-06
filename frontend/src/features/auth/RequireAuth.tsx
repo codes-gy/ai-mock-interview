@@ -37,7 +37,7 @@ export function RequireAuth({ children }: { children: (me: Me) => ReactNode }) {
       </p>
     );
   }
-  return <p className="p-8 text-zinc-500">로그인 상태를 확인하고 있습니다…</p>;
+  return <p className="p-8 text-muted">로그인 상태를 확인하고 있습니다…</p>;
 }
 
 /** 가입, 로그인 화면에서 이미 로그인했으면 대시보드로 보낸다. 확인하는 동안에도 폼은 보여 준다. */

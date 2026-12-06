@@ -3,6 +3,7 @@
 import { type FormEvent, useCallback, useEffect, useId, useRef, useState } from "react";
 import { api, type Schemas } from "@/lib/api/client";
 import { toUserMessage } from "@/lib/errors";
+import { buttonClass } from "@/lib/ui";
 
 type FoundUser = Schemas["AdminCreditUserView"];
 type Adjustment = Schemas["AdminAdjustmentView"];
@@ -79,7 +80,7 @@ export function AdminCredits() {
             className="rounded-xl border-zinc-200 bg-zinc-50 focus:border-primary focus:bg-white focus:outline-none dark:focus:bg-zinc-900 border px-3 py-1.5 dark:border-zinc-700 dark:bg-zinc-900"
           />
         </div>
-        <button type="submit" className="rounded-xl bg-white font-medium ring-1 ring-zinc-200 hover:bg-zinc-50 dark:bg-zinc-800 dark:ring-zinc-700 dark:hover:bg-zinc-700 px-3 py-1.5 text-sm">
+        <button type="submit" className={buttonClass("secondary", "sm")}>
           찾기
         </button>
       </form>
@@ -192,21 +193,21 @@ function AdjustForm({ email, user, onDone }: { email: string; user: FoundUser; o
           onChange={(e) => setReason(e.target.value)}
           className="rounded-xl border-zinc-200 bg-zinc-50 focus:border-primary focus:bg-white focus:outline-none dark:focus:bg-zinc-900 border p-2 dark:border-zinc-700 dark:bg-zinc-900"
         />
-        <p className="text-xs text-zinc-500">사유는 사용자의 이용권 내역에도 보입니다. 연락처 같은 개인정보는 가려서 저장합니다.</p>
+        <p className="text-xs text-muted">사유는 사용자의 이용권 내역에도 보입니다. 연락처 같은 개인정보는 가려서 저장합니다.</p>
         {error && (
           <p role="alert" className="text-sm text-red-600">
             {error}
           </p>
         )}
         {done && (
-          <p role="status" className="text-sm text-emerald-700">
+          <p role="status" className="text-sm text-primary-700">
             {done}
           </p>
         )}
         <button
           type="submit"
           disabled={pending}
-          className="rounded-xl bg-primary hover:bg-primary-strong self-start px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-60"
+          className={buttonClass("primary", "sm", "self-start")}
         >
           {pending ? "처리하는 중…" : `${ACTION_LABEL[action]}하기`}
         </button>
@@ -217,10 +218,10 @@ function AdjustForm({ email, user, onDone }: { email: string; user: FoundUser; o
 
 function RecentTable({ recent }: { recent: Adjustment[] | null }) {
   if (recent === null) return null;
-  if (recent.length === 0) return <p className="text-sm text-zinc-500">{ADMIN_CREDIT_MESSAGES.noRecent}</p>;
+  if (recent.length === 0) return <p className="text-sm text-muted">{ADMIN_CREDIT_MESSAGES.noRecent}</p>;
   return (
     <table aria-label="최근 이용권 처리" className="w-full text-left text-sm">
-      <thead className="text-zinc-500">
+      <thead className="text-muted">
         <tr>
           <th className="py-1 font-medium">시각</th>
           <th className="py-1 font-medium">처리</th>
@@ -232,11 +233,11 @@ function RecentTable({ recent }: { recent: Adjustment[] | null }) {
       </thead>
       <tbody>
         {recent.map((r) => (
-          <tr key={r.id} className="border-t border-zinc-200 dark:border-zinc-800">
+          <tr key={r.id} className="border-t border-line">
             <td className="py-1">{timeFormat.format(new Date(r.createdAt))}</td>
             <td className="py-1">{ACTION_LABEL[r.action as Action]}</td>
             <td className="py-1">{r.userId == null ? "탈퇴" : `#${r.userId}`}</td>
-            <td className={`py-1 text-right font-semibold ${r.action === "REVOKE" ? "text-red-600" : "text-emerald-700"}`}>
+            <td className={`py-1 text-right font-semibold ${r.action === "REVOKE" ? "text-red-600" : "text-primary-700"}`}>
               {r.action === "REVOKE" ? `-${r.amount}` : `+${r.amount}`}
             </td>
             <td className="py-1">{r.reason}</td>

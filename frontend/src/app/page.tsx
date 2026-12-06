@@ -1,7 +1,9 @@
+import { badgeClass } from "@/lib/ui";
 import { BarChart3, FileText, MessageCircleMore, ShieldCheck, Sparkles, Timer } from "lucide-react";
 import Link from "next/link";
 import { DemoLoginButton } from "@/features/auth/DemoLoginButton";
 import { ServerStatus } from "@/features/system/ServerStatus";
+import { buttonClass } from "@/lib/ui";
 
 const FEATURES = [
   { icon: FileText, title: "공고와 이력서로 맞춤 질문", body: "공고에서 요구 역량을 뽑고, 이력서 경험과 부족한 역량을 함께 묻습니다." },
@@ -12,10 +14,10 @@ const FEATURES = [
 
 export default function Home() {
   return (
-    <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-16 px-5 py-12 sm:py-20">
+    <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-14 px-5 py-10 sm:py-20">
       <section className="grid items-center gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,28rem)]">
         <div className="flex flex-col gap-7">
-          <p className="flex w-fit items-center gap-1.5 rounded-full bg-primary-soft px-3 py-1.5 text-sm font-semibold text-primary dark:bg-emerald-950 dark:text-emerald-300">
+          <p className="flex w-fit items-center gap-1.5 rounded-full bg-primary-soft px-3 py-1.5 text-sm font-semibold text-primary-700 dark:bg-primary-950 dark:text-primary-300">
             <Sparkles aria-hidden="true" className="size-4" />
             AI 면접관이 공고를 읽고 질문합니다
           </p>
@@ -24,18 +26,18 @@ export default function Home() {
             <br />
             AI 모의면접
           </h1>
-          <p className="max-w-xl text-lg leading-relaxed text-zinc-600 dark:text-zinc-400">
+          <p className="max-w-xl text-lg leading-relaxed text-muted">
             지원할 채용 공고와 내 이력서로 맞춤 질문을 만들고, 꼬리 질문까지 이어지는 면접을 연습하세요.
           </p>
           <nav aria-label="시작하기" className="flex flex-col gap-4 sm:max-w-sm">
             <DemoLoginButton variant="primary" />
-            <div className="flex items-center gap-2 text-sm text-zinc-600 dark:text-zinc-400">
+            <div className="flex items-center gap-2 text-sm text-muted">
               <span>내 계정으로 쓰려면</span>
-              <Link href="/signup" className="font-semibold text-primary hover:underline">
+              <Link href="/signup" className="font-semibold text-primary-700 hover:underline">
                 가입
               </Link>
               <span aria-hidden="true">또는</span>
-              <Link href="/login" className="font-semibold text-primary hover:underline">
+              <Link href="/login" className="font-semibold text-primary-700 hover:underline">
                 로그인
               </Link>
             </div>
@@ -44,14 +46,14 @@ export default function Home() {
         <InterviewPreview />
       </section>
 
-      <ul aria-label="주요 기능" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <ul aria-label="주요 기능" className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         {FEATURES.map((f) => (
-          <li key={f.title} className="card flex flex-col gap-3 p-6">
-            <span aria-hidden="true" className="grid size-11 place-items-center rounded-xl bg-primary-soft text-primary dark:bg-emerald-950 dark:text-emerald-300">
+          <li key={f.title} className="card flex flex-col gap-2 p-4 sm:gap-3 sm:p-6">
+            <span aria-hidden="true" className="grid size-9 place-items-center rounded-xl sm:size-11 bg-primary-soft text-primary-700 dark:bg-primary-950 dark:text-primary-300">
               <f.icon className="size-5" />
             </span>
-            <p className="text-[1.05rem] font-bold">{f.title}</p>
-            <p className="text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">{f.body}</p>
+            <p className="text-[0.95rem] leading-snug font-bold sm:text-[1.05rem]">{f.title}</p>
+            <p className="text-xs leading-relaxed text-muted sm:text-sm">{f.body}</p>
           </li>
         ))}
       </ul>
@@ -67,31 +69,31 @@ function InterviewPreview() {
     <div aria-hidden="true" className="card flex flex-col gap-5 p-6 shadow-xl shadow-zinc-900/5">
       <div className="flex items-center justify-between">
         <div className="flex flex-col gap-2">
-          <span className="text-sm font-semibold text-zinc-500">질문 2 / 5</span>
+          <span className="text-sm font-semibold text-muted">질문 2 / 5</span>
           <span className="h-1.5 w-40 rounded-full bg-zinc-100 dark:bg-zinc-800">
             <span className="block h-full w-2/5 rounded-full bg-primary" />
           </span>
         </div>
         <span className="flex items-center gap-1.5 rounded-full bg-zinc-100 px-3 py-1.5 text-sm font-semibold tabular-nums dark:bg-zinc-800">
-          <Timer className="size-4 text-primary" />
+          <Timer className="size-4 text-primary-700" />
           2:14
         </span>
       </div>
       <div className="flex flex-col gap-2">
-        <span className="w-fit rounded-md bg-caution-soft px-2 py-0.5 text-xs font-semibold text-caution">꼬리 질문</span>
+        <span className={badgeClass("primary")}>꼬리 질문</span>
         <p className="text-lg leading-snug font-bold">같은 결제 요청이 동시에 두 번 들어오면 어떻게 막으셨나요?</p>
       </div>
-      <div className="self-end rounded-2xl rounded-br-md bg-primary px-4 py-3 text-sm leading-relaxed text-white">
+      <div className={buttonClass("primary", "sm", "self-end rounded-br-md leading-relaxed")}>
         주문마다 멱등 키를 받고, 유니크 제약이 걸린 테이블에 먼저 기록한 뒤 결제를 진행했습니다.
       </div>
-      <div className="grid grid-cols-3 gap-2 border-t border-zinc-100 pt-4 text-center dark:border-zinc-800">
+      <div className="grid grid-cols-3 gap-2 border-t border-line pt-4 text-center">
         {[
-          ["구체성", "4.0"],
-          ["수치 근거", "3.5"],
-          ["STAR", "3/4"],
+          ["답변 길이", "적정"],
+          ["수치 근거", "2회"],
+          ["습관어", "0회"],
         ].map(([k, v]) => (
           <div key={k} className="flex flex-col gap-0.5 rounded-xl bg-zinc-50 py-2 dark:bg-zinc-800">
-            <span className="text-xs text-zinc-500">{k}</span>
+            <span className="text-xs text-muted">{k}</span>
             <span className="font-bold tabular-nums">{v}</span>
           </div>
         ))}

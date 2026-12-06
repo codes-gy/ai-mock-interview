@@ -6,6 +6,7 @@ import { type FormEvent, useState } from "react";
 import { DemoLoginButton } from "./DemoLoginButton";
 import { type AuthOutcome, login, signup } from "./session";
 import { validateEmail, validateLoginPassword, validateNewPassword } from "./validation";
+import { buttonClass } from "@/lib/ui";
 
 type Mode = "signup" | "login";
 
@@ -50,7 +51,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
     <div className="card mx-4 my-10 flex w-auto max-w-md flex-col gap-6 p-7 sm:mx-auto sm:my-20 sm:w-full sm:p-10">
       <div className="flex flex-col gap-2">
         <h1 className="text-2xl font-bold">{copy.title}</h1>
-        <p className="text-sm text-zinc-500">{mode === "login" ? "이어서 면접을 연습하세요." : "이메일만 있으면 바로 시작할 수 있습니다."}</p>
+        <p className="text-sm text-muted">{mode === "login" ? "이어서 면접을 연습하세요." : "이메일만 있으면 바로 시작할 수 있습니다."}</p>
       </div>
       <form noValidate onSubmit={onSubmit} className="flex flex-col gap-4" aria-label={copy.title}>
         <Field
@@ -80,15 +81,15 @@ export function AuthForm({ mode }: { mode: Mode }) {
         <button
           type="submit"
           disabled={pending}
-          className="rounded-xl bg-primary hover:bg-primary-strong px-4 py-3.5 font-semibold text-white disabled:opacity-60"
+          className={buttonClass("primary", "md")}
         >
           {pending ? copy.pending : copy.submit}
         </button>
       </form>
       {mode === "login" && <DemoLoginButton />}
-      <p className="text-sm text-zinc-600 dark:text-zinc-400">
+      <p className="text-sm text-muted">
         {copy.altText}{" "}
-        <Link href={copy.altHref} className="font-semibold text-primary hover:underline">
+        <Link href={copy.altHref} className="font-semibold text-primary-700 hover:underline">
           {copy.altLabel}
         </Link>
       </p>
@@ -129,7 +130,7 @@ function Field(props: {
         </p>
       ) : (
         props.hint && (
-          <p id={`${props.id}-hint`} className="text-xs text-zinc-500">
+          <p id={`${props.id}-hint`} className="text-xs text-muted">
             {props.hint}
           </p>
         )

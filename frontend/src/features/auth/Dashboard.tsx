@@ -6,6 +6,7 @@ import { useId } from "react";
 import { GrowthPanel } from "@/features/growth/GrowthPanel";
 import { RecentInterviews } from "@/features/interviews/RecentInterviews";
 import { RequireAuth } from "./RequireAuth";
+import { buttonClass } from "@/lib/ui";
 
 /** 면접 준비 순서. 이름은 머리말 링크와 겹치지 않게 동작으로 쓴다 */
 const STEP_ICONS = [FileText, UserRound, MessageSquareText] as const;
@@ -25,7 +26,7 @@ export function Dashboard() {
         <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6 px-5 py-10">
           {/* 이용권 잔액, 로그아웃, 화면 이동은 공통 머리말(AppHeader)에 있다 */}
           <h1 className="text-2xl font-bold">대시보드</h1>
-          <section aria-label="내 정보" className="flex flex-col gap-4 rounded-2xl bg-primary p-6 text-white sm:flex-row sm:items-center sm:justify-between sm:p-8">
+          <section aria-label="내 정보" className={buttonClass("primary", "md", "flex flex-col gap-4 p-6 sm:flex-row sm:items-center sm:justify-between sm:p-8")}>
             <div className="flex flex-col gap-1.5">
               <p>
                 <span className="text-lg font-bold">{me.email}</span>
@@ -33,7 +34,7 @@ export function Dashboard() {
               </p>
               {me.isDemo && <p className="text-sm text-white/80">데모 계정입니다. AI 응답은 미리 정해 둔 가짜 응답을 사용합니다.</p>}
             </div>
-            <Link href="/interviews/new" className="flex w-fit items-center gap-1 rounded-xl bg-white px-5 py-3 font-bold text-primary hover:bg-primary-soft">
+            <Link href="/interviews/new" className="flex w-fit items-center gap-1 rounded-xl bg-white px-5 py-3 font-bold text-primary-700 hover:bg-primary-soft">
               바로 면접 보기
               <ChevronRight aria-hidden="true" className="size-4" />
             </Link>
@@ -51,17 +52,17 @@ export function Dashboard() {
                   className="card group flex flex-col gap-3 p-6 transition-shadow hover:shadow-md"
                 >
                   <span className="flex items-center justify-between">
-                    <span aria-hidden="true" className="grid size-11 place-items-center rounded-xl bg-primary-soft text-primary dark:bg-emerald-950 dark:text-emerald-300">
+                    <span aria-hidden="true" className="grid size-11 place-items-center rounded-xl bg-primary-soft text-primary-700 dark:bg-primary-950 dark:text-primary-300">
                       <Icon className="size-5" />
                     </span>
-                    <span id={`${idBase}-step-${i}-order`} className="rounded-full bg-zinc-100 px-2.5 py-1 text-xs font-semibold text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400">
+                    <span id={`${idBase}-step-${i}-order`} className="rounded-full bg-zinc-100 px-2.5 py-1 text-xs font-semibold text-muted dark:bg-zinc-800">
                       {i + 1}단계
                     </span>
                   </span>
                   <span id={`${idBase}-step-${i}`} className="text-[1.05rem] font-bold">
                     {step.label}
                   </span>
-                  <span id={`${idBase}-step-${i}-desc`} className="text-sm leading-relaxed text-zinc-500">
+                  <span id={`${idBase}-step-${i}-desc`} className="text-sm leading-relaxed text-muted">
                     {step.description}
                   </span>
                 </Link>

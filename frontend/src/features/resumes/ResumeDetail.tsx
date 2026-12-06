@@ -1,5 +1,6 @@
 "use client";
 
+import { BackLink } from "@/features/layout/BackLink";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useId, useState } from "react";
@@ -10,6 +11,7 @@ import { StatusBadge } from "@/features/job-postings/StatusBadge";
 import { toUserMessage } from "@/lib/errors";
 import { deleteResume, type GapAnalysis, getGapAnalysis, requestGapAnalysis, restartResumeAnalysis } from "./api";
 import { useResume } from "./useResume";
+import { buttonClass } from "@/lib/ui";
 
 export const RESUME_DETAIL_MESSAGES = {
   pending: "이력서에서 경험을 뽑고 있습니다. 잠시만 기다려 주세요.",
@@ -72,10 +74,10 @@ function DetailContent({ id }: { id: number }) {
     }
   }
 
-  if (state.kind === "loading") return <p className="p-8 text-zinc-500">이력서를 불러오고 있습니다…</p>;
+  if (state.kind === "loading") return <p className="p-8 text-muted">이력서를 불러오고 있습니다…</p>;
   if (state.kind === "error") {
     return (
-      <main className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-4 py-12">
+      <main className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-5 py-10">
         <p role="alert" className="text-red-600">
           {state.notFound ? RESUME_DETAIL_MESSAGES.notFound : state.message}
         </p>
@@ -88,18 +90,16 @@ function DetailContent({ id }: { id: number }) {
 
   const resume = state.resume;
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-4 py-12">
+    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-5 py-10">
       <header className="flex flex-col gap-2">
-        <Link href="/resumes" className="w-fit text-sm font-medium text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100">
-          이력서 목록
-        </Link>
+        <BackLink href="/resumes">이력서 목록</BackLink>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h1 className="text-2xl font-bold">{resume.title}</h1>
           <button type="button" onClick={onDelete} disabled={busy} className="text-sm text-red-600 underline disabled:opacity-60">
             삭제
           </button>
         </div>
-        <p className="flex flex-wrap items-center gap-2 text-sm text-zinc-500">
+        <p className="flex flex-wrap items-center gap-2 text-sm text-muted">
           <StatusBadge status={resume.analysisStatus} />
           <span>{resume.sourceType === "PDF" ? `PDF${resume.fileName ? ` (${resume.fileName})` : ""}` : "텍스트"}</span>
         </p>
@@ -118,7 +118,7 @@ function DetailContent({ id }: { id: number }) {
               type="button"
               onClick={onRetry}
               disabled={busy}
-              className="rounded-xl bg-red-700 px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-60"
+              className={buttonClass("danger", "sm")}
             >
               다시 분석
             </button>
@@ -143,7 +143,7 @@ function DetailContent({ id }: { id: number }) {
             {resume.experiences.map((e) => (
               <li key={e.id} className="card p-5">
                 <p className="font-semibold">{e.title}</p>
-                <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">{e.description}</p>
+                <p className="mt-1 text-sm text-muted">{e.description}</p>
               </li>
             ))}
           </ul>
@@ -222,9 +222,9 @@ function GapSection({ resumeId, version, onPendingChange }: { resumeId: number; 
       <h2 id="gap-title" className="text-lg font-semibold">
         부족 역량
       </h2>
-      {postings === null && !error && <p className="text-sm text-zinc-500">공고를 불러오고 있습니다…</p>}
+      {postings === null && !error && <p className="text-sm text-muted">공고를 불러오고 있습니다…</p>}
       {postings !== null && postings.length === 0 && (
-        <p className="text-sm text-zinc-500">
+        <p className="text-sm text-muted">
           {RESUME_DETAIL_MESSAGES.noPosting}{" "}
           <Link href="/job-postings/new" className="underline">
             공고 등록
@@ -258,23 +258,23 @@ function GapSection({ resumeId, version, onPendingChange }: { resumeId: number; 
               type="button"
               onClick={onAnalyze}
               disabled={busy || analysis?.status === "PENDING"}
-              className="rounded-xl bg-primary hover:bg-primary-strong px-3 py-2 text-sm font-semibold text-white disabled:opacity-60"
+              className={buttonClass("primary", "sm")}
             >
               부족 역량 분석
             </button>
           )}
         </div>
       )}
-      {analysis?.status === "PENDING" && <p className="text-sm text-zinc-500">{RESUME_DETAIL_MESSAGES.gapPending}</p>}
+      {analysis?.status === "PENDING" && <p className="text-sm text-muted">{RESUME_DETAIL_MESSAGES.gapPending}</p>}
       {analysis?.status === "FAILED" && <p className="text-sm text-red-600">{RESUME_DETAIL_MESSAGES.gapFailed}</p>}
       {analysis?.status === "DONE" && (
         <ul aria-label="공고 역량별 근거" className="flex flex-col gap-2">
           {analysis.competencies.map((c) => (
-            <li key={c.competencyId} className="rounded-lg border border-zinc-200 p-3 text-sm dark:border-zinc-800">
+            <li key={c.competencyId} className="rounded-lg border border-line p-3 text-sm">
               <p className="flex items-center gap-2 font-semibold">
                 {c.competencyName}
                 {c.hasEvidence ? (
-                  <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+                  <span className="rounded-full bg-primary-100 px-2 py-0.5 text-xs text-primary-800 dark:bg-primary-950 dark:text-primary-300">
                     근거 있음
                   </span>
                 ) : (
@@ -283,7 +283,7 @@ function GapSection({ resumeId, version, onPendingChange }: { resumeId: number; 
                   </span>
                 )}
               </p>
-              {c.evidence && <p className="mt-1 text-zinc-600 dark:text-zinc-400">{c.evidence}</p>}
+              {c.evidence && <p className="mt-1 text-muted">{c.evidence}</p>}
             </li>
           ))}
         </ul>

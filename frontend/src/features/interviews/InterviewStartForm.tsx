@@ -1,5 +1,6 @@
 "use client";
 
+import { BackLink } from "@/features/layout/BackLink";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useEffect, useId, useLayoutEffect, useState } from "react";
@@ -8,6 +9,7 @@ import { listJobPostings, type JobPostingSummary } from "@/features/job-postings
 import { listResumes, type ResumeSummary } from "@/features/resumes/api";
 import { toUserMessage } from "@/lib/errors";
 import { listInterviews, QUESTION_COUNT_DEFAULT, QUESTION_COUNT_MAX, QUESTION_COUNT_MIN, startInterview } from "./api";
+import { buttonClass } from "@/lib/ui";
 
 export const START_MESSAGES = {
   noPosting: "역량 분석이 끝난 공고가 없습니다. 먼저 공고를 등록해 주세요.",
@@ -98,13 +100,11 @@ function FormContent() {
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-4 py-12">
+    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-5 py-10">
       <header className="flex flex-col gap-2">
-        <Link href="/dashboard" className="w-fit text-sm font-medium text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100">
-          대시보드
-        </Link>
+        <BackLink href="/dashboard">대시보드</BackLink>
         <h1 className="text-2xl font-bold">면접 시작</h1>
-        <p className="text-sm text-zinc-500">시작하면 이용권 1개를 씁니다. 질문을 만들지 못하면 자동으로 돌려드립니다.</p>
+        <p className="text-sm text-muted">시작하면 이용권 1개를 씁니다. 질문을 만들지 못하면 자동으로 돌려드립니다.</p>
       </header>
 
       {loadError && (
@@ -112,11 +112,11 @@ function FormContent() {
           {loadError}
         </p>
       )}
-      {postings === null && !loadError && <p className="text-zinc-500">공고를 불러오고 있습니다…</p>}
+      {postings === null && !loadError && <p className="text-muted">공고를 불러오고 있습니다…</p>}
       {postings !== null && postings.length === 0 && (
         <div className="flex flex-col gap-2 rounded-xl bg-zinc-50 p-4 dark:bg-zinc-900">
           <p>{START_MESSAGES.noPosting}</p>
-          <Link href="/job-postings/new" className="text-sm font-semibold text-primary hover:underline">
+          <Link href="/job-postings/new" className="text-sm font-semibold text-primary-700 hover:underline">
             공고 등록
           </Link>
         </div>
@@ -164,7 +164,7 @@ function FormContent() {
                   </option>
                 ))}
               </select>
-              <p id={`${ids.resume}-hint`} className="text-sm text-zinc-500">
+              <p id={`${ids.resume}-hint`} className="text-sm text-muted">
                 이력서를 고르면 질문의 40% 이상을 이력서 경험에서, 1개 이상을 이력서에 없는 공고 역량에서 묻습니다.
               </p>
             </div>
@@ -191,7 +191,7 @@ function FormContent() {
                 {fieldError.count}
               </p>
             ) : (
-              <p id={`${ids.count}-hint`} className="text-sm text-zinc-500">
+              <p id={`${ids.count}-hint`} className="text-sm text-muted">
                 {QUESTION_COUNT_MIN}–{QUESTION_COUNT_MAX}개, 질문마다 꼬리 질문이 최대 2개 붙습니다.
               </p>
             )}
@@ -202,7 +202,7 @@ function FormContent() {
               {failure.kind === "credit" && (
                 <>
                   <p>{START_MESSAGES.noCredit}</p>
-                  <Link href="/credits" className="text-sm font-semibold text-primary hover:underline">
+                  <Link href="/credits" className="text-sm font-semibold text-primary-700 hover:underline">
                     이용권 보기
                   </Link>
                 </>
@@ -211,7 +211,7 @@ function FormContent() {
                 <>
                   <p>{START_MESSAGES.inProgress}</p>
                   {failure.interviewId && (
-                    <Link href={`/interviews/${failure.interviewId}`} className="text-sm font-semibold text-primary hover:underline">
+                    <Link href={`/interviews/${failure.interviewId}`} className="text-sm font-semibold text-primary-700 hover:underline">
                       진행 중인 면접 이어하기
                     </Link>
                   )}
@@ -224,7 +224,7 @@ function FormContent() {
           <button
             type="submit"
             disabled={pending}
-            className="rounded-xl bg-primary hover:bg-primary-strong self-start px-4 py-2 font-semibold text-white disabled:opacity-60"
+            className={buttonClass("primary", "md", "self-start")}
           >
             {pending ? "시작하는 중…" : "면접 시작"}
           </button>

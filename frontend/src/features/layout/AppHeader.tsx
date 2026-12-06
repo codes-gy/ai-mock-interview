@@ -1,11 +1,13 @@
 "use client";
 
+import { badgeClass } from "@/lib/ui";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { MessagesSquare, Ticket } from "lucide-react";
 import { useEffect, useState } from "react";
 import { LogoutButton } from "@/features/auth/LogoutButton";
 import { fetchMe, type Me } from "@/features/auth/session";
+import { buttonClass } from "@/lib/ui";
 
 /** 이미 로그인, 가입 안내가 있는 화면 (머리말에서 같은 링크를 또 보여 주지 않는다) */
 const GUEST_ENTRY_PATHS = ["/", "/login", "/signup"];
@@ -69,7 +71,7 @@ export function AppHeader() {
                 key={l.href}
                 href={l.href}
                 aria-current={isCurrent(l.href) ? "page" : undefined}
-                className="rounded-lg px-3 py-1.5 font-medium text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 aria-[current=page]:bg-primary-soft aria-[current=page]:font-semibold aria-[current=page]:text-primary dark:text-zinc-400 dark:hover:bg-zinc-800 dark:aria-[current=page]:bg-emerald-950 dark:aria-[current=page]:text-emerald-300"
+                className="rounded-lg px-3 py-1.5 font-medium text-muted hover:bg-zinc-100 hover:text-zinc-900 aria-[current=page]:bg-primary-soft aria-[current=page]:font-semibold aria-[current=page]:text-primary dark:hover:bg-zinc-800 dark:aria-[current=page]:bg-primary-950 dark:aria-[current=page]:text-primary-300"
               >
                 {l.label}
               </Link>
@@ -78,7 +80,7 @@ export function AppHeader() {
               <Link
                 href="/admin"
                 aria-current={pathname === "/admin" ? "page" : undefined}
-                className="rounded-lg px-3 py-1.5 font-medium text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 aria-[current=page]:bg-primary-soft aria-[current=page]:font-semibold aria-[current=page]:text-primary dark:text-zinc-400 dark:hover:bg-zinc-800"
+                className="rounded-lg px-3 py-1.5 font-medium text-muted hover:bg-zinc-100 hover:text-zinc-900 aria-[current=page]:bg-primary-soft aria-[current=page]:font-semibold aria-[current=page]:text-primary dark:hover:bg-zinc-800"
               >
                 운영자
               </Link>
@@ -86,13 +88,13 @@ export function AppHeader() {
           </nav>
           <div className="ml-auto flex items-center gap-2 text-sm">
             {state.me.isDemo && (
-              <span className="rounded-full bg-caution-soft px-2.5 py-1 text-xs font-semibold text-caution">
+              <span className={badgeClass("neutral", "rounded-full px-2.5")}>
                 데모
               </span>
             )}
             <Link
               href="/credits"
-              className="flex items-center gap-1.5 rounded-full bg-primary-soft px-3 py-1.5 font-semibold text-primary hover:bg-emerald-100 dark:bg-emerald-950 dark:text-emerald-300"
+              className="flex items-center gap-1.5 rounded-full bg-primary-soft px-3 py-1.5 font-semibold text-primary-700 hover:bg-primary-100 dark:bg-primary-950 dark:text-primary-300"
             >
               <Ticket aria-hidden="true" className="size-4" />
               이용권 {state.me.creditBalance}개
@@ -106,7 +108,7 @@ export function AppHeader() {
           <Link href="/login" className="rounded-lg px-3 py-1.5 font-medium hover:bg-zinc-100 dark:hover:bg-zinc-800">
             로그인
           </Link>
-          <Link href="/signup" className="rounded-lg bg-primary px-3 py-1.5 font-semibold text-white hover:bg-primary-strong">
+          <Link href="/signup" className={buttonClass("primary", "md")}>
             가입
           </Link>
         </nav>
@@ -118,7 +120,7 @@ export function AppHeader() {
 function HeaderFrame({ children }: { children: React.ReactNode }) {
   return (
     <header className="sticky top-0 z-20 border-b border-zinc-200/70 bg-white/90 backdrop-blur dark:border-zinc-800 dark:bg-zinc-950/90">
-      <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center gap-x-6 gap-y-2 px-5 py-3">
+      <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center gap-x-6 gap-y-2 px-5 py-3">
         {children}
       </div>
     </header>

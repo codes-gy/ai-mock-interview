@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, type Schemas } from "@/lib/api/client";
 import { toUserMessage } from "@/lib/errors";
+import { buttonClass } from "@/lib/ui";
 
 type State =
   | { kind: "loading" }
@@ -42,7 +43,7 @@ export function ServerStatus() {
     <section
       aria-label="서버 상태"
       aria-live="polite"
-      className="flex justify-center text-sm text-zinc-500"
+      className="flex justify-center text-sm text-muted"
     >
       {state.kind === "loading" && <p>서버 상태를 확인하고 있습니다…</p>}
       {state.kind === "ok" && (
@@ -59,7 +60,7 @@ export function ServerStatus() {
           <button
             type="button"
             onClick={() => void load()}
-            className="rounded-xl bg-white font-medium ring-1 ring-zinc-200 hover:bg-zinc-50 dark:bg-zinc-800 dark:ring-zinc-700 dark:hover:bg-zinc-700 px-3 py-1.5"
+            className={buttonClass("secondary", "md")}
           >
             다시 시도
           </button>

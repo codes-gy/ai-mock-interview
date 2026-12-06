@@ -4,9 +4,10 @@ import { Suspense } from "react";
 import { AppHeader, AppHeaderShell } from "@/features/layout/AppHeader";
 import "./globals.css";
 
-// Pretendard 가변 글꼴. 패키지에 든 파일을 자체 호스팅하므로 빌드할 때 외부 네트워크가 필요 없다
+// Pretendard 가변 글꼴에서 자주 쓰는 글자만 남긴 파일(약 470KB, 원본 2MB). scripts/fonts/subset_pretendard.py로 만든다.
+// 남기지 않은 드문 글자는 다음 글꼴(맑은 고딕 등)로 보인다
 const pretendard = localFont({
-  src: "../../node_modules/pretendard/dist/web/variable/woff2/PretendardVariable.woff2",
+  src: "./fonts/PretendardSubset.woff2",
   weight: "45 920",
   display: "swap",
   variable: "--font-pretendard",

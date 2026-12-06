@@ -1,5 +1,6 @@
 "use client";
 
+import { BackLink } from "@/features/layout/BackLink";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
@@ -9,6 +10,7 @@ import { toUserMessage } from "@/lib/errors";
 import { deleteJobPosting, type JobPostingDetail as Detail, restartAnalysis } from "./api";
 import { StatusBadge } from "./StatusBadge";
 import { useJobPosting } from "./useJobPosting";
+import { buttonClass } from "@/lib/ui";
 
 export const DETAIL_MESSAGES = {
   pending: "공고에서 면접으로 확인할 역량을 뽑고 있습니다. 잠시만 기다려 주세요.",
@@ -66,10 +68,10 @@ function DetailContent({ id }: { id: number }) {
     }
   }
 
-  if (state.kind === "loading") return <p className="p-8 text-zinc-500">공고를 불러오고 있습니다…</p>;
+  if (state.kind === "loading") return <p className="p-8 text-muted">공고를 불러오고 있습니다…</p>;
   if (state.kind === "error") {
     return (
-      <main className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-4 py-12">
+      <main className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-5 py-10">
         <p role="alert" className="text-red-600">
           {state.notFound ? DETAIL_MESSAGES.notFound : state.message}
         </p>
@@ -82,18 +84,16 @@ function DetailContent({ id }: { id: number }) {
 
   const posting = state.posting;
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-4 py-12">
+    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-5 py-10">
       <header className="flex flex-col gap-2">
-        <Link href="/job-postings" className="w-fit text-sm font-medium text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100">
-          공고 목록
-        </Link>
+        <BackLink href="/job-postings">공고 목록</BackLink>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h1 className="text-2xl font-bold">공고 상세</h1>
           <button type="button" onClick={onDelete} disabled={busy} className="text-sm text-red-600 underline disabled:opacity-60">
             삭제
           </button>
         </div>
-        <p className="flex flex-wrap items-center gap-2 text-sm text-zinc-500">
+        <p className="flex flex-wrap items-center gap-2 text-sm text-muted">
           <StatusBadge status={posting.analysisStatus} />
           {posting.jobRole && <span>{posting.jobRole}</span>}
           {posting.yearsOfExperience != null && <span>{posting.yearsOfExperience}년차</span>}
@@ -113,7 +113,7 @@ function DetailContent({ id }: { id: number }) {
               type="button"
               onClick={() => onRetry(posting)}
               disabled={busy}
-              className="rounded-xl bg-red-700 px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-60"
+              className={buttonClass("danger", "sm")}
             >
               다시 분석
             </button>
@@ -136,9 +136,9 @@ function DetailContent({ id }: { id: number }) {
               <li key={c.id} className="card p-5">
                 <p className="flex items-center justify-between gap-2">
                   <span className="font-semibold">{c.name}</span>
-                  <span className="text-sm text-zinc-500">중요도 {c.weight}</span>
+                  <span className="text-sm text-muted">중요도 {c.weight}</span>
                 </p>
-                <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">{c.description}</p>
+                <p className="mt-1 text-sm text-muted">{c.description}</p>
               </li>
             ))}
           </ul>

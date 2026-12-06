@@ -4,53 +4,63 @@
  * 디자인 방향: 밝고 깔끔한 서비스형.
  * 연회색 바탕 위에 흰 카드, 파란 강조색 하나, Pretendard 한 가지 글꼴.
  *
- * 화면 코드의 zinc(회색), emerald(강조) 클래스는 그대로 두고 색상표를 이 팔레트로 바꿔 끼운다.
+ * 색 이름: zinc는 회색, primary는 강조색, good과 caution은 상태색이다.
+ * 다크 모드에서 값이 바뀌는 색은 의미 이름(page, surface, muted, line)으로 쓴다.
  */
 @theme {
+  /* 회색. 500은 보조 문구라 흰 카드와 회색 바탕 모두에서 4.5:1을 넘긴다 */
   --color-zinc-50: #f9fafb;
   --color-zinc-100: #f2f4f6;
   --color-zinc-200: #e5e8eb;
   --color-zinc-300: #d1d6db;
-  --color-zinc-400: #b0b8c1;
-  --color-zinc-500: #8b95a1;
-  --color-zinc-600: #6b7684;
-  --color-zinc-700: #4e5968;
+  --color-zinc-400: #9aa3ae;
+  --color-zinc-500: #5f6977;
+  --color-zinc-600: #4e5968;
+  --color-zinc-700: #3b4552;
   --color-zinc-800: #333d4b;
   --color-zinc-900: #191f28;
   --color-zinc-950: #101318;
 
-  --color-emerald-50: #edf3ff;
-  --color-emerald-100: #dbe7ff;
-  --color-emerald-200: #b8cfff;
-  --color-emerald-300: #8db0ff;
-  --color-emerald-400: #6693ff;
-  --color-emerald-600: #2f6bff;
-  --color-emerald-700: #1f58e6;
-  --color-emerald-800: #1a48bd;
-  --color-emerald-900: #173c99;
-  --color-emerald-950: #0f2252;
-
+  /* 강조색(파랑). 작은 글자에는 700 이상을 쓴다 (흰 바탕 5.8:1, 연한 파랑 바탕 5.2:1) */
   --color-primary: #2f6bff;
+  --color-primary-50: #edf3ff;
+  --color-primary-100: #dbe7ff;
+  --color-primary-200: #b8cfff;
+  --color-primary-300: #8db0ff;
+  --color-primary-400: #6693ff;
+  --color-primary-600: #2f6bff;
+  --color-primary-700: #1f58e6;
+  --color-primary-800: #1a48bd;
+  --color-primary-900: #173c99;
+  --color-primary-950: #0f2252;
   --color-primary-strong: #1f58e6;
   --color-primary-soft: #edf3ff;
-  --color-good: #00a661;
+
+  /* 상태색. 글자는 연한 바탕에서도 4.5:1을 넘긴다. 주황은 시간 경고와 약점에만 쓴다 */
+  --color-good: #007a48;
   --color-good-soft: #e6f8ef;
-  --color-caution: #f27b00;
+  --color-caution: #a84f00;
   --color-caution-soft: #fff3e5;
+
+  /* 다크 모드에서 값이 바뀌는 의미 이름. 같은 뜻의 dark: 클래스를 따로 붙이지 않는다 */
   --color-page: var(--page);
   --color-surface: var(--surface);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
 
   --radius-lg: 0.625rem;
   --radius-xl: 0.875rem;
   --radius-2xl: 1.25rem;
 
-  --font-sans: var(--font-pretendard), "Malgun Gothic", system-ui, sans-serif;
+  --font-sans: var(--font-pretendard), "Pretendard", "Malgun Gothic", system-ui, sans-serif;
 }
 
 :root {
   --page: #f2f4f6;
   --surface: #ffffff;
   --text: #191f28;
+  --muted: #5f6977;
+  --line: #e5e8eb;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -58,7 +68,13 @@
     --page: #101318;
     --surface: #1b2028;
     --text: #e8ebee;
+    --muted: #a3adb9;
+    --line: #333d4b;
   }
+}
+
+::placeholder {
+  color: #6b7583;
 }
 
 body {
@@ -95,4 +111,21 @@ body {
   .timer-ring circle {
     transition: none;
   }
+}
+
+/* 대시보드 점수 추이 표 */
+.growth-table th,
+.growth-table td {
+  padding: 0.625rem 1rem;
+  white-space: nowrap;
+}
+.growth-table thead th {
+  position: sticky;
+  top: 0;
+  background: color-mix(in oklab, var(--line) 45%, var(--surface));
+  color: var(--muted);
+  font-weight: 600;
+}
+.growth-table tbody tr + tr {
+  border-top: 1px solid var(--line);
 }

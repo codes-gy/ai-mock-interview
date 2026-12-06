@@ -1,11 +1,12 @@
 "use client";
 
-import Link from "next/link";
+import { BackLink } from "@/features/layout/BackLink";
 import { type FormEvent, useCallback, useEffect, useId, useState } from "react";
 import { RequireAuth } from "@/features/auth/RequireAuth";
 import { api, type Schemas } from "@/lib/api/client";
 import { toUserMessage } from "@/lib/errors";
 import { AdminCredits } from "./AdminCredits";
+import { buttonClass } from "@/lib/ui";
 
 export type AdminMetrics = Schemas["AdminMetricsView"];
 
@@ -35,7 +36,7 @@ export function AdminDashboard() {
         me.role === "ADMIN" ? (
           <MetricsContent />
         ) : (
-          <main className="mx-auto w-full max-w-3xl px-4 py-12">
+          <main className="mx-auto w-full max-w-3xl px-5 py-10">
             <p role="alert" className="text-red-600">
               {ADMIN_MESSAGES.forbidden}
             </p>
@@ -74,11 +75,9 @@ function MetricsContent() {
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6 px-4 py-12">
+    <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6 px-5 py-10">
       <header className="flex flex-col gap-2">
-        <Link href="/dashboard" className="w-fit text-sm font-medium text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100">
-          대시보드
-        </Link>
+        <BackLink href="/dashboard">대시보드</BackLink>
         <h1 className="text-2xl font-bold">운영 대시보드</h1>
       </header>
 
@@ -91,10 +90,10 @@ function MetricsContent() {
           <label htmlFor={toId}>끝 날짜</label>
           <input id={toId} type="date" value={to} onChange={(e) => setTo(e.target.value)} className="rounded border border-zinc-300 p-1.5 dark:border-zinc-700 dark:bg-zinc-900" />
         </div>
-        <button type="submit" className="rounded-xl bg-primary hover:bg-primary-strong px-3 py-2 font-semibold text-white">
+        <button type="submit" className={buttonClass("primary", "md")}>
           조회
         </button>
-        <p className="text-zinc-500">비워 두면 오늘까지 7일, 최대 92일 (한국 시간)</p>
+        <p className="text-muted">비워 두면 오늘까지 7일, 최대 92일 (한국 시간)</p>
       </form>
 
       {error && (
@@ -130,7 +129,7 @@ function Metrics({ metrics }: { metrics: AdminMetrics }) {
             일별 지표 ({metrics.from} – {metrics.to}, {metrics.timeZone})
           </caption>
           <thead>
-            <tr className="text-zinc-500">
+            <tr className="text-muted">
               {["날짜", "가입", "시작", "완료", "실패", "LLM 호출", "오류율", "입력 토큰", "출력 토큰", "추정 비용", "평균 지연", "인젝션"].map((h) => (
                 <th key={h} scope="col" className="pr-3">
                   {h}
@@ -165,7 +164,7 @@ function Metrics({ metrics }: { metrics: AdminMetrics }) {
         <table className="w-full text-left">
           <caption className="text-left font-semibold">모델별 사용량</caption>
           <thead>
-            <tr className="text-zinc-500">
+            <tr className="text-muted">
               <th scope="col">모델</th>
               <th scope="col">호출</th>
               <th scope="col">입력 토큰</th>
@@ -185,7 +184,7 @@ function Metrics({ metrics }: { metrics: AdminMetrics }) {
             ))}
           </tbody>
         </table>
-        <p className="text-zinc-500">
+        <p className="text-muted">
           {ADMIN_MESSAGES.costNote} 단가 출처:{" "}
           <a href={metrics.pricingSource} className="underline" rel="noreferrer" target="_blank">
             Anthropic 가격 문서
@@ -198,7 +197,7 @@ function Metrics({ metrics }: { metrics: AdminMetrics }) {
         <table className="w-full text-left">
           <caption className="text-left font-semibold">채점 프롬프트 버전별 평균 점수</caption>
           <thead>
-            <tr className="text-zinc-500">
+            <tr className="text-muted">
               <th scope="col">버전</th>
               <th scope="col">평가 수</th>
               <th scope="col">평균 총점</th>
@@ -222,7 +221,7 @@ function Metrics({ metrics }: { metrics: AdminMetrics }) {
           <tbody>
             {metrics.injectionBySource.length === 0 && (
               <tr>
-                <td className="text-zinc-500">{ADMIN_MESSAGES.noInjections}</td>
+                <td className="text-muted">{ADMIN_MESSAGES.noInjections}</td>
               </tr>
             )}
             {metrics.injectionBySource.map((s) => (
@@ -237,7 +236,7 @@ function Metrics({ metrics }: { metrics: AdminMetrics }) {
           <table className="w-full text-left">
             <caption className="text-left font-semibold">파기 작업</caption>
             <thead>
-              <tr className="text-zinc-500">
+              <tr className="text-muted">
                 <th scope="col">시작</th>
                 <th scope="col">방식</th>
                 <th scope="col">대상</th>
@@ -255,7 +254,7 @@ function Metrics({ metrics }: { metrics: AdminMetrics }) {
               ))}
             </tbody>
           </table>
-          {metrics.purgeRuns.length === 0 && <p className="text-zinc-500">{ADMIN_MESSAGES.noRuns}</p>}
+          {metrics.purgeRuns.length === 0 && <p className="text-muted">{ADMIN_MESSAGES.noRuns}</p>}
         </div>
       </section>
     </>
@@ -265,7 +264,7 @@ function Metrics({ metrics }: { metrics: AdminMetrics }) {
 function Stat({ label, value }: { label: string; value: string | number }) {
   return (
     <div className="card p-3">
-      <p className="text-xs text-zinc-500">{label}</p>
+      <p className="text-xs text-muted">{label}</p>
       <p className="text-lg font-semibold" aria-label={label}>
         {value}
       </p>

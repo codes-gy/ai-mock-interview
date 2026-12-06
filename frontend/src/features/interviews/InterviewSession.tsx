@@ -1,6 +1,7 @@
 "use client";
 
-import { ChevronLeft, FileText, Volume2 } from "lucide-react";
+import { BackLink } from "@/features/layout/BackLink";
+import { FileText, Volume2 } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { type FormEvent, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
@@ -10,6 +11,7 @@ import { abandonInterview, ANSWER_MAX_LENGTH, countChars, type CurrentQuestion, 
 import { useInterview } from "./useInterview";
 import { useQuestionStream } from "./useQuestionStream";
 import { useReadAloud, useVoiceAnswer, VOICE_MESSAGES } from "./voice/voice";
+import { badgeClass, buttonClass } from "@/lib/ui";
 
 /** 질문 출처 표시 (REQ-RES-04). 공고 기반(JD)은 따로 표시하지 않는다 */
 const SOURCE_LABEL: Record<string, string | undefined> = { RESUME: "이력서 경험", GAP: "부족 역량" };
@@ -55,10 +57,10 @@ function SessionContent({ id }: { id: number }) {
   const answering = state.kind === "ok" && state.interview.step === "ANSWERING" ? state.interview.currentQuestion : null;
   const readAloud = useReadAloud(answering?.id ?? null, answering?.text ?? null);
 
-  if (state.kind === "loading") return <p className="p-8 text-zinc-500">면접을 불러오고 있습니다…</p>;
+  if (state.kind === "loading") return <p className="p-8 text-muted">면접을 불러오고 있습니다…</p>;
   if (state.kind === "error") {
     return (
-      <main className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-4 py-12">
+      <main className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-5 py-10">
         <p role="alert" className="text-red-600">
           {state.notFound ? SESSION_MESSAGES.notFound : state.message}
         </p>
@@ -71,13 +73,10 @@ function SessionContent({ id }: { id: number }) {
 
   const interview = state.interview;
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-5 px-5 py-8">
+    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-5 py-10">
       <header className="flex items-center justify-between gap-3">
         <div className="flex flex-col gap-1">
-          <Link href="/dashboard" className="flex w-fit items-center gap-0.5 text-sm font-medium text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100">
-            <ChevronLeft aria-hidden="true" className="size-4" />
-            대시보드
-          </Link>
+          <BackLink href="/dashboard">대시보드</BackLink>
           <h1 className="text-2xl font-bold">모의 면접</h1>
         </div>
       </header>
@@ -100,7 +99,7 @@ function SessionContent({ id }: { id: number }) {
             질문 읽어 주기
           </label>
           <button type="button" onClick={readAloud.replay} className="flex items-center gap-1.5 rounded-full bg-white px-3.5 py-2 font-medium shadow-sm hover:bg-zinc-50 dark:bg-zinc-900">
-            <Volume2 aria-hidden="true" className="size-4 text-primary" />
+            <Volume2 aria-hidden="true" className="size-4 text-primary-700" />
             질문 다시 듣기
           </button>
         </div>
@@ -120,7 +119,7 @@ function SessionContent({ id }: { id: number }) {
       {interview.jobPosting && (
         <details className="card group p-5">
           <summary className="flex cursor-pointer list-none items-center gap-2 text-sm font-semibold">
-            <FileText aria-hidden="true" className="size-4 text-zinc-500" />
+            <FileText aria-hidden="true" className="size-4 text-muted" />
             면접 공고 보기{interview.jobPosting.deleted ? " (목록에서 삭제한 공고)" : ""}
           </summary>
           <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-zinc-700 dark:text-zinc-300">{interview.jobPosting.rawText}</p>
@@ -134,7 +133,7 @@ function SessionContent({ id }: { id: number }) {
 
 function Notice({ tone, children }: { tone: "info" | "error" | "done"; children: React.ReactNode }) {
   const colors = {
-    info: "bg-primary-soft text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200",
+    info: "bg-primary-soft text-primary-900 dark:bg-primary-950 dark:text-primary-200",
     error: "bg-red-50 text-red-800 dark:bg-red-950 dark:text-red-200",
     done: "bg-good-soft text-zinc-900 dark:bg-zinc-900 dark:text-zinc-100",
   }[tone];
@@ -151,7 +150,7 @@ function Ended({ interview }: { interview: InterviewView }) {
         <Notice tone="done">
           <p>{SESSION_MESSAGES.completed}</p>
           <p className="text-sm">제출한 답변 {interview.answerCount}개</p>
-          <Link href={`/interviews/${interview.id}/report`} className="text-sm font-semibold text-primary hover:underline">
+          <Link href={`/interviews/${interview.id}/report`} className="text-sm font-semibold text-primary-700 hover:underline">
             리포트 보기
           </Link>
         </Notice>
@@ -161,7 +160,7 @@ function Ended({ interview }: { interview: InterviewView }) {
         <Notice tone="error">
           <p>{SESSION_MESSAGES.failed}</p>
           {refund && <p>{refund}</p>}
-          <Link href="/interviews/new" className="text-sm font-semibold text-primary hover:underline">
+          <Link href="/interviews/new" className="text-sm font-semibold text-primary-700 hover:underline">
             다시 시작하기
           </Link>
         </Notice>
@@ -263,7 +262,7 @@ function QuestionCard({
       <div className="card flex flex-col gap-6 p-6 sm:p-8">
         <div className="flex items-start justify-between gap-4">
           <div className="flex flex-1 flex-col gap-2.5">
-            <p className="text-sm font-semibold text-zinc-500">
+            <p className="text-sm font-semibold text-muted">
               질문 {question.seq} / {questionCount}
             </p>
             {/* 몇 번째 질문까지 왔는지. 숫자가 위에 있으므로 화면 읽기에서는 숨긴다 */}
@@ -280,11 +279,11 @@ function QuestionCard({
         </div>
         <div className="flex flex-col gap-3">
           <p className="flex flex-wrap items-center gap-1.5 text-xs font-semibold">
-            {question.followUpIndex > 0 && <span className="rounded-md bg-caution-soft px-2 py-1 text-caution">꼬리 질문 {question.followUpIndex}</span>}
+            {question.followUpIndex > 0 && <span className={badgeClass("primary")}>꼬리 질문 {question.followUpIndex}</span>}
             {question.followUpIndex === 0 && SOURCE_LABEL[question.source] && (
-              <span className="rounded-md bg-primary-soft px-2 py-1 text-primary dark:bg-emerald-950 dark:text-emerald-300">{SOURCE_LABEL[question.source]}</span>
+              <span className={badgeClass("neutral")}>{SOURCE_LABEL[question.source]}</span>
             )}
-            <span className="rounded-md bg-zinc-100 px-2 py-1 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400">{question.competencyName}</span>
+            <span className="rounded-md bg-zinc-100 px-2 py-1 text-muted dark:bg-zinc-800">{question.competencyName}</span>
           </p>
           <h2 id={ids.title} aria-busy={display.streaming} className="text-[1.4rem] leading-snug font-bold sm:text-[1.6rem]">
             {display.text}
@@ -315,7 +314,7 @@ function QuestionCard({
           placeholder="상황, 맡은 일, 한 일, 결과 순서로 써 보세요."
           className="rounded-xl border border-zinc-200 bg-zinc-50 p-4 leading-relaxed placeholder:text-zinc-400 focus:border-primary focus:bg-white focus:outline-none dark:border-zinc-700 dark:bg-zinc-900"
         />
-        <p id={ids.count} className={`text-right text-sm tabular-nums ${length > ANSWER_MAX_LENGTH ? "text-red-600" : "text-zinc-500"}`}>
+        <p id={ids.count} className={`text-right text-sm tabular-nums ${length > ANSWER_MAX_LENGTH ? "text-red-600" : "text-muted"}`}>
           {length.toLocaleString("ko-KR")} / {ANSWER_MAX_LENGTH.toLocaleString("ko-KR")}자
         </p>
         {error && (
@@ -327,7 +326,7 @@ function QuestionCard({
           <button
             type="submit"
             disabled={pending}
-            className="flex-1 rounded-xl bg-primary px-6 py-3.5 font-bold text-white hover:bg-primary-strong disabled:opacity-60 sm:flex-none sm:px-10"
+            className={buttonClass("primary", "md", "flex-1 sm:flex-none sm:px-10")}
           >
             {pending ? "제출하는 중…" : "답변 제출"}
           </button>
@@ -380,29 +379,29 @@ function VoicePanel({ voice, disabled }: { voice: ReturnType<typeof useVoiceAnsw
             type="button"
             onClick={voice.start}
             disabled={disabled}
-            className="rounded-xl bg-white font-medium ring-1 ring-zinc-200 hover:bg-zinc-50 dark:bg-zinc-800 dark:ring-zinc-700 dark:hover:bg-zinc-700 px-3 py-1.5 text-sm disabled:opacity-60"
+            className={buttonClass("secondary", "sm")}
           >
             {voice.failure === "failed" ? "음성으로 다시 시도" : "음성으로 답하기"}
           </button>
         )}
         {voice.listening && (
-          <button type="button" onClick={voice.stop} className="rounded-xl bg-red-700 px-3 py-1.5 text-sm font-semibold text-white">
+          <button type="button" onClick={voice.stop} className={buttonClass("danger", "sm")}>
             멈추기
           </button>
         )}
       </div>
-      {voice.available && <p className="text-xs text-zinc-500">{VOICE_MESSAGES.privacy}</p>}
+      {voice.available && <p className="text-xs text-muted">{VOICE_MESSAGES.privacy}</p>}
       {voice.listening && (
-        <p role="status" className="text-sm text-zinc-600 dark:text-zinc-400">
+        <p role="status" className="text-sm text-muted">
           {VOICE_MESSAGES.listening}
         </p>
       )}
       {voice.listening && voice.interim && (
-        <p aria-label="인식 중인 말" className="text-sm italic text-zinc-500">
+        <p aria-label="인식 중인 말" className="text-sm italic text-muted">
           {voice.interim}
         </p>
       )}
-      {voice.failure === "unsupported" && <p className="text-sm text-zinc-500">{VOICE_MESSAGES.unsupported}</p>}
+      {voice.failure === "unsupported" && <p className="text-sm text-muted">{VOICE_MESSAGES.unsupported}</p>}
       {(voice.failure === "denied" || voice.failure === "failed") && (
         <p role="alert" className="text-sm text-amber-800 dark:text-amber-300">
           {VOICE_MESSAGES[voice.failure]}

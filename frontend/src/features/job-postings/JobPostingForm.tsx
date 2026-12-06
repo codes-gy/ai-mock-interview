@@ -1,6 +1,7 @@
 "use client";
 
-import Link from "next/link";
+import { BackLink } from "@/features/layout/BackLink";
+import { buttonClass } from "@/lib/ui";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useState } from "react";
 import { RequireAuth } from "@/features/auth/RequireAuth";
@@ -58,11 +59,9 @@ function FormContent() {
   const describe = (id: string, error?: string, hint?: string) => (error ? `${id}-error` : hint ? `${id}-hint` : undefined);
 
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-4 py-12">
+    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-5 py-10">
       <header className="flex flex-col gap-1">
-        <Link href="/job-postings" className="w-fit text-sm font-medium text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100">
-          공고 목록
-        </Link>
+        <BackLink href="/job-postings">공고 목록</BackLink>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h1 className="text-2xl font-bold">공고 등록</h1>
           <button
@@ -73,12 +72,12 @@ function FormContent() {
               setYears(SAMPLE_JOB_POSTING.years);
               setErrors({});
             }}
-            className="rounded-xl bg-white font-medium ring-1 ring-zinc-200 hover:bg-zinc-50 dark:bg-zinc-800 dark:ring-zinc-700 dark:hover:bg-zinc-700 px-3 py-1.5 text-sm"
+            className={buttonClass("secondary", "sm")}
           >
             예시 공고 채우기
           </button>
         </div>
-        <p className="text-sm text-zinc-500">공고가 없으면 가상의 회사로 만든 예시 공고로 바로 시작할 수 있습니다.</p>
+        <p className="text-sm text-muted">공고가 없으면 가상의 회사로 만든 예시 공고로 바로 시작할 수 있습니다.</p>
       </header>
       <form noValidate onSubmit={onSubmit} aria-label="공고 등록" className="card flex flex-col gap-5 p-6 sm:p-8">
         <div className="flex flex-col gap-1">
@@ -95,7 +94,7 @@ function FormContent() {
             aria-describedby={describe("rawText", errors.rawText, "hint")}
             className="rounded-xl border-zinc-200 bg-zinc-50 focus:border-primary focus:bg-white focus:outline-none dark:focus:bg-zinc-900 border px-4 py-3 dark:border-zinc-700 dark:bg-zinc-900"
           />
-          <p className="flex justify-between gap-2 text-xs text-zinc-500">
+          <p className="flex justify-between gap-2 text-xs text-muted">
             <span id="rawText-hint">
               {TEXT_MIN_LENGTH}자 이상 {TEXT_MAX_LENGTH.toLocaleString("ko-KR")}자 이하. 회사 소개, 담당 업무, 자격 요건을 함께 붙여 넣으면 좋습니다.
             </span>
@@ -159,7 +158,7 @@ function FormContent() {
         <button
           type="submit"
           disabled={pending}
-          className="rounded-xl bg-primary hover:bg-primary-strong self-start px-4 py-2.5 font-semibold text-white disabled:opacity-60"
+          className={buttonClass("primary", "md", "self-start")}
         >
           {pending ? "등록하는 중…" : "등록하고 역량 분석"}
         </button>

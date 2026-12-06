@@ -1,9 +1,10 @@
 "use client";
 
-import { CircleAlert, Lightbulb, MessageSquareQuote, ThumbsUp } from "lucide-react";
+import { BackLink } from "@/features/layout/BackLink";
+import { ChevronDown, CircleAlert, Lightbulb, MessageSquareQuote, ThumbsUp } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useLayoutEffect, useState } from "react";
+import { useId, useLayoutEffect, useState } from "react";
 import { RequireAuth } from "@/features/auth/RequireAuth";
 import type { ShownText } from "@/lib/chunked-text";
 import { toUserMessage } from "@/lib/errors";
@@ -11,6 +12,7 @@ import { type AnswerMetrics, type MetricsSummary, type QuestionFeedback, type Re
 import { ShareLinks } from "./ShareLinks";
 import { useFeedbackStream } from "./useFeedbackStream";
 import { useReport } from "./useReport";
+import { badgeClass, buttonClass, cx } from "@/lib/ui";
 
 export const REPORT_MESSAGES = {
   notFound: "리포트를 찾을 수 없습니다.",
@@ -52,12 +54,12 @@ function ReportContent({ id }: { id: number }) {
   const feedback = useFeedbackStream(id, watching, allShown === true);
   if (allShown === null && status === "EVALUATED") setAllShown(!feedback.received);
 
-  if (state.kind === "loading") return <p className="p-8 text-zinc-500">리포트를 불러오고 있습니다…</p>;
+  if (state.kind === "loading") return <p className="p-8 text-muted">리포트를 불러오고 있습니다…</p>;
   if (state.kind === "error") {
     const message =
       state.code === "NOT_FOUND" ? REPORT_MESSAGES.notFound : state.code === "INVALID_STATE" ? REPORT_MESSAGES.notReady : state.message;
     return (
-      <main className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-4 py-12">
+      <main className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-5 py-10">
         <p role="alert" className="text-red-600">
           {message}
         </p>
@@ -70,11 +72,9 @@ function ReportContent({ id }: { id: number }) {
 
   const report = state.report;
   return (
-    <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-5 px-5 py-8">
+    <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6 px-5 py-10">
       <header className="flex flex-col gap-1">
-        <Link href="/dashboard" className="w-fit text-sm font-medium text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100">
-          대시보드
-        </Link>
+        <BackLink href="/dashboard">대시보드</BackLink>
         <h1 className="text-2xl font-bold">면접 리포트</h1>
       </header>
 
@@ -131,7 +131,7 @@ function Failed({ id, report, onRetried }: { id: number; report: Report; onRetri
           type="button"
           onClick={onRetry}
           disabled={pending}
-          className="self-start rounded-xl bg-red-700 px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-60"
+          className={buttonClass("danger", "sm", "self-start")}
         >
           다시 평가 (남은 횟수 {report.retriesLeft}회)
         </button>
@@ -165,7 +165,7 @@ export function ReportBody({ report, feedbackOf = fullFeedback }: { report: Repo
           <p className="grid size-24 place-items-center rounded-full bg-primary text-5xl font-extrabold text-white shadow-lg shadow-primary/25" aria-label="등급">
             {report.grade}
           </p>
-          <p className="text-zinc-500">
+          <p className="text-muted">
             총점 <span className="text-3xl font-extrabold text-zinc-900 tabular-nums dark:text-zinc-100">{Number(report.totalScore ?? 0).toFixed(2)}</span> / 100
           </p>
         </section>
@@ -179,9 +179,9 @@ export function ReportBody({ report, feedbackOf = fullFeedback }: { report: Repo
               <li key={c.competencyName} className="flex flex-col gap-2">
                 <span className="flex items-baseline justify-between gap-3">
                   <span className="font-semibold">
-                    {c.competencyName} <span className="ml-1 text-sm font-normal text-zinc-500">가중치 {c.weight}</span>
+                    {c.competencyName} <span className="ml-1 text-sm font-normal text-muted">가중치 {c.weight}</span>
                   </span>
-                  <span className="font-bold text-primary tabular-nums">{Number(c.score).toFixed(2)} / 5</span>
+                  <span className="font-bold text-primary-700 tabular-nums">{Number(c.score).toFixed(2)} / 5</span>
                 </span>
                 {/* 5점 만점에서 얼마나 찼는지. 숫자가 옆에 있으므로 화면 읽기에서는 숨긴다 */}
                 <span aria-hidden="true" className="h-2.5 rounded-full bg-zinc-100 dark:bg-zinc-800">
@@ -225,7 +225,7 @@ function Highlights({ title, items, tone }: { title: string; items: string[]; to
         {title}
       </h2>
       {items.length === 0 ? (
-        <p className="text-sm text-zinc-500">없음</p>
+        <p className="text-sm text-muted">없음</p>
       ) : (
         <ul className="flex flex-col gap-2 text-[0.95rem] leading-relaxed">
           {items.map((t) => (
@@ -242,60 +242,80 @@ function Highlights({ title, items, tone }: { title: string; items: string[]; to
 
 /** [feedback]은 화면에 보일 피드백이다. 조각을 받는 중이면 앞부분이다 (REQ-RT-01) */
 function QuestionItem({ q, feedback }: { q: QuestionFeedback; feedback: ShownText }) {
+  // 좁은 화면에서는 질문, 점수, 피드백만 먼저 보이고 답변과 근거는 펼쳐서 본다. 넓은 화면은 항상 펼친다
+  const [open, setOpen] = useState(false);
+  const detailId = useId();
   return (
     <li className="card flex flex-col gap-4 p-6 sm:p-8">
-      <p className="flex items-center justify-between gap-2 text-sm font-semibold text-zinc-500">
+      <p className="flex items-center justify-between gap-2 text-sm font-semibold text-muted">
         <span>
           질문 {q.seq}, {q.competencyName}
         </span>
-        <span className="rounded-full bg-primary-soft px-3 py-1 font-bold text-primary tabular-nums dark:bg-emerald-950 dark:text-emerald-300">{q.score} / 5</span>
+        <span className={badgeClass("primary", "rounded-full px-3 text-sm tabular-nums")}>{q.score} / 5</span>
       </p>
       <p className="text-lg leading-snug font-bold">{q.question}</p>
-      {q.skipped ? (
-        <p className="w-fit rounded-xl bg-zinc-100 px-4 py-2.5 text-sm text-zinc-500 dark:bg-zinc-800">건너뛴 질문</p>
-      ) : (
-        <p className="rounded-2xl rounded-tl-md bg-zinc-100 px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">{q.answer}</p>
+      {(q.feedback || q.improvedAnswer) && (
+        <dl className="grid gap-3 text-sm leading-relaxed">
+          {q.feedback && (
+            <div className="flex flex-col gap-1.5 rounded-xl bg-primary-soft p-4 dark:bg-primary-950">
+              <dt className="flex items-center gap-1.5 font-bold text-primary-700 dark:text-primary-300">
+                <MessageSquareQuote aria-hidden="true" className="size-4" />
+                피드백
+              </dt>
+              <dd aria-label="피드백" aria-busy={feedback.streaming}>
+                {feedback.text}
+              </dd>
+            </div>
+          )}
+          {q.improvedAnswer && (
+            <div className="flex flex-col gap-1.5 rounded-xl bg-good-soft p-4 dark:bg-zinc-800">
+              <dt className="flex items-center gap-1.5 font-bold text-good dark:text-emerald-300">
+                <Lightbulb aria-hidden="true" className="size-4" />
+                개선 답안 예시
+              </dt>
+              <dd>{q.improvedAnswer}</dd>
+            </div>
+          )}
+        </dl>
       )}
-      {q.followUps.length > 0 && (
-        <ul aria-label={`질문 ${q.seq}의 꼬리 질문`} className="flex flex-col gap-3 border-l-2 border-primary-soft pl-4 text-sm dark:border-emerald-950">
-          {q.followUps.map((f, i) => (
-            <li key={i} className="flex flex-col gap-1.5">
-              <p className="flex items-start gap-1.5 font-semibold">
-                <span aria-hidden="true" className="mt-0.5 rounded bg-caution-soft px-1.5 text-xs leading-5 font-bold text-caution">꼬리</span>
-                {f.question}
-              </p>
-              <p className="leading-relaxed text-zinc-600 dark:text-zinc-400">{f.skipped ? "건너뜀" : f.answer}</p>
-            </li>
-          ))}
-        </ul>
-      )}
-      {q.metrics && <MetricsLine metrics={q.metrics} label={`질문 ${q.seq} 답변 지표`} />}
-      <dl className="grid gap-3 text-sm leading-relaxed">
-        <div className="flex flex-col gap-1">
-          <dt className="font-bold text-zinc-500">근거</dt>
-          <dd>{q.rationale}</dd>
-        </div>
-        {q.feedback && (
-          <div className="flex flex-col gap-1.5 rounded-xl bg-primary-soft p-4 dark:bg-emerald-950">
-            <dt className="flex items-center gap-1.5 font-bold text-primary dark:text-emerald-300">
-              <MessageSquareQuote aria-hidden="true" className="size-4" />
-              피드백
-            </dt>
-            <dd aria-label="피드백" aria-busy={feedback.streaming}>
-              {feedback.text}
-            </dd>
-          </div>
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={detailId}
+        onClick={() => setOpen((v) => !v)}
+        className="flex w-fit items-center gap-1 text-sm font-semibold text-primary-700 sm:hidden dark:text-primary-300"
+      >
+        {open ? "내 답변 접기" : "내 답변과 근거 보기"}
+        <ChevronDown aria-hidden="true" className={cx("size-4 transition-transform", open && "rotate-180")} />
+      </button>
+      <div id={detailId} className={cx("flex-col gap-4 border-t border-line pt-4 sm:flex", open ? "flex" : "hidden")}>
+        <p className="text-xs font-bold text-muted">내 답변</p>
+        {q.skipped ? (
+          <p className="text-sm text-muted">건너뛴 질문</p>
+        ) : (
+          <p className="rounded-2xl rounded-tl-md bg-zinc-100 px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">{q.answer}</p>
         )}
-        {q.improvedAnswer && (
-          <div className="flex flex-col gap-1.5 rounded-xl bg-good-soft p-4 dark:bg-zinc-800">
-            <dt className="flex items-center gap-1.5 font-bold text-good">
-              <Lightbulb aria-hidden="true" className="size-4" />
-              개선 답안 예시
-            </dt>
-            <dd>{q.improvedAnswer}</dd>
-          </div>
+        {q.followUps.length > 0 && (
+          <ul aria-label={`질문 ${q.seq}의 꼬리 질문`} className="flex flex-col gap-3 border-l-2 border-primary-soft pl-4 text-sm dark:border-primary-950">
+            {q.followUps.map((f, i) => (
+              <li key={i} className="flex flex-col gap-1.5">
+                <p className="flex items-start gap-1.5 font-semibold">
+                  <span aria-hidden="true" className="mt-0.5 rounded bg-primary-soft px-1.5 text-xs leading-5 font-bold text-primary-700 dark:bg-primary-950 dark:text-primary-300">
+                    꼬리
+                  </span>
+                  {f.question}
+                </p>
+                <p className="leading-relaxed text-muted">{f.skipped ? "건너뜀" : f.answer}</p>
+              </li>
+            ))}
+          </ul>
         )}
-      </dl>
+        {q.metrics && <MetricsLine metrics={q.metrics} label={`질문 ${q.seq} 답변 지표`} />}
+        <dl className="text-sm leading-relaxed">
+          <dt className="text-xs font-bold text-muted">근거</dt>
+          <dd className="mt-1">{q.rationale}</dd>
+        </dl>
+      </div>
     </li>
   );
 }
@@ -314,7 +334,7 @@ function SummarySection({ summary }: { summary: MetricsSummary }) {
     <section aria-label="답변 분석 지표" className="card flex flex-col gap-4 p-6 text-sm sm:p-8">
       <h2 className="text-lg font-bold">답변 분석</h2>
       {summary.answerCount === 0 ? (
-        <p className="text-zinc-500">{REPORT_MESSAGES.metricsEmpty}</p>
+        <p className="text-muted">{REPORT_MESSAGES.metricsEmpty}</p>
       ) : (
         <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-3 [&>dt]:font-semibold [&>dt]:text-zinc-500">
           <dt>분석한 답변</dt>
@@ -339,13 +359,13 @@ function SummarySection({ summary }: { summary: MetricsSummary }) {
 /** 답변 하나의 지표와 빠진 STAR 요소 안내 */
 function MetricsLine({ metrics, label }: { metrics: AnswerMetrics; label: string }) {
   return (
-    <div aria-label={label} className="flex flex-col gap-1 rounded-xl bg-zinc-50 p-3 text-sm dark:bg-zinc-900">
+    <div aria-label={label} className="flex flex-col gap-1 text-xs leading-relaxed text-muted">
       <p>
         공백 제외 {metrics.charCount}자 ({LENGTH_LABEL[metrics.lengthStatus]}), 문장 {metrics.sentenceCount}개, 습관어{" "}
         {fillerText(metrics.fillerCounts)}, 수치 근거 {metrics.quantitativeCount}회
       </p>
       {metrics.starGuides.length > 0 && (
-        <ul aria-label={`${label} STAR 안내`} className="list-disc pl-5 text-zinc-600 dark:text-zinc-400">
+        <ul aria-label={`${label} STAR 안내`} className="list-disc pl-5 text-muted">
           {metrics.starGuides.map((g) => (
             <li key={g}>{g}</li>
           ))}

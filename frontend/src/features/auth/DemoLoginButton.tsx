@@ -1,5 +1,6 @@
 "use client";
 
+import { buttonClass } from "@/lib/ui";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { demoLogin } from "./session";
@@ -33,8 +34,8 @@ export function DemoLoginButton({ variant = "secondary" }: { variant?: "primary"
         disabled={pending}
         className={
           variant === "primary"
-            ? "rounded-2xl bg-primary px-6 py-4 text-[1.05rem] font-bold text-white shadow-lg shadow-primary/20 hover:bg-primary-strong disabled:opacity-60"
-            : "rounded-xl bg-primary-soft px-4 py-3 font-semibold text-primary hover:bg-emerald-100 disabled:opacity-60 dark:bg-emerald-950 dark:text-emerald-300"
+            ? buttonClass("primary", "lg", "rounded-2xl shadow-lg shadow-primary/20")
+            : buttonClass("secondary", "md", "text-primary-700 dark:text-primary-300")
         }
       >
         {pending ? "데모 계정으로 들어가는 중…" : "데모 계정으로 바로 시작"}
