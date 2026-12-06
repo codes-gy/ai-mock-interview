@@ -33,14 +33,14 @@ function ListContent() {
     <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-4 py-12">
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex flex-col gap-1">
-          <Link href="/dashboard" className="text-sm text-zinc-500 underline">
+          <Link href="/dashboard" className="w-fit text-sm font-medium text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100">
             대시보드
           </Link>
-          <h1 className="font-serif text-3xl font-bold tracking-tight">이력서</h1>
+          <h1 className="text-2xl font-bold">이력서</h1>
         </div>
         <Link
           href="/resumes/new"
-          className="rounded-lg bg-zinc-900 px-4 py-2 text-sm font-semibold text-white dark:bg-zinc-100 dark:text-zinc-900"
+          className="rounded-xl bg-primary hover:bg-primary-strong px-4 py-2 text-sm font-semibold text-white"
         >
           이력서 등록
         </Link>
@@ -52,18 +52,18 @@ function ListContent() {
         </p>
       )}
       {state.kind === "ok" && state.items.length === 0 && (
-        <section className="rounded-xl border border-dashed border-zinc-300 p-8 text-center dark:border-zinc-700">
+        <section className="card p-8 text-center">
           <p className="font-semibold">아직 등록한 이력서가 없습니다.</p>
           <p className="mt-1 text-sm text-zinc-500">이력서를 올리면 경험을 뽑아 면접 질문에 반영합니다. 연락처 같은 개인정보는 가려서 저장합니다.</p>
         </section>
       )}
       {state.kind === "ok" && state.items.length > 0 && (
-        <ul aria-label="이력서 목록" className="flex flex-col divide-y divide-zinc-200 border-y border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
+        <ul aria-label="이력서 목록" className="flex flex-col gap-3">
           {state.items.map((item) => (
             <li key={item.id}>
               <Link
                 href={`/resumes/${item.id}`}
-                className="-mx-3 flex flex-col gap-2 rounded-lg px-3 py-4 hover:bg-zinc-100 dark:hover:bg-zinc-900"
+                className="card flex flex-col gap-2 p-5 transition-shadow hover:shadow-md"
               >
                 <span className="font-semibold">{item.title}</span>
                 <span className="flex flex-wrap items-center gap-2 text-sm text-zinc-500">

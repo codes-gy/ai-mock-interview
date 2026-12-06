@@ -30,10 +30,10 @@ function ListContent() {
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-4 py-12">
       <header className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="font-serif text-3xl font-bold tracking-tight">채용 공고</h1>
+        <h1 className="text-2xl font-bold">채용 공고</h1>
         <Link
           href="/job-postings/new"
-          className="rounded-lg bg-zinc-900 px-4 py-2 text-sm font-semibold text-white dark:bg-zinc-100 dark:text-zinc-900"
+          className="rounded-xl bg-primary hover:bg-primary-strong px-4 py-2 text-sm font-semibold text-white"
         >
           공고 등록
         </Link>
@@ -45,18 +45,18 @@ function ListContent() {
         </p>
       )}
       {state.kind === "ok" && state.items.length === 0 && (
-        <section className="rounded-xl border border-dashed border-zinc-300 p-8 text-center dark:border-zinc-700">
+        <section className="card p-8 text-center">
           <p className="font-semibold">아직 등록한 공고가 없습니다.</p>
           <p className="mt-1 text-sm text-zinc-500">지원할 공고 본문을 붙여 넣으면 면접에서 확인할 역량을 뽑아 드립니다.</p>
         </section>
       )}
       {state.kind === "ok" && state.items.length > 0 && (
-        <ul aria-label="공고 목록" className="flex flex-col divide-y divide-zinc-200 border-y border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
+        <ul aria-label="공고 목록" className="flex flex-col gap-3">
           {state.items.map((item) => (
             <li key={item.id}>
               <Link
                 href={`/job-postings/${item.id}`}
-                className="-mx-3 flex flex-col gap-2 rounded-lg px-3 py-4 hover:bg-zinc-100 dark:hover:bg-zinc-900"
+                className="card flex flex-col gap-2 p-5 transition-shadow hover:shadow-md"
               >
                 <span className="font-semibold">{item.excerpt}</span>
                 <span className="flex flex-wrap items-center gap-2 text-sm text-zinc-500">

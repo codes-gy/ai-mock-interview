@@ -60,11 +60,11 @@ function FormContent() {
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-4 py-12">
       <header className="flex flex-col gap-1">
-        <Link href="/job-postings" className="text-sm text-zinc-500 underline">
+        <Link href="/job-postings" className="w-fit text-sm font-medium text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100">
           공고 목록
         </Link>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h1 className="font-serif text-3xl font-bold tracking-tight">공고 등록</h1>
+          <h1 className="text-2xl font-bold">공고 등록</h1>
           <button
             type="button"
             onClick={() => {
@@ -73,14 +73,14 @@ function FormContent() {
               setYears(SAMPLE_JOB_POSTING.years);
               setErrors({});
             }}
-            className="rounded-lg border border-zinc-300 px-3 py-1.5 text-sm hover:bg-zinc-50 dark:border-zinc-700 dark:hover:bg-zinc-900"
+            className="rounded-xl bg-white font-medium ring-1 ring-zinc-200 hover:bg-zinc-50 dark:bg-zinc-800 dark:ring-zinc-700 dark:hover:bg-zinc-700 px-3 py-1.5 text-sm"
           >
             예시 공고 채우기
           </button>
         </div>
         <p className="text-sm text-zinc-500">공고가 없으면 가상의 회사로 만든 예시 공고로 바로 시작할 수 있습니다.</p>
       </header>
-      <form noValidate onSubmit={onSubmit} aria-label="공고 등록" className="flex flex-col gap-5">
+      <form noValidate onSubmit={onSubmit} aria-label="공고 등록" className="card flex flex-col gap-5 p-6 sm:p-8">
         <div className="flex flex-col gap-1">
           <label htmlFor="rawText" className="text-sm font-medium">
             공고 본문
@@ -93,7 +93,7 @@ function FormContent() {
             onChange={(e) => setRawText(e.target.value)}
             aria-invalid={errors.rawText ? true : undefined}
             aria-describedby={describe("rawText", errors.rawText, "hint")}
-            className="rounded-lg border border-zinc-300 px-3 py-2 dark:border-zinc-700 dark:bg-zinc-900"
+            className="rounded-xl border-zinc-200 bg-zinc-50 focus:border-primary focus:bg-white focus:outline-none dark:focus:bg-zinc-900 border px-4 py-3 dark:border-zinc-700 dark:bg-zinc-900"
           />
           <p className="flex justify-between gap-2 text-xs text-zinc-500">
             <span id="rawText-hint">
@@ -121,7 +121,7 @@ function FormContent() {
               onChange={(e) => setJobRole(e.target.value)}
               aria-invalid={errors.jobRole ? true : undefined}
               aria-describedby={describe("jobRole", errors.jobRole)}
-              className="rounded-lg border border-zinc-300 px-3 py-2 dark:border-zinc-700 dark:bg-zinc-900"
+              className="rounded-xl border-zinc-200 bg-zinc-50 focus:border-primary focus:bg-white focus:outline-none dark:focus:bg-zinc-900 border px-4 py-3 dark:border-zinc-700 dark:bg-zinc-900"
             />
             {errors.jobRole && (
               <p id="jobRole-error" className="text-sm text-red-600">
@@ -142,7 +142,7 @@ function FormContent() {
               onChange={(e) => setYears(e.target.value)}
               aria-invalid={errors.years ? true : undefined}
               aria-describedby={describe("years", errors.years)}
-              className="rounded-lg border border-zinc-300 px-3 py-2 dark:border-zinc-700 dark:bg-zinc-900"
+              className="rounded-xl border-zinc-200 bg-zinc-50 focus:border-primary focus:bg-white focus:outline-none dark:focus:bg-zinc-900 border px-4 py-3 dark:border-zinc-700 dark:bg-zinc-900"
             />
             {errors.years && (
               <p id="years-error" className="text-sm text-red-600">
@@ -152,14 +152,14 @@ function FormContent() {
           </div>
         </div>
         {formError && (
-          <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">
+          <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">
             {formError}
           </p>
         )}
         <button
           type="submit"
           disabled={pending}
-          className="self-start rounded-lg bg-zinc-900 px-4 py-2.5 font-semibold text-white disabled:opacity-60 dark:bg-zinc-100 dark:text-zinc-900"
+          className="rounded-xl bg-primary hover:bg-primary-strong self-start px-4 py-2.5 font-semibold text-white disabled:opacity-60"
         >
           {pending ? "등록하는 중…" : "등록하고 역량 분석"}
         </button>

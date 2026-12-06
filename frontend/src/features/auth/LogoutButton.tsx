@@ -19,7 +19,7 @@ export function LogoutButton() {
       type="button"
       onClick={() => void onClick()}
       disabled={pending}
-      className="rounded-lg border border-zinc-300 px-3 py-1.5 text-sm hover:bg-zinc-50 disabled:opacity-60 dark:border-zinc-700 dark:hover:bg-zinc-900"
+      className="rounded-xl bg-white font-medium ring-1 ring-zinc-200 hover:bg-zinc-50 dark:bg-zinc-800 dark:ring-zinc-700 dark:hover:bg-zinc-700 px-3 py-1.5 text-sm disabled:opacity-60"
     >
       로그아웃
     </button>

@@ -57,7 +57,7 @@ export function CreditsView() {
       {() => (
         <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-4 py-16">
           <header className="flex items-center justify-between gap-4">
-            <h1 className="font-serif text-3xl font-bold tracking-tight">이용권</h1>
+            <h1 className="text-2xl font-bold">이용권</h1>
             <Link href="/dashboard" className="text-sm text-zinc-600 underline dark:text-zinc-400">
               대시보드
             </Link>
@@ -107,7 +107,7 @@ function CreditLedgerPanel() {
         <button
           type="button"
           onClick={retry}
-          className="rounded-lg border border-zinc-300 px-3 py-1.5 text-sm hover:bg-zinc-50 dark:border-zinc-700 dark:hover:bg-zinc-900"
+          className="rounded-xl bg-white font-medium ring-1 ring-zinc-200 hover:bg-zinc-50 dark:bg-zinc-800 dark:ring-zinc-700 dark:hover:bg-zinc-700 px-3 py-1.5 text-sm"
         >
           다시 시도
         </button>
@@ -118,7 +118,7 @@ function CreditLedgerPanel() {
   const { balance, entries } = state.ledger;
   return (
     <>
-      <section aria-label="이용권 잔액" className="border-t border-zinc-300 pt-5 dark:border-zinc-700">
+      <section aria-label="이용권 잔액" className="card p-5">
         <p className="text-sm text-zinc-500">남은 이용권</p>
         <p className="text-3xl font-bold">{balance}개</p>
       </section>
@@ -200,7 +200,7 @@ function PurchasePanel({ onCharged }: { onCharged: () => Promise<void> }) {
 
   const paying = state.kind === "paying";
   return (
-    <section aria-label="이용권 충전" className="flex flex-col gap-3 border-t border-zinc-300 pt-5 dark:border-zinc-700">
+    <section aria-label="이용권 충전" className="card flex flex-col gap-3 p-5">
       <h2 className="font-semibold">이용권 충전</h2>
       <div role="radiogroup" aria-label="충전 묶음" className="flex gap-2">
         {PURCHASE_BUNDLES.map((size) => (
@@ -225,7 +225,7 @@ function PurchasePanel({ onCharged }: { onCharged: () => Promise<void> }) {
           type="button"
           onClick={() => void purchase()}
           disabled={paying}
-          className="rounded-lg bg-zinc-900 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60 dark:bg-zinc-100 dark:text-zinc-900"
+          className="rounded-xl bg-primary hover:bg-primary-strong px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
         >
           {paying ? "결제 중…" : "충전하기"}
         </button>

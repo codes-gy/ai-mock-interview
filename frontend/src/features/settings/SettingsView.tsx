@@ -70,20 +70,20 @@ function SettingsContent({ isDemo }: { isDemo: boolean }) {
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-4 py-12">
       <header className="flex flex-col gap-1">
-        <Link href="/dashboard" className="text-sm text-zinc-500 underline">
+        <Link href="/dashboard" className="w-fit text-sm font-medium text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100">
           대시보드
         </Link>
-        <h1 className="font-serif text-3xl font-bold tracking-tight">설정</h1>
+        <h1 className="text-2xl font-bold">설정</h1>
       </header>
 
-      <section aria-labelledby="privacy-title" className="flex flex-col gap-2 border-t border-zinc-300 pt-5 dark:border-zinc-700">
+      <section aria-labelledby="privacy-title" className="card flex flex-col gap-2 p-5">
         <h2 id="privacy-title" className="font-semibold">
           개인정보 보관
         </h2>
         <p className="text-sm text-zinc-600 dark:text-zinc-400">{SETTINGS_MESSAGES.retention}</p>
       </section>
 
-      <section aria-labelledby="data-title" className="flex flex-col gap-3 border-t border-zinc-300 pt-5 dark:border-zinc-700">
+      <section aria-labelledby="data-title" className="card flex flex-col gap-3 p-5">
         <h2 id="data-title" className="font-semibold">
           내 데이터 삭제
         </h2>
@@ -118,7 +118,7 @@ function SettingsContent({ isDemo }: { isDemo: boolean }) {
               type="button"
               onClick={() => setConfirm("withdraw")}
               disabled={busy}
-              className="self-start rounded-lg bg-red-700 px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-60"
+              className="self-start rounded-xl bg-red-700 px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-60"
             >
               회원 탈퇴
             </button>
@@ -127,7 +127,7 @@ function SettingsContent({ isDemo }: { isDemo: boolean }) {
       </section>
 
       {error && (
-        <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">
+        <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">
           {error}
         </p>
       )}
@@ -194,7 +194,7 @@ function ConfirmDialog(props: {
             type="button"
             onClick={props.onCancel}
             disabled={props.busy}
-            className="rounded-lg border border-zinc-300 px-3 py-1.5 text-sm dark:border-zinc-700"
+            className="rounded-xl bg-white font-medium ring-1 ring-zinc-200 hover:bg-zinc-50 dark:bg-zinc-800 dark:ring-zinc-700 dark:hover:bg-zinc-700 px-3 py-1.5 text-sm"
           >
             취소
           </button>
@@ -202,7 +202,7 @@ function ConfirmDialog(props: {
             type="button"
             onClick={props.onConfirm}
             disabled={props.busy}
-            className="rounded-lg bg-red-700 px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-60"
+            className="rounded-xl bg-red-700 px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-60"
           >
             {props.confirmLabel}
           </button>

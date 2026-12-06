@@ -84,11 +84,11 @@ function DetailContent({ id }: { id: number }) {
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-4 py-12">
       <header className="flex flex-col gap-2">
-        <Link href="/job-postings" className="text-sm text-zinc-500 underline">
+        <Link href="/job-postings" className="w-fit text-sm font-medium text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100">
           공고 목록
         </Link>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h1 className="font-serif text-3xl font-bold tracking-tight">공고 상세</h1>
+          <h1 className="text-2xl font-bold">공고 상세</h1>
           <button type="button" onClick={onDelete} disabled={busy} className="text-sm text-red-600 underline disabled:opacity-60">
             삭제
           </button>
@@ -104,16 +104,16 @@ function DetailContent({ id }: { id: number }) {
 
       <section aria-label="분석 상태" role="status" aria-live="polite">
         {posting.analysisStatus === "PENDING" && (
-          <p className="rounded-lg bg-amber-50 p-4 text-amber-900 dark:bg-amber-950 dark:text-amber-200">{DETAIL_MESSAGES.pending}</p>
+          <p className="rounded-xl bg-amber-50 p-4 text-amber-900 dark:bg-amber-950 dark:text-amber-200">{DETAIL_MESSAGES.pending}</p>
         )}
         {posting.analysisStatus === "FAILED" && (
-          <div className="flex flex-wrap items-center gap-3 rounded-lg bg-red-50 p-4 text-red-800 dark:bg-red-950 dark:text-red-200">
+          <div className="flex flex-wrap items-center gap-3 rounded-xl bg-red-50 p-4 text-red-800 dark:bg-red-950 dark:text-red-200">
             <p>{DETAIL_MESSAGES.failed}</p>
             <button
               type="button"
               onClick={() => onRetry(posting)}
               disabled={busy}
-              className="rounded-lg bg-red-700 px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-60"
+              className="rounded-xl bg-red-700 px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-60"
             >
               다시 분석
             </button>
@@ -131,9 +131,9 @@ function DetailContent({ id }: { id: number }) {
           <h2 id="competencies-title" className="text-lg font-semibold">
             요구 역량 {posting.competencies.length}개
           </h2>
-          <ul aria-label="요구 역량" className="flex flex-col divide-y divide-zinc-200 border-y border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
+          <ul aria-label="요구 역량" className="flex flex-col gap-3">
             {posting.competencies.map((c) => (
-              <li key={c.id} className="py-4">
+              <li key={c.id} className="card p-5">
                 <p className="flex items-center justify-between gap-2">
                   <span className="font-semibold">{c.name}</span>
                   <span className="text-sm text-zinc-500">중요도 {c.weight}</span>
@@ -145,7 +145,7 @@ function DetailContent({ id }: { id: number }) {
         </section>
       )}
 
-      <details className="rounded-lg bg-zinc-50 p-4 dark:bg-zinc-900">
+      <details className="card p-5">
         <summary className="cursor-pointer text-sm font-medium">공고 본문 보기</summary>
         <p className="mt-3 whitespace-pre-wrap text-sm text-zinc-700 dark:text-zinc-300">{posting.rawText}</p>
       </details>

@@ -90,7 +90,7 @@ export function ShareLinks({ interviewId }: { interviewId: number }) {
 
   const url = created ? `${window.location.origin}${created.path}` : null;
   return (
-    <section aria-labelledby={`${periodId}-title`} className="flex flex-col gap-3 border-t border-zinc-300 pt-5 dark:border-zinc-700">
+    <section aria-labelledby={`${periodId}-title`} className="card flex flex-col gap-3 p-5">
       <h2 id={`${periodId}-title`} className="text-lg font-semibold">
         리포트 공유
       </h2>
@@ -104,7 +104,7 @@ export function ShareLinks({ interviewId }: { interviewId: number }) {
             id={periodId}
             value={days}
             onChange={(e) => setDays(Number(e.target.value))}
-            className="rounded-lg border border-zinc-300 p-2 text-sm dark:border-zinc-700 dark:bg-zinc-900"
+            className="rounded-xl border-zinc-200 bg-zinc-50 focus:border-primary focus:bg-white focus:outline-none dark:focus:bg-zinc-900 border p-2 text-sm dark:border-zinc-700 dark:bg-zinc-900"
           >
             {SHARE_PERIODS.map((d) => (
               <option key={d} value={d}>
@@ -117,18 +117,18 @@ export function ShareLinks({ interviewId }: { interviewId: number }) {
           type="button"
           onClick={onCreate}
           disabled={pending}
-          className="rounded-lg bg-zinc-900 px-3 py-2 text-sm font-semibold text-white disabled:opacity-60 dark:bg-zinc-100 dark:text-zinc-900"
+          className="rounded-xl bg-primary hover:bg-primary-strong px-3 py-2 text-sm font-semibold text-white disabled:opacity-60"
         >
           {pending ? "만드는 중…" : "공유 링크 만들기"}
         </button>
       </div>
 
       {url && (
-        <div className="flex flex-col gap-2 rounded-lg bg-emerald-50 p-3 text-sm dark:bg-emerald-950">
+        <div className="flex flex-col gap-2 rounded-xl bg-emerald-50 p-3 text-sm dark:bg-emerald-950">
           <p>{SHARE_MESSAGES.onlyOnce}</p>
           <div className="flex flex-wrap items-center gap-2">
             <input aria-label="새 공유 링크" readOnly value={url} className="min-w-0 flex-1 rounded border border-zinc-300 bg-white p-1.5 dark:border-zinc-700 dark:bg-zinc-900" />
-            <button type="button" onClick={() => onCopy(url)} className="rounded-lg border border-zinc-300 px-3 py-1.5 dark:border-zinc-700">
+            <button type="button" onClick={() => onCopy(url)} className="rounded-xl bg-white font-medium ring-1 ring-zinc-200 hover:bg-zinc-50 dark:bg-zinc-800 dark:ring-zinc-700 dark:hover:bg-zinc-700 px-3 py-1.5">
               복사
             </button>
           </div>

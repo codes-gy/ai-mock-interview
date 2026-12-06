@@ -90,11 +90,11 @@ function DetailContent({ id }: { id: number }) {
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-4 py-12">
       <header className="flex flex-col gap-2">
-        <Link href="/resumes" className="text-sm text-zinc-500 underline">
+        <Link href="/resumes" className="w-fit text-sm font-medium text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100">
           이력서 목록
         </Link>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h1 className="font-serif text-3xl font-bold tracking-tight">{resume.title}</h1>
+          <h1 className="text-2xl font-bold">{resume.title}</h1>
           <button type="button" onClick={onDelete} disabled={busy} className="text-sm text-red-600 underline disabled:opacity-60">
             삭제
           </button>
@@ -109,16 +109,16 @@ function DetailContent({ id }: { id: number }) {
 
       <section aria-label="분석 상태" role="status" aria-live="polite">
         {resume.analysisStatus === "PENDING" && (
-          <p className="rounded-lg bg-amber-50 p-4 text-amber-900 dark:bg-amber-950 dark:text-amber-200">{RESUME_DETAIL_MESSAGES.pending}</p>
+          <p className="rounded-xl bg-amber-50 p-4 text-amber-900 dark:bg-amber-950 dark:text-amber-200">{RESUME_DETAIL_MESSAGES.pending}</p>
         )}
         {resume.analysisStatus === "FAILED" && (
-          <div className="flex flex-wrap items-center gap-3 rounded-lg bg-red-50 p-4 text-red-800 dark:bg-red-950 dark:text-red-200">
+          <div className="flex flex-wrap items-center gap-3 rounded-xl bg-red-50 p-4 text-red-800 dark:bg-red-950 dark:text-red-200">
             <p>{RESUME_DETAIL_MESSAGES.failed}</p>
             <button
               type="button"
               onClick={onRetry}
               disabled={busy}
-              className="rounded-lg bg-red-700 px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-60"
+              className="rounded-xl bg-red-700 px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-60"
             >
               다시 분석
             </button>
@@ -132,16 +132,16 @@ function DetailContent({ id }: { id: number }) {
       )}
 
       {resume.analysisStatus === "DONE" && resume.experiences.length === 0 && (
-        <p className="rounded-lg bg-zinc-50 p-4 text-sm text-zinc-700 dark:bg-zinc-900 dark:text-zinc-300">{RESUME_DETAIL_MESSAGES.noExperience}</p>
+        <p className="rounded-xl bg-zinc-50 p-4 text-sm text-zinc-700 dark:bg-zinc-900 dark:text-zinc-300">{RESUME_DETAIL_MESSAGES.noExperience}</p>
       )}
       {resume.analysisStatus === "DONE" && resume.experiences.length > 0 && (
         <section aria-labelledby="experiences-title" className="flex flex-col gap-3">
           <h2 id="experiences-title" className="text-lg font-semibold">
             추출한 경험 {resume.experiences.length}개
           </h2>
-          <ul aria-label="추출한 경험" className="flex flex-col divide-y divide-zinc-200 border-y border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
+          <ul aria-label="추출한 경험" className="flex flex-col gap-2">
             {resume.experiences.map((e) => (
-              <li key={e.id} className="py-4">
+              <li key={e.id} className="card p-5">
                 <p className="font-semibold">{e.title}</p>
                 <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">{e.description}</p>
               </li>
@@ -218,7 +218,7 @@ function GapSection({ resumeId, version, onPendingChange }: { resumeId: number; 
   }
 
   return (
-    <section aria-labelledby="gap-title" className="flex flex-col gap-3 border-t border-zinc-300 pt-5 dark:border-zinc-700">
+    <section aria-labelledby="gap-title" className="card flex flex-col gap-3 p-5">
       <h2 id="gap-title" className="text-lg font-semibold">
         부족 역량
       </h2>
@@ -244,7 +244,7 @@ function GapSection({ resumeId, version, onPendingChange }: { resumeId: number; 
                 setAnalysis(null);
                 setPostingId(e.target.value);
               }}
-              className="rounded-lg border border-zinc-300 p-2 text-sm dark:border-zinc-700 dark:bg-zinc-900"
+              className="rounded-xl border-zinc-200 bg-zinc-50 focus:border-primary focus:bg-white focus:outline-none dark:focus:bg-zinc-900 border p-2 text-sm dark:border-zinc-700 dark:bg-zinc-900"
             >
               {postings.map((p) => (
                 <option key={p.id} value={p.id}>
@@ -258,7 +258,7 @@ function GapSection({ resumeId, version, onPendingChange }: { resumeId: number; 
               type="button"
               onClick={onAnalyze}
               disabled={busy || analysis?.status === "PENDING"}
-              className="rounded-lg bg-zinc-900 px-3 py-2 text-sm font-semibold text-white disabled:opacity-60 dark:bg-zinc-100 dark:text-zinc-900"
+              className="rounded-xl bg-primary hover:bg-primary-strong px-3 py-2 text-sm font-semibold text-white disabled:opacity-60"
             >
               부족 역량 분석
             </button>

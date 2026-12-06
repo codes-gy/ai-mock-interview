@@ -61,7 +61,7 @@ export function AdminCredits() {
   }
 
   return (
-    <section aria-labelledby="admin-credits-title" className="flex flex-col gap-4 border-t border-zinc-300 pt-5 dark:border-zinc-700">
+    <section aria-labelledby="admin-credits-title" className="card flex flex-col gap-4 p-5">
       <h2 id="admin-credits-title" className="text-lg font-semibold">
         이용권 관리
       </h2>
@@ -76,10 +76,10 @@ export function AdminCredits() {
             required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className="rounded-lg border border-zinc-300 px-3 py-1.5 dark:border-zinc-700 dark:bg-zinc-900"
+            className="rounded-xl border-zinc-200 bg-zinc-50 focus:border-primary focus:bg-white focus:outline-none dark:focus:bg-zinc-900 border px-3 py-1.5 dark:border-zinc-700 dark:bg-zinc-900"
           />
         </div>
-        <button type="submit" className="rounded-lg border border-zinc-300 px-3 py-1.5 text-sm dark:border-zinc-700">
+        <button type="submit" className="rounded-xl bg-white font-medium ring-1 ring-zinc-200 hover:bg-zinc-50 dark:bg-zinc-800 dark:ring-zinc-700 dark:hover:bg-zinc-700 px-3 py-1.5 text-sm">
           찾기
         </button>
       </form>
@@ -160,7 +160,7 @@ function AdjustForm({ email, user, onDone }: { email: string; user: FoundUser; o
               id={ids.action}
               value={action}
               onChange={(e) => setAction(e.target.value as Action)}
-              className="rounded-lg border border-zinc-300 px-2 py-1.5 dark:border-zinc-700 dark:bg-zinc-900"
+              className="rounded-xl border-zinc-200 bg-zinc-50 focus:border-primary focus:bg-white focus:outline-none dark:focus:bg-zinc-900 border px-2 py-1.5 dark:border-zinc-700 dark:bg-zinc-900"
             >
               <option value="GRANT">부여</option>
               <option value="REVOKE">회수</option>
@@ -177,7 +177,7 @@ function AdjustForm({ email, user, onDone }: { email: string; user: FoundUser; o
               max={ADMIN_CREDIT_MAX}
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
-              className="w-24 rounded-lg border border-zinc-300 px-2 py-1.5 dark:border-zinc-700 dark:bg-zinc-900"
+              className="rounded-xl border-zinc-200 bg-zinc-50 focus:border-primary focus:bg-white focus:outline-none dark:focus:bg-zinc-900 w-24 border px-2 py-1.5 dark:border-zinc-700 dark:bg-zinc-900"
             />
           </div>
         </div>
@@ -190,7 +190,7 @@ function AdjustForm({ email, user, onDone }: { email: string; user: FoundUser; o
           maxLength={ADMIN_REASON_MAX}
           value={reason}
           onChange={(e) => setReason(e.target.value)}
-          className="rounded-lg border border-zinc-300 p-2 dark:border-zinc-700 dark:bg-zinc-900"
+          className="rounded-xl border-zinc-200 bg-zinc-50 focus:border-primary focus:bg-white focus:outline-none dark:focus:bg-zinc-900 border p-2 dark:border-zinc-700 dark:bg-zinc-900"
         />
         <p className="text-xs text-zinc-500">사유는 사용자의 이용권 내역에도 보입니다. 연락처 같은 개인정보는 가려서 저장합니다.</p>
         {error && (
@@ -206,7 +206,7 @@ function AdjustForm({ email, user, onDone }: { email: string; user: FoundUser; o
         <button
           type="submit"
           disabled={pending}
-          className="self-start rounded-lg bg-zinc-900 px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-60 dark:bg-zinc-100 dark:text-zinc-900"
+          className="rounded-xl bg-primary hover:bg-primary-strong self-start px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-60"
         >
           {pending ? "처리하는 중…" : `${ACTION_LABEL[action]}하기`}
         </button>

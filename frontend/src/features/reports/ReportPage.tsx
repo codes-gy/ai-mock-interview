@@ -1,5 +1,6 @@
 "use client";
 
+import { CircleAlert, Lightbulb, MessageSquareQuote, ThumbsUp } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useLayoutEffect, useState } from "react";
@@ -69,20 +70,20 @@ function ReportContent({ id }: { id: number }) {
 
   const report = state.report;
   return (
-    <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-8 px-5 py-12 sm:px-8">
-      <header className="flex flex-col gap-2">
-        <Link href="/dashboard" className="text-sm text-zinc-500 underline underline-offset-4">
+    <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-5 px-5 py-8">
+      <header className="flex flex-col gap-1">
+        <Link href="/dashboard" className="w-fit text-sm font-medium text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100">
           대시보드
         </Link>
-        <h1 className="font-serif text-3xl font-bold tracking-tight">면접 리포트</h1>
+        <h1 className="text-2xl font-bold">면접 리포트</h1>
       </header>
 
       <section role="status" aria-live="polite" aria-label="평가 상태">
         {report.status === "PREPARING" && (
-          <p className="rounded-lg bg-amber-50 p-4 text-amber-900 dark:bg-amber-950 dark:text-amber-200">{REPORT_MESSAGES.preparing}</p>
+          <p className="rounded-xl bg-amber-50 p-4 text-amber-900 dark:bg-amber-950 dark:text-amber-200">{REPORT_MESSAGES.preparing}</p>
         )}
         {report.status === "PENDING" && (
-          <p className="rounded-lg bg-amber-50 p-4 text-amber-900 dark:bg-amber-950 dark:text-amber-200">{REPORT_MESSAGES.pending}</p>
+          <p className="rounded-xl bg-amber-50 p-4 text-amber-900 dark:bg-amber-950 dark:text-amber-200">{REPORT_MESSAGES.pending}</p>
         )}
         {report.status === "EVAL_FAILED" && <Failed id={id} report={report} onRetried={reload} />}
         {report.status !== "EVALUATED" && feedback.streaming && (
@@ -94,10 +95,9 @@ function ReportContent({ id }: { id: number }) {
 
       {report.status === "EVALUATED" && (
         <>
+          <ReportBody report={report} feedbackOf={feedback.display} />
           {/* 결과를 먼저 보여 주고 공유는 그 아래에 둔다 */}
-          <ReportBody report={report} feedbackOf={feedback.display}>
-            <ShareLinks interviewId={id} />
-          </ReportBody>
+          <ShareLinks interviewId={id} />
         </>
       )}
     </main>
@@ -124,14 +124,14 @@ function Failed({ id, report, onRetried }: { id: number; report: Report; onRetri
   }
 
   return (
-    <div className="flex flex-col gap-2 rounded-lg bg-red-50 p-4 text-red-800 dark:bg-red-950 dark:text-red-200">
+    <div className="flex flex-col gap-2 rounded-xl bg-red-50 p-4 text-red-800 dark:bg-red-950 dark:text-red-200">
       <p>{REPORT_MESSAGES.failed}</p>
       {report.retriesLeft > 0 ? (
         <button
           type="button"
           onClick={onRetry}
           disabled={pending}
-          className="self-start rounded-lg bg-red-700 px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-60"
+          className="self-start rounded-xl bg-red-700 px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-60"
         >
           다시 평가 (남은 횟수 {report.retriesLeft}회)
         </button>
@@ -157,84 +157,82 @@ const fullFeedback = (_seq: number, full: string): ShownText => ({ text: full, s
  * 총점, 등급, 역량별 점수, 강점과 약점, 질문별 피드백, 답변 분석 (공유 화면도 쓴다).
  * [feedbackOf]는 질문별로 지금 보일 피드백을 준다. 작성자 화면은 실시간 표시(REQ-RT-01)에 쓴다
  */
-export function ReportBody({
-  report,
-  feedbackOf = fullFeedback,
-  children,
-}: {
-  report: ReportBodyData;
-  feedbackOf?: (seq: number, full: string) => ShownText;
-  /** 질문별 피드백과 답변 분석 아래에 이어 붙일 내용 (작성자 화면의 공유 링크) */
-  children?: React.ReactNode;
-}) {
+export function ReportBody({ report, feedbackOf = fullFeedback }: { report: ReportBodyData; feedbackOf?: (seq: number, full: string) => ShownText }) {
   return (
-    <div className="grid gap-10 lg:grid-cols-[minmax(0,23rem)_minmax(0,1fr)] lg:items-start lg:gap-14">
-      {/* 면접관 자리: 평가 요약. 넓은 화면에서는 질문별 피드백을 읽는 동안 옆에 붙어 있다 */}
-      <aside className="seat flex flex-col gap-8 rounded-xl p-6 sm:p-8 lg:sticky lg:top-6">
-        <section aria-label="총점" className="flex items-end gap-5">
-          <p className="font-serif text-8xl leading-none font-bold text-seat-ink" aria-label="등급">
+    <>
+      <div className="grid gap-4 md:grid-cols-[minmax(0,18rem)_minmax(0,1fr)]">
+        <section aria-label="총점" className="card flex flex-col items-center justify-center gap-4 p-8 text-center">
+          <p className="grid size-24 place-items-center rounded-full bg-primary text-5xl font-extrabold text-white shadow-lg shadow-primary/25" aria-label="등급">
             {report.grade}
           </p>
-          <p className="pb-2 text-seat-muted">
-            총점 <span className="text-2xl font-semibold text-seat-ink tabular-nums">{Number(report.totalScore ?? 0).toFixed(2)}</span> / 100
+          <p className="text-zinc-500">
+            총점 <span className="text-3xl font-extrabold text-zinc-900 tabular-nums dark:text-zinc-100">{Number(report.totalScore ?? 0).toFixed(2)}</span> / 100
           </p>
         </section>
 
-        <section aria-labelledby="competency-title" className="flex flex-col gap-3">
-          <h2 id="competency-title" className="text-sm font-semibold text-seat-muted">
+        <section aria-labelledby="competency-title" className="card flex flex-col gap-4 p-6 sm:p-8">
+          <h2 id="competency-title" className="text-lg font-bold">
             역량별 점수
           </h2>
           <ul aria-label="역량별 점수" className="flex flex-col gap-4">
             {report.competencyScores.map((c) => (
-              <li key={c.competencyName} className="flex flex-col gap-1.5">
+              <li key={c.competencyName} className="flex flex-col gap-2">
                 <span className="flex items-baseline justify-between gap-3">
-                  <span>
-                    {c.competencyName} <span className="text-sm text-seat-muted">가중치 {c.weight}</span>
+                  <span className="font-semibold">
+                    {c.competencyName} <span className="ml-1 text-sm font-normal text-zinc-500">가중치 {c.weight}</span>
                   </span>
-                  <span className="font-semibold tabular-nums">{Number(c.score).toFixed(2)} / 5</span>
+                  <span className="font-bold text-primary tabular-nums">{Number(c.score).toFixed(2)} / 5</span>
                 </span>
                 {/* 5점 만점에서 얼마나 찼는지. 숫자가 옆에 있으므로 화면 읽기에서는 숨긴다 */}
-                <span aria-hidden="true" className="h-1 rounded-full bg-seat-line">
-                  <span className="block h-full rounded-full bg-seat-ink" style={{ width: `${Math.max(0, Math.min(100, (Number(c.score) / 5) * 100))}%` }} />
+                <span aria-hidden="true" className="h-2.5 rounded-full bg-zinc-100 dark:bg-zinc-800">
+                  <span className="block h-full rounded-full bg-primary" style={{ width: `${Math.max(0, Math.min(100, (Number(c.score) / 5) * 100))}%` }} />
                 </span>
               </li>
             ))}
           </ul>
         </section>
-
-        <Highlights title="강점" items={report.strengths} />
-        <Highlights title="약점" items={report.weaknesses} />
-      </aside>
-
-      <div className="flex flex-col gap-12">
-        <section aria-labelledby="questions-title" className="flex flex-col gap-3">
-          <h2 id="questions-title" className="font-serif text-2xl font-bold">
-            질문별 피드백
-          </h2>
-          <ol aria-label="질문별 피드백" className="flex flex-col divide-y divide-zinc-200 border-t border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
-            {report.questions.map((q) => (
-              <QuestionItem key={q.seq} q={q} feedback={feedbackOf(q.seq, q.feedback)} />
-            ))}
-          </ol>
-        </section>
-
-        {report.answerMetrics && <SummarySection summary={report.answerMetrics} />}
-        {children}
       </div>
-    </div>
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Highlights title="강점" items={report.strengths} tone="good" />
+        <Highlights title="약점" items={report.weaknesses} tone="caution" />
+      </div>
+
+      <section aria-labelledby="questions-title" className="flex flex-col gap-4">
+        <h2 id="questions-title" className="mt-4 text-xl font-bold">
+          질문별 피드백
+        </h2>
+        <ol aria-label="질문별 피드백" className="flex flex-col gap-4">
+          {report.questions.map((q) => (
+            <QuestionItem key={q.seq} q={q} feedback={feedbackOf(q.seq, q.feedback)} />
+          ))}
+        </ol>
+      </section>
+
+      {report.answerMetrics && <SummarySection summary={report.answerMetrics} />}
+    </>
   );
 }
 
-function Highlights({ title, items }: { title: string; items: string[] }) {
+function Highlights({ title, items, tone }: { title: string; items: string[]; tone: "good" | "caution" }) {
+  const Icon = tone === "good" ? ThumbsUp : CircleAlert;
   return (
-    <section aria-label={title} className="flex flex-col gap-2 border-t border-seat-line pt-5">
-      <h2 className="text-sm font-semibold text-seat-muted">{title}</h2>
+    <section aria-label={title} className="card flex flex-col gap-3 p-6">
+      <h2 className="flex items-center gap-2 font-bold">
+        <span aria-hidden="true" className={`grid size-8 place-items-center rounded-lg ${tone === "good" ? "bg-good-soft text-good" : "bg-caution-soft text-caution"}`}>
+          <Icon className="size-4" />
+        </span>
+        {title}
+      </h2>
       {items.length === 0 ? (
-        <p className="text-sm text-seat-muted">없음</p>
+        <p className="text-sm text-zinc-500">없음</p>
       ) : (
-        <ul className="interviewer flex list-disc flex-col gap-2 pl-5 text-[0.95rem]">
+        <ul className="flex flex-col gap-2 text-[0.95rem] leading-relaxed">
           {items.map((t) => (
-            <li key={t}>{t}</li>
+            <li key={t} className="flex gap-2">
+              <span aria-hidden="true" className={`mt-2.5 size-1.5 shrink-0 rounded-full ${tone === "good" ? "bg-good" : "bg-caution"}`} />
+              <span>{t}</span>
+            </li>
           ))}
         </ul>
       )}
@@ -245,46 +243,57 @@ function Highlights({ title, items }: { title: string; items: string[] }) {
 /** [feedback]은 화면에 보일 피드백이다. 조각을 받는 중이면 앞부분이다 (REQ-RT-01) */
 function QuestionItem({ q, feedback }: { q: QuestionFeedback; feedback: ShownText }) {
   return (
-    <li className="flex flex-col gap-3 py-6">
-      <p className="flex items-center justify-between gap-2 text-sm text-zinc-500">
+    <li className="card flex flex-col gap-4 p-6 sm:p-8">
+      <p className="flex items-center justify-between gap-2 text-sm font-semibold text-zinc-500">
         <span>
           질문 {q.seq}, {q.competencyName}
         </span>
-        <span className="font-semibold text-zinc-900 dark:text-zinc-100">{q.score} / 5</span>
+        <span className="rounded-full bg-primary-soft px-3 py-1 font-bold text-primary tabular-nums dark:bg-emerald-950 dark:text-emerald-300">{q.score} / 5</span>
       </p>
-      <p className="interviewer text-lg">{q.question}</p>
+      <p className="text-lg leading-snug font-bold">{q.question}</p>
       {q.skipped ? (
-        <p className="text-sm text-zinc-500">건너뛴 질문</p>
+        <p className="w-fit rounded-xl bg-zinc-100 px-4 py-2.5 text-sm text-zinc-500 dark:bg-zinc-800">건너뛴 질문</p>
       ) : (
-        <p className="whitespace-pre-wrap text-sm text-zinc-700 dark:text-zinc-300">{q.answer}</p>
+        <p className="rounded-2xl rounded-tl-md bg-zinc-100 px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">{q.answer}</p>
       )}
       {q.followUps.length > 0 && (
-        <ul aria-label={`질문 ${q.seq}의 꼬리 질문`} className="flex flex-col gap-3 border-l-2 border-zinc-200 pl-4 text-sm dark:border-zinc-700">
+        <ul aria-label={`질문 ${q.seq}의 꼬리 질문`} className="flex flex-col gap-3 border-l-2 border-primary-soft pl-4 text-sm dark:border-emerald-950">
           {q.followUps.map((f, i) => (
-            <li key={i}>
-              <p className="interviewer text-base">{f.question}</p>
-              <p className="text-zinc-600 dark:text-zinc-400">{f.skipped ? "건너뜀" : f.answer}</p>
+            <li key={i} className="flex flex-col gap-1.5">
+              <p className="flex items-start gap-1.5 font-semibold">
+                <span aria-hidden="true" className="mt-0.5 rounded bg-caution-soft px-1.5 text-xs leading-5 font-bold text-caution">꼬리</span>
+                {f.question}
+              </p>
+              <p className="leading-relaxed text-zinc-600 dark:text-zinc-400">{f.skipped ? "건너뜀" : f.answer}</p>
             </li>
           ))}
         </ul>
       )}
       {q.metrics && <MetricsLine metrics={q.metrics} label={`질문 ${q.seq} 답변 지표`} />}
-      <dl className="flex flex-col gap-1 text-sm">
-        <dt className="font-semibold">근거</dt>
-        <dd>{q.rationale}</dd>
+      <dl className="grid gap-3 text-sm leading-relaxed">
+        <div className="flex flex-col gap-1">
+          <dt className="font-bold text-zinc-500">근거</dt>
+          <dd>{q.rationale}</dd>
+        </div>
         {q.feedback && (
-          <>
-            <dt className="font-semibold">피드백</dt>
-            <dd aria-label="피드백" aria-busy={feedback.streaming} className="interviewer text-base">
+          <div className="flex flex-col gap-1.5 rounded-xl bg-primary-soft p-4 dark:bg-emerald-950">
+            <dt className="flex items-center gap-1.5 font-bold text-primary dark:text-emerald-300">
+              <MessageSquareQuote aria-hidden="true" className="size-4" />
+              피드백
+            </dt>
+            <dd aria-label="피드백" aria-busy={feedback.streaming}>
               {feedback.text}
             </dd>
-          </>
+          </div>
         )}
         {q.improvedAnswer && (
-          <>
-            <dt className="font-semibold">개선 답안 예시</dt>
+          <div className="flex flex-col gap-1.5 rounded-xl bg-good-soft p-4 dark:bg-zinc-800">
+            <dt className="flex items-center gap-1.5 font-bold text-good">
+              <Lightbulb aria-hidden="true" className="size-4" />
+              개선 답안 예시
+            </dt>
             <dd>{q.improvedAnswer}</dd>
-          </>
+          </div>
         )}
       </dl>
     </li>
@@ -302,12 +311,12 @@ function fillerText(counts: Record<string, number>) {
 function SummarySection({ summary }: { summary: MetricsSummary }) {
   const missing = Object.entries(summary.starMissingCounts).filter(([, n]) => n > 0);
   return (
-    <section aria-label="답변 분석 지표" className="flex flex-col gap-2 border-t border-zinc-300 pt-5 dark:border-zinc-700 text-sm">
-      <h2 className="text-lg font-semibold">답변 분석</h2>
+    <section aria-label="답변 분석 지표" className="card flex flex-col gap-4 p-6 text-sm sm:p-8">
+      <h2 className="text-lg font-bold">답변 분석</h2>
       {summary.answerCount === 0 ? (
         <p className="text-zinc-500">{REPORT_MESSAGES.metricsEmpty}</p>
       ) : (
-        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
+        <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-3 [&>dt]:font-semibold [&>dt]:text-zinc-500">
           <dt>분석한 답변</dt>
           <dd>{summary.answerCount}개</dd>
           <dt>평균 길이</dt>
@@ -330,7 +339,7 @@ function SummarySection({ summary }: { summary: MetricsSummary }) {
 /** 답변 하나의 지표와 빠진 STAR 요소 안내 */
 function MetricsLine({ metrics, label }: { metrics: AnswerMetrics; label: string }) {
   return (
-    <div aria-label={label} className="flex flex-col gap-1 rounded-lg bg-zinc-50 p-3 text-sm dark:bg-zinc-900">
+    <div aria-label={label} className="flex flex-col gap-1 rounded-xl bg-zinc-50 p-3 text-sm dark:bg-zinc-900">
       <p>
         공백 제외 {metrics.charCount}자 ({LENGTH_LABEL[metrics.lengthStatus]}), 문장 {metrics.sentenceCount}개, 습관어{" "}
         {fillerText(metrics.fillerCounts)}, 수치 근거 {metrics.quantitativeCount}회

@@ -38,7 +38,7 @@ function TrendChart({ sessions }: { sessions: Growth["sessions"] }) {
       viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
       role="img"
       aria-label={`총점 추이: ${n}회, 1회차 ${first}점에서 ${n}회차 ${last}점`}
-      className="w-full max-w-md text-zinc-900 dark:text-zinc-100"
+      className="w-full max-w-md text-primary"
     >
       <line x1={PAD} y1={y(0)} x2={WIDTH - PAD} y2={y(0)} stroke="currentColor" strokeOpacity={0.2} />
       <line x1={PAD} y1={y(100)} x2={WIDTH - PAD} y2={y(100)} stroke="currentColor" strokeOpacity={0.1} />
@@ -67,7 +67,7 @@ export function GrowthPanel() {
   }, []);
 
   return (
-    <section aria-labelledby={titleId} className="flex flex-col gap-4 border-t border-zinc-300 pt-5 dark:border-zinc-700">
+    <section aria-labelledby={titleId} className="card flex flex-col gap-4 p-5">
       <h2 id={titleId} className="text-lg font-semibold">
         점수 추이
       </h2>

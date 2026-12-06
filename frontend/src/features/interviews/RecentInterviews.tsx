@@ -37,7 +37,7 @@ export function RecentInterviews() {
   }, []);
 
   return (
-    <section aria-labelledby="recent-interviews" className="flex flex-col gap-2 border-t border-zinc-300 pt-5 dark:border-zinc-700">
+    <section aria-labelledby="recent-interviews" className="card flex flex-col gap-2 p-5">
       <h2 id="recent-interviews" className="text-lg font-semibold">
         최근 면접
       </h2>
@@ -57,12 +57,12 @@ export function RecentInterviews() {
                 <span className="font-medium">{STATUS_LABEL[i.status]}</span>
               </span>
               {i.status === "IN_PROGRESS" && (
-                <Link href={`/interviews/${i.id}`} className="font-semibold underline">
+                <Link href={`/interviews/${i.id}`} className="font-semibold text-primary hover:underline">
                   이어서 답하기
                 </Link>
               )}
               {HAS_REPORT.includes(i.status) && (
-                <Link href={`/interviews/${i.id}/report`} className="font-semibold underline">
+                <Link href={`/interviews/${i.id}/report`} className="font-semibold text-primary hover:underline">
                   리포트 열기
                 </Link>
               )}

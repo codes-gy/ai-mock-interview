@@ -16,12 +16,6 @@ const COPY = {
 
 export const AFTER_LOGIN_PATH = "/dashboard";
 
-/** 면접관 자리에 놓이는 한마디. 면접 화면과 같은 두 자리 구도를 미리 보여 준다 */
-const INTERVIEWER_LINE: Record<Mode, string> = {
-  login: "다시 오셨네요. 지난번에 약했던 역량부터 이어서 물어보겠습니다.",
-  signup: "자기소개는 잠시 미루죠. 지원하실 공고부터 보여 주세요.",
-};
-
 /** 가입, 로그인 폼. 입력 검증(사용자 경험용), 서버 요청, 성공하면 대시보드로 이동. */
 export function AuthForm({ mode }: { mode: Mode }) {
   const router = useRouter();
@@ -53,56 +47,51 @@ export function AuthForm({ mode }: { mode: Mode }) {
   }
 
   return (
-    <div className="grid flex-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-      <div className="seat hidden flex-col justify-end gap-6 px-10 py-16 lg:flex lg:px-16" aria-hidden="true">
-        <p className="interviewer max-w-lg text-[2.2rem] leading-[1.45] text-seat-ink">{INTERVIEWER_LINE[mode]}</p>
-        <div className="time-bar seat-time-bar home-time-bar max-w-sm">
-          <span />
-        </div>
+    <div className="card mx-4 my-10 flex w-auto max-w-md flex-col gap-6 p-7 sm:mx-auto sm:my-20 sm:w-full sm:p-10">
+      <div className="flex flex-col gap-2">
+        <h1 className="text-2xl font-bold">{copy.title}</h1>
+        <p className="text-sm text-zinc-500">{mode === "login" ? "이어서 면접을 연습하세요." : "이메일만 있으면 바로 시작할 수 있습니다."}</p>
       </div>
-      <div className="mx-auto flex w-full max-w-sm flex-col justify-center gap-6 px-5 py-16">
-        <h1 className="font-serif text-3xl font-bold tracking-tight">{copy.title}</h1>
-        <form noValidate onSubmit={onSubmit} className="flex flex-col gap-4" aria-label={copy.title}>
-          <Field
-            id="email"
-            label="이메일"
-            type="email"
-            autoComplete="email"
-            value={email}
-            onChange={setEmail}
-            error={fieldErrors.email}
-          />
-          <Field
-            id="password"
-            label="비밀번호"
-            type="password"
-            autoComplete={mode === "signup" ? "new-password" : "current-password"}
-            value={password}
-            onChange={setPassword}
-            error={fieldErrors.password}
-            hint={mode === "signup" ? "8자 이상 72자 이하" : undefined}
-          />
-          {formError && (
-            <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">
-              {formError}
-            </p>
-          )}
-          <button
-            type="submit"
-            disabled={pending}
-            className="rounded-lg bg-zinc-900 px-4 py-3 font-semibold text-white hover:bg-emerald-800 disabled:opacity-60 dark:bg-zinc-100 dark:text-zinc-900"
-          >
-            {pending ? copy.pending : copy.submit}
-          </button>
-        </form>
-        {mode === "login" && <DemoLoginButton />}
-        <p className="text-sm text-zinc-600 dark:text-zinc-400">
-          {copy.altText}{" "}
-          <Link href={copy.altHref} className="font-semibold underline">
-            {copy.altLabel}
-          </Link>
-        </p>
-      </div>
+      <form noValidate onSubmit={onSubmit} className="flex flex-col gap-4" aria-label={copy.title}>
+        <Field
+          id="email"
+          label="이메일"
+          type="email"
+          autoComplete="email"
+          value={email}
+          onChange={setEmail}
+          error={fieldErrors.email}
+        />
+        <Field
+          id="password"
+          label="비밀번호"
+          type="password"
+          autoComplete={mode === "signup" ? "new-password" : "current-password"}
+          value={password}
+          onChange={setPassword}
+          error={fieldErrors.password}
+          hint={mode === "signup" ? "8자 이상 72자 이하" : undefined}
+        />
+        {formError && (
+          <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">
+            {formError}
+          </p>
+        )}
+        <button
+          type="submit"
+          disabled={pending}
+          className="rounded-xl bg-primary hover:bg-primary-strong px-4 py-3.5 font-semibold text-white disabled:opacity-60"
+        >
+          {pending ? copy.pending : copy.submit}
+        </button>
+      </form>
+      {mode === "login" && <DemoLoginButton />}
+      <p className="text-sm text-zinc-600 dark:text-zinc-400">
+        {copy.altText}{" "}
+        <Link href={copy.altHref} className="font-semibold text-primary hover:underline">
+          {copy.altLabel}
+        </Link>
+      </p>
     </div>
   );
 }
@@ -120,7 +109,7 @@ function Field(props: {
   const describedBy = props.error ? `${props.id}-error` : props.hint ? `${props.id}-hint` : undefined;
   return (
     <div className="flex flex-col gap-1">
-      <label htmlFor={props.id} className="text-sm font-medium">
+      <label htmlFor={props.id} className="text-sm font-semibold text-zinc-700 dark:text-zinc-300">
         {props.label}
       </label>
       <input
@@ -132,7 +121,7 @@ function Field(props: {
         onChange={(e) => props.onChange(e.target.value)}
         aria-invalid={props.error ? true : undefined}
         aria-describedby={describedBy}
-        className="rounded-lg border border-zinc-300 bg-white px-3 py-2.5 dark:border-zinc-700 dark:bg-zinc-900"
+        className="rounded-xl border-zinc-200 bg-zinc-50 focus:border-primary focus:bg-white focus:outline-none dark:focus:bg-zinc-900 border px-4 py-3 dark:border-zinc-700 dark:bg-zinc-900"
       />
       {props.error ? (
         <p id={`${props.id}-error`} className="text-sm text-red-600">

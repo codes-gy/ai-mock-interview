@@ -76,10 +76,10 @@ function MetricsContent() {
   return (
     <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6 px-4 py-12">
       <header className="flex flex-col gap-2">
-        <Link href="/dashboard" className="text-sm text-zinc-500 underline">
+        <Link href="/dashboard" className="w-fit text-sm font-medium text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100">
           대시보드
         </Link>
-        <h1 className="font-serif text-3xl font-bold tracking-tight">운영 대시보드</h1>
+        <h1 className="text-2xl font-bold">운영 대시보드</h1>
       </header>
 
       <form onSubmit={onSubmit} className="flex flex-wrap items-end gap-3 text-sm">
@@ -91,7 +91,7 @@ function MetricsContent() {
           <label htmlFor={toId}>끝 날짜</label>
           <input id={toId} type="date" value={to} onChange={(e) => setTo(e.target.value)} className="rounded border border-zinc-300 p-1.5 dark:border-zinc-700 dark:bg-zinc-900" />
         </div>
-        <button type="submit" className="rounded-lg bg-zinc-900 px-3 py-2 font-semibold text-white dark:bg-zinc-100 dark:text-zinc-900">
+        <button type="submit" className="rounded-xl bg-primary hover:bg-primary-strong px-3 py-2 font-semibold text-white">
           조회
         </button>
         <p className="text-zinc-500">비워 두면 오늘까지 7일, 최대 92일 (한국 시간)</p>
@@ -264,7 +264,7 @@ function Metrics({ metrics }: { metrics: AdminMetrics }) {
 
 function Stat({ label, value }: { label: string; value: string | number }) {
   return (
-    <div className="rounded-xl border border-zinc-200 p-3 dark:border-zinc-800">
+    <div className="card p-3">
       <p className="text-xs text-zinc-500">{label}</p>
       <p className="text-lg font-semibold" aria-label={label}>
         {value}

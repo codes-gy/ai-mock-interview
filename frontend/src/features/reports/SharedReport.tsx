@@ -40,9 +40,9 @@ export function SharedReport({ token }: { token: string }) {
   }, [token]);
 
   return (
-    <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-8 px-5 py-12 sm:px-8">
+    <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-5 px-5 py-8">
       <header className="flex flex-col gap-2">
-        <h1 className="font-serif text-3xl font-bold tracking-tight">공유된 면접 리포트</h1>
+        <h1 className="text-2xl font-bold">공유된 면접 리포트</h1>
         {state.kind === "ok" && (
           <p className="text-sm text-zinc-500">
             {new Date(state.report.expiresAt).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" })}까지 볼 수 있습니다. 답변 속 개인정보는 가려져 있습니다.

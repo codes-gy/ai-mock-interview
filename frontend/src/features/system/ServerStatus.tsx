@@ -42,12 +42,12 @@ export function ServerStatus() {
     <section
       aria-label="서버 상태"
       aria-live="polite"
-      className="text-sm text-zinc-600 dark:text-zinc-400"
+      className="flex justify-center text-sm text-zinc-500"
     >
       {state.kind === "loading" && <p>서버 상태를 확인하고 있습니다…</p>}
       {state.kind === "ok" && (
         <p>
-          <span className="font-semibold text-emerald-600">서버 연결됨</span>
+          <span className="inline-flex items-center gap-1.5 font-semibold text-good"><span aria-hidden="true" className="size-2 rounded-full bg-good" />서버 연결됨</span>
           {", "}v{state.info.version}
           {", "}
           {LLM_LABEL[state.info.llmProvider] ?? state.info.llmProvider}
@@ -59,7 +59,7 @@ export function ServerStatus() {
           <button
             type="button"
             onClick={() => void load()}
-            className="rounded-lg border border-zinc-300 px-3 py-1.5 hover:bg-zinc-50 dark:border-zinc-700 dark:hover:bg-zinc-900"
+            className="rounded-xl bg-white font-medium ring-1 ring-zinc-200 hover:bg-zinc-50 dark:bg-zinc-800 dark:ring-zinc-700 dark:hover:bg-zinc-700 px-3 py-1.5"
           >
             다시 시도
           </button>

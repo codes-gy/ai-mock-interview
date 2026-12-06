@@ -100,10 +100,10 @@ function FormContent() {
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-4 py-12">
       <header className="flex flex-col gap-2">
-        <Link href="/dashboard" className="text-sm text-zinc-500 underline">
+        <Link href="/dashboard" className="w-fit text-sm font-medium text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100">
           대시보드
         </Link>
-        <h1 className="font-serif text-3xl font-bold tracking-tight">면접 시작</h1>
+        <h1 className="text-2xl font-bold">면접 시작</h1>
         <p className="text-sm text-zinc-500">시작하면 이용권 1개를 씁니다. 질문을 만들지 못하면 자동으로 돌려드립니다.</p>
       </header>
 
@@ -114,16 +114,16 @@ function FormContent() {
       )}
       {postings === null && !loadError && <p className="text-zinc-500">공고를 불러오고 있습니다…</p>}
       {postings !== null && postings.length === 0 && (
-        <div className="flex flex-col gap-2 rounded-lg bg-zinc-50 p-4 dark:bg-zinc-900">
+        <div className="flex flex-col gap-2 rounded-xl bg-zinc-50 p-4 dark:bg-zinc-900">
           <p>{START_MESSAGES.noPosting}</p>
-          <Link href="/job-postings/new" className="text-sm font-semibold underline">
+          <Link href="/job-postings/new" className="text-sm font-semibold text-primary hover:underline">
             공고 등록
           </Link>
         </div>
       )}
 
       {postings !== null && postings.length > 0 && (
-        <form onSubmit={onSubmit} noValidate className="flex flex-col gap-5">
+        <form onSubmit={onSubmit} noValidate className="card flex flex-col gap-5 p-6 sm:p-8">
           <div className="flex flex-col gap-1">
             <label htmlFor={ids.posting} className="font-medium">
               공고
@@ -133,7 +133,7 @@ function FormContent() {
               value={postingId}
               onChange={(e) => setPostingId(e.target.value)}
               aria-invalid={fieldError.posting ? true : undefined}
-              className="rounded-lg border border-zinc-300 p-2 dark:border-zinc-700 dark:bg-zinc-900"
+              className="rounded-xl border-zinc-200 bg-zinc-50 focus:border-primary focus:bg-white focus:outline-none dark:focus:bg-zinc-900 border p-2 dark:border-zinc-700 dark:bg-zinc-900"
             >
               {postings.map((p) => (
                 <option key={p.id} value={p.id}>
@@ -155,7 +155,7 @@ function FormContent() {
                 value={resumeId}
                 onChange={(e) => setResumeId(e.target.value)}
                 aria-describedby={`${ids.resume}-hint`}
-                className="rounded-lg border border-zinc-300 p-2 dark:border-zinc-700 dark:bg-zinc-900"
+                className="rounded-xl border-zinc-200 bg-zinc-50 focus:border-primary focus:bg-white focus:outline-none dark:focus:bg-zinc-900 border p-2 dark:border-zinc-700 dark:bg-zinc-900"
               >
                 <option value="">이력서 없이</option>
                 {resumes.map((r) => (
@@ -184,7 +184,7 @@ function FormContent() {
               onChange={(e) => setCount(e.target.value)}
               aria-invalid={fieldError.count ? true : undefined}
               aria-describedby={fieldError.count ? `${ids.count}-error` : `${ids.count}-hint`}
-              className="w-32 rounded-lg border border-zinc-300 p-2 dark:border-zinc-700 dark:bg-zinc-900"
+              className="rounded-xl border-zinc-200 bg-zinc-50 focus:border-primary focus:bg-white focus:outline-none dark:focus:bg-zinc-900 w-32 border p-2 dark:border-zinc-700 dark:bg-zinc-900"
             />
             {fieldError.count ? (
               <p id={`${ids.count}-error`} className="text-sm text-red-600">
@@ -198,11 +198,11 @@ function FormContent() {
           </div>
 
           {failure && (
-            <div role="alert" className="flex flex-col gap-2 rounded-lg bg-red-50 p-4 text-red-800 dark:bg-red-950 dark:text-red-200">
+            <div role="alert" className="flex flex-col gap-2 rounded-xl bg-red-50 p-4 text-red-800 dark:bg-red-950 dark:text-red-200">
               {failure.kind === "credit" && (
                 <>
                   <p>{START_MESSAGES.noCredit}</p>
-                  <Link href="/credits" className="text-sm font-semibold underline">
+                  <Link href="/credits" className="text-sm font-semibold text-primary hover:underline">
                     이용권 보기
                   </Link>
                 </>
@@ -211,7 +211,7 @@ function FormContent() {
                 <>
                   <p>{START_MESSAGES.inProgress}</p>
                   {failure.interviewId && (
-                    <Link href={`/interviews/${failure.interviewId}`} className="text-sm font-semibold underline">
+                    <Link href={`/interviews/${failure.interviewId}`} className="text-sm font-semibold text-primary hover:underline">
                       진행 중인 면접 이어하기
                     </Link>
                   )}
@@ -224,7 +224,7 @@ function FormContent() {
           <button
             type="submit"
             disabled={pending}
-            className="self-start rounded-lg bg-zinc-900 px-4 py-2 font-semibold text-white disabled:opacity-60 dark:bg-zinc-100 dark:text-zinc-900"
+            className="rounded-xl bg-primary hover:bg-primary-strong self-start px-4 py-2 font-semibold text-white disabled:opacity-60"
           >
             {pending ? "시작하는 중…" : "면접 시작"}
           </button>

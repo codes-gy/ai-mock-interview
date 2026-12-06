@@ -58,11 +58,11 @@ function FormContent() {
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-4 py-12">
       <header className="flex flex-col gap-1">
-        <Link href="/resumes" className="text-sm text-zinc-500 underline">
+        <Link href="/resumes" className="w-fit text-sm font-medium text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100">
           이력서 목록
         </Link>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h1 className="font-serif text-3xl font-bold tracking-tight">이력서 등록</h1>
+          <h1 className="text-2xl font-bold">이력서 등록</h1>
           <button
             type="button"
             onClick={() => {
@@ -70,14 +70,14 @@ function FormContent() {
               setText(SAMPLE_RESUME.text);
               setTitle(SAMPLE_RESUME.title);
             }}
-            className="rounded-lg border border-zinc-300 px-3 py-1.5 text-sm hover:bg-zinc-50 dark:border-zinc-700 dark:hover:bg-zinc-900"
+            className="rounded-xl bg-white font-medium ring-1 ring-zinc-200 hover:bg-zinc-50 dark:bg-zinc-800 dark:ring-zinc-700 dark:hover:bg-zinc-700 px-3 py-1.5 text-sm"
           >
             예시 이력서 채우기
           </button>
         </div>
         <p className="text-sm text-zinc-500">연락처, 이메일, 주민번호, 주소, 이름 항목은 가려서 저장하고 AI에도 가린 내용만 보냅니다.</p>
       </header>
-      <form noValidate onSubmit={onSubmit} aria-label="이력서 등록" className="flex flex-col gap-5">
+      <form noValidate onSubmit={onSubmit} aria-label="이력서 등록" className="card flex flex-col gap-5 p-6 sm:p-8">
         <div role="radiogroup" aria-label="등록 방식" className="flex gap-2">
           {(
             [
@@ -125,7 +125,7 @@ function FormContent() {
               onChange={(e) => setText(e.target.value)}
               aria-invalid={fieldError ? true : undefined}
               aria-describedby={fieldError ? "resume-error" : "resume-text-hint"}
-              className="rounded-lg border border-zinc-300 px-3 py-2 dark:border-zinc-700 dark:bg-zinc-900"
+              className="rounded-xl border-zinc-200 bg-zinc-50 focus:border-primary focus:bg-white focus:outline-none dark:focus:bg-zinc-900 border px-4 py-3 dark:border-zinc-700 dark:bg-zinc-900"
             />
             <p className="flex justify-between gap-2 text-xs text-zinc-500">
               <span id="resume-text-hint">{TEXT_MAX_LENGTH.toLocaleString("ko-KR")}자 이하</span>
@@ -149,19 +149,19 @@ function FormContent() {
             maxLength={100}
             placeholder="예: 백엔드 개발자 이력서"
             onChange={(e) => setTitle(e.target.value)}
-            className="rounded-lg border border-zinc-300 px-3 py-2 dark:border-zinc-700 dark:bg-zinc-900"
+            className="rounded-xl border-zinc-200 bg-zinc-50 focus:border-primary focus:bg-white focus:outline-none dark:focus:bg-zinc-900 border px-4 py-3 dark:border-zinc-700 dark:bg-zinc-900"
           />
         </div>
 
         {formError && (
-          <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">
+          <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">
             {formError}
           </p>
         )}
         <button
           type="submit"
           disabled={pending}
-          className="self-start rounded-lg bg-zinc-900 px-4 py-2 font-semibold text-white disabled:opacity-60 dark:bg-zinc-100 dark:text-zinc-900"
+          className="rounded-xl bg-primary hover:bg-primary-strong self-start px-4 py-2 font-semibold text-white disabled:opacity-60"
         >
           {pending ? "올리는 중…" : "등록하고 경험 추출"}
         </button>
