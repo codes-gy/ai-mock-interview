@@ -76,14 +76,14 @@ function SettingsContent({ isDemo }: { isDemo: boolean }) {
         <h1 className="text-2xl font-bold">설정</h1>
       </header>
 
-      <section aria-labelledby="privacy-title" className="flex flex-col gap-2 rounded-xl border border-zinc-200 p-4 dark:border-zinc-800">
+      <section aria-labelledby="privacy-title" className="flex flex-col gap-2 border-t border-zinc-300 pt-5 dark:border-zinc-700">
         <h2 id="privacy-title" className="font-semibold">
           개인정보 보관
         </h2>
         <p className="text-sm text-zinc-600 dark:text-zinc-400">{SETTINGS_MESSAGES.retention}</p>
       </section>
 
-      <section aria-labelledby="data-title" className="flex flex-col gap-3 rounded-xl border border-zinc-200 p-4 dark:border-zinc-800">
+      <section aria-labelledby="data-title" className="flex flex-col gap-3 border-t border-zinc-300 pt-5 dark:border-zinc-700">
         <h2 id="data-title" className="font-semibold">
           내 데이터 삭제
         </h2>

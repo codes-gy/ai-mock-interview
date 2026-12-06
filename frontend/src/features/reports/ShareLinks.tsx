@@ -90,7 +90,7 @@ export function ShareLinks({ interviewId }: { interviewId: number }) {
 
   const url = created ? `${window.location.origin}${created.path}` : null;
   return (
-    <section aria-labelledby={`${periodId}-title`} className="flex flex-col gap-3 rounded-xl border border-zinc-200 p-4 dark:border-zinc-800">
+    <section aria-labelledby={`${periodId}-title`} className="flex flex-col gap-3 border-t border-zinc-300 pt-5 dark:border-zinc-700">
       <h2 id={`${periodId}-title`} className="text-lg font-semibold">
         리포트 공유
       </h2>

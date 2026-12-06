@@ -61,7 +61,7 @@ export function AdminCredits() {
   }
 
   return (
-    <section aria-labelledby="admin-credits-title" className="flex flex-col gap-4 rounded-xl border border-zinc-200 p-4 dark:border-zinc-800">
+    <section aria-labelledby="admin-credits-title" className="flex flex-col gap-4 border-t border-zinc-300 pt-5 dark:border-zinc-700">
       <h2 id="admin-credits-title" className="text-lg font-semibold">
         이용권 관리
       </h2>

@@ -131,9 +131,9 @@ function DetailContent({ id }: { id: number }) {
           <h2 id="competencies-title" className="text-lg font-semibold">
             요구 역량 {posting.competencies.length}개
           </h2>
-          <ul aria-label="요구 역량" className="flex flex-col gap-3">
+          <ul aria-label="요구 역량" className="flex flex-col divide-y divide-zinc-200 border-y border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
             {posting.competencies.map((c) => (
-              <li key={c.id} className="rounded-xl border border-zinc-200 p-4 dark:border-zinc-800">
+              <li key={c.id} className="py-4">
                 <p className="flex items-center justify-between gap-2">
                   <span className="font-semibold">{c.name}</span>
                   <span className="text-sm text-zinc-500">중요도 {c.weight}</span>
@@ -145,7 +145,7 @@ function DetailContent({ id }: { id: number }) {
         </section>
       )}
 
-      <details className="rounded-xl border border-zinc-200 p-4 dark:border-zinc-800">
+      <details className="rounded-lg bg-zinc-50 p-4 dark:bg-zinc-900">
         <summary className="cursor-pointer text-sm font-medium">공고 본문 보기</summary>
         <p className="mt-3 whitespace-pre-wrap text-sm text-zinc-700 dark:text-zinc-300">{posting.rawText}</p>
       </details>

@@ -11,32 +11,42 @@ const FEATURES = [
 
 export default function Home() {
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-8 px-4 py-16">
-      <header className="flex flex-col gap-3">
-        <h1 className="text-3xl font-bold tracking-tight">AI 모의면접</h1>
-        <p className="text-base text-zinc-600 dark:text-zinc-400">
+    <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-12 px-4 py-14 sm:py-20">
+      <header className="flex flex-col gap-8">
+        <h1 className="text-base font-semibold text-zinc-600 dark:text-zinc-400">AI 모의면접</h1>
+        {/* 첫 화면은 실제 면접에서 받게 될 꼬리 질문 한 장면으로 시작한다 */}
+        <figure className="flex max-w-3xl flex-col gap-4">
+          <blockquote className="interviewer text-3xl text-ink sm:text-[2.6rem] sm:leading-[1.45]">
+            결제 중복을 멱등 키로 막으셨다고 했는데, 같은 키로 요청이 동시에 들어오면 어떻게 처리하셨나요?
+          </blockquote>
+          <div className="time-bar home-time-bar max-w-md" aria-hidden="true">
+            <span />
+          </div>
+          <figcaption className="text-sm text-zinc-500">꼬리 질문 1, 방금 한 답변에서 이어진 질문입니다. 남은 시간 2:14</figcaption>
+        </figure>
+        <p className="max-w-2xl text-lg leading-relaxed text-zinc-700 dark:text-zinc-300">
           지원할 채용 공고와 내 이력서로 맞춤 질문을 만들고, 꼬리 질문까지 이어지는 면접을 연습하세요.
         </p>
+        <nav aria-label="시작하기" className="flex flex-col gap-3 sm:max-w-xs">
+          <DemoLoginButton variant="primary" />
+          <div className="flex gap-4 text-sm">
+            <Link href="/login" className="font-semibold underline underline-offset-4">
+              로그인
+            </Link>
+            <Link href="/signup" className="font-semibold underline underline-offset-4">
+              가입
+            </Link>
+          </div>
+        </nav>
       </header>
-      <ul aria-label="주요 기능" className="grid gap-3 text-sm sm:grid-cols-2">
+      <ul aria-label="주요 기능" className="grid gap-x-10 gap-y-6 border-t border-zinc-300 pt-8 text-sm sm:grid-cols-2 dark:border-zinc-700">
         {FEATURES.map((f) => (
-          <li key={f.title} className="rounded-xl border border-zinc-200 p-4 dark:border-zinc-800">
+          <li key={f.title} className="flex flex-col gap-1">
             <p className="font-semibold">{f.title}</p>
-            <p className="mt-1 text-zinc-600 dark:text-zinc-400">{f.body}</p>
+            <p className="leading-relaxed text-zinc-600 dark:text-zinc-400">{f.body}</p>
           </li>
         ))}
       </ul>
-      <nav aria-label="시작하기" className="flex flex-col gap-3 sm:max-w-sm">
-        <DemoLoginButton />
-        <div className="flex gap-3 text-sm">
-          <Link href="/login" className="font-semibold underline">
-            로그인
-          </Link>
-          <Link href="/signup" className="font-semibold underline">
-            가입
-          </Link>
-        </div>
-      </nav>
       <ServerStatus />
     </main>
   );

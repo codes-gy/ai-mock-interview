@@ -159,12 +159,12 @@ const fullFeedback = (_seq: number, full: string): ShownText => ({ text: full, s
 export function ReportBody({ report, feedbackOf = fullFeedback }: { report: ReportBodyData; feedbackOf?: (seq: number, full: string) => ShownText }) {
   return (
     <>
-      <section aria-label="총점" className="flex items-end gap-4 rounded-xl border border-zinc-200 p-6 dark:border-zinc-800">
-        <p className="text-5xl font-bold" aria-label="등급">
+      <section aria-label="총점" className="flex items-end gap-5 border-b border-zinc-300 pb-6 dark:border-zinc-700">
+        <p className="font-serif text-7xl leading-none font-bold text-navy" aria-label="등급">
           {report.grade}
         </p>
-        <p className="text-lg">
-          총점 <span className="font-semibold">{Number(report.totalScore ?? 0).toFixed(2)}</span> / 100
+        <p className="pb-1 text-lg text-zinc-600 dark:text-zinc-400">
+          총점 <span className="text-2xl font-semibold text-ink tabular-nums">{Number(report.totalScore ?? 0).toFixed(2)}</span> / 100
         </p>
       </section>
 
@@ -172,13 +172,17 @@ export function ReportBody({ report, feedbackOf = fullFeedback }: { report: Repo
         <h2 id="competency-title" className="text-lg font-semibold">
           역량별 점수
         </h2>
-        <ul aria-label="역량별 점수" className="flex flex-col gap-2">
+        <ul aria-label="역량별 점수" className="flex flex-col divide-y divide-zinc-200 border-y border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
           {report.competencyScores.map((c) => (
-            <li key={c.competencyName} className="flex items-center justify-between rounded-lg border border-zinc-200 p-3 dark:border-zinc-800">
+            <li key={c.competencyName} className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-2 py-3 sm:grid-cols-[1fr_10rem_auto]">
               <span>
                 {c.competencyName} <span className="text-sm text-zinc-500">가중치 {c.weight}</span>
               </span>
-              <span className="font-semibold">{Number(c.score).toFixed(2)} / 5</span>
+              {/* 5점 만점에서 얼마나 찼는지. 숫자가 옆에 있으므로 화면 읽기에서는 숨긴다 */}
+              <span aria-hidden="true" className="col-span-2 row-start-2 h-1.5 rounded-full bg-zinc-200 sm:col-span-1 sm:row-start-1 sm:col-start-2 dark:bg-zinc-800">
+                <span className="block h-full rounded-full bg-navy" style={{ width: `${Math.max(0, Math.min(100, (Number(c.score) / 5) * 100))}%` }} />
+              </span>
+              <span className="font-semibold tabular-nums">{Number(c.score).toFixed(2)} / 5</span>
             </li>
           ))}
         </ul>
@@ -193,7 +197,7 @@ export function ReportBody({ report, feedbackOf = fullFeedback }: { report: Repo
         <h2 id="questions-title" className="text-lg font-semibold">
           질문별 피드백
         </h2>
-        <ol aria-label="질문별 피드백" className="flex flex-col gap-3">
+        <ol aria-label="질문별 피드백" className="flex flex-col divide-y divide-zinc-200 border-t border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
           {report.questions.map((q) => (
             <QuestionItem key={q.seq} q={q} feedback={feedbackOf(q.seq, q.feedback)} />
           ))}
@@ -207,12 +211,12 @@ export function ReportBody({ report, feedbackOf = fullFeedback }: { report: Repo
 
 function Highlights({ title, items }: { title: string; items: string[] }) {
   return (
-    <section aria-label={title} className="rounded-xl border border-zinc-200 p-4 dark:border-zinc-800">
+    <section aria-label={title} className="border-l-2 border-zinc-900 pl-4 dark:border-zinc-300">
       <h2 className="font-semibold">{title}</h2>
       {items.length === 0 ? (
         <p className="mt-2 text-sm text-zinc-500">없음</p>
       ) : (
-        <ul className="mt-2 list-disc pl-5 text-sm">
+        <ul className="interviewer mt-2 flex list-disc flex-col gap-1 pl-5">
           {items.map((t) => (
             <li key={t}>{t}</li>
           ))}
@@ -225,24 +229,24 @@ function Highlights({ title, items }: { title: string; items: string[] }) {
 /** [feedback]은 화면에 보일 피드백이다. 조각을 받는 중이면 앞부분이다 (REQ-RT-01) */
 function QuestionItem({ q, feedback }: { q: QuestionFeedback; feedback: ShownText }) {
   return (
-    <li className="flex flex-col gap-2 rounded-xl border border-zinc-200 p-4 dark:border-zinc-800">
+    <li className="flex flex-col gap-3 py-6">
       <p className="flex items-center justify-between gap-2 text-sm text-zinc-500">
         <span>
           질문 {q.seq}, {q.competencyName}
         </span>
         <span className="font-semibold text-zinc-900 dark:text-zinc-100">{q.score} / 5</span>
       </p>
-      <p className="font-medium">{q.question}</p>
+      <p className="interviewer text-lg">{q.question}</p>
       {q.skipped ? (
         <p className="text-sm text-zinc-500">건너뛴 질문</p>
       ) : (
         <p className="whitespace-pre-wrap text-sm text-zinc-700 dark:text-zinc-300">{q.answer}</p>
       )}
       {q.followUps.length > 0 && (
-        <ul aria-label={`질문 ${q.seq}의 꼬리 질문`} className="flex flex-col gap-1 border-l-2 border-zinc-200 pl-3 text-sm dark:border-zinc-700">
+        <ul aria-label={`질문 ${q.seq}의 꼬리 질문`} className="flex flex-col gap-3 border-l-2 border-zinc-200 pl-4 text-sm dark:border-zinc-700">
           {q.followUps.map((f, i) => (
             <li key={i}>
-              <p className="font-medium">{f.question}</p>
+              <p className="interviewer text-base">{f.question}</p>
               <p className="text-zinc-600 dark:text-zinc-400">{f.skipped ? "건너뜀" : f.answer}</p>
             </li>
           ))}
@@ -255,7 +259,7 @@ function QuestionItem({ q, feedback }: { q: QuestionFeedback; feedback: ShownTex
         {q.feedback && (
           <>
             <dt className="font-semibold">피드백</dt>
-            <dd aria-label="피드백" aria-busy={feedback.streaming}>
+            <dd aria-label="피드백" aria-busy={feedback.streaming} className="interviewer text-base">
               {feedback.text}
             </dd>
           </>
@@ -282,7 +286,7 @@ function fillerText(counts: Record<string, number>) {
 function SummarySection({ summary }: { summary: MetricsSummary }) {
   const missing = Object.entries(summary.starMissingCounts).filter(([, n]) => n > 0);
   return (
-    <section aria-label="답변 분석 지표" className="flex flex-col gap-2 rounded-xl border border-zinc-200 p-4 text-sm dark:border-zinc-800">
+    <section aria-label="답변 분석 지표" className="flex flex-col gap-2 border-t border-zinc-300 pt-5 dark:border-zinc-700 text-sm">
       <h2 className="text-lg font-semibold">답변 분석</h2>
       {summary.answerCount === 0 ? (
         <p className="text-zinc-500">{REPORT_MESSAGES.metricsEmpty}</p>

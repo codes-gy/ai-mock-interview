@@ -37,7 +37,7 @@ export function RecentInterviews() {
   }, []);
 
   return (
-    <section aria-labelledby="recent-interviews" className="flex flex-col gap-2 rounded-xl border border-zinc-200 p-4 dark:border-zinc-800">
+    <section aria-labelledby="recent-interviews" className="flex flex-col gap-2 border-t border-zinc-300 pt-5 dark:border-zinc-700">
       <h2 id="recent-interviews" className="text-lg font-semibold">
         최근 면접
       </h2>

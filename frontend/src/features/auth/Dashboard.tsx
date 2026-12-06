@@ -19,10 +19,10 @@ export function Dashboard() {
   return (
     <RequireAuth>
       {(me) => (
-        <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-4 py-16">
+        <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-10 px-4 py-16">
           {/* 이용권 잔액, 로그아웃, 화면 이동은 공통 머리말(AppHeader)에 있다 */}
           <h1 className="text-2xl font-bold">대시보드</h1>
-          <section aria-label="내 정보" className="rounded-xl border border-zinc-200 p-4 dark:border-zinc-800">
+          <section aria-label="내 정보" className="-mt-4">
             <p>
               <span className="font-semibold">{me.email}</span>
               {me.role === "ADMIN" && <span className="ml-2 text-sm text-zinc-500">운영자</span>}
@@ -33,7 +33,7 @@ export function Dashboard() {
               </p>
             )}
           </section>
-          <nav aria-label="시작하기" className="grid gap-3 sm:grid-cols-3">
+          <nav aria-label="시작하기" className="grid gap-6 sm:grid-cols-3">
             {START_STEPS.map((step, i) => (
               // 링크 이름은 제목만 두고 단계와 설명은 보조 설명으로 읽게 한다 (머리말 링크 이름과 겹치지 않게)
               <Link
@@ -41,7 +41,7 @@ export function Dashboard() {
                 href={step.href}
                 aria-labelledby={`${idBase}-step-${i}`}
                 aria-describedby={`${idBase}-step-${i}-order ${idBase}-step-${i}-desc`}
-                className="flex flex-col gap-1 rounded-xl border border-zinc-200 p-4 hover:border-zinc-400 dark:border-zinc-800 dark:hover:border-zinc-600"
+                className="group flex flex-col gap-1 border-t-2 border-zinc-300 pt-3 hover:border-zinc-900 dark:border-zinc-700 dark:hover:border-zinc-300"
               >
                 <span id={`${idBase}-step-${i}-order`} className="text-xs text-zinc-500">
                   {i + 1}단계

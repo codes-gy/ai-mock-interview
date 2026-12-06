@@ -42,7 +42,7 @@ export function ServerStatus() {
     <section
       aria-label="서버 상태"
       aria-live="polite"
-      className="rounded-xl border border-zinc-200 p-4 text-sm dark:border-zinc-800"
+      className="text-sm text-zinc-600 dark:text-zinc-400"
     >
       {state.kind === "loading" && <p>서버 상태를 확인하고 있습니다…</p>}
       {state.kind === "ok" && (

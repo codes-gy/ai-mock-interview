@@ -51,7 +51,7 @@ export function AppHeader() {
     <HeaderFrame>
       <Link
         href={state.kind === "user" ? "/dashboard" : "/"}
-        className="font-bold"
+        className="font-serif text-lg font-bold tracking-tight"
       >
         AI 모의면접
       </Link>
@@ -113,7 +113,7 @@ export function AppHeader() {
 
 function HeaderFrame({ children }: { children: React.ReactNode }) {
   return (
-    <header className="border-b border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-950">
+    <header className="border-b border-zinc-200 bg-paper dark:border-zinc-800">
       <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
         {children}
       </div>
@@ -125,7 +125,7 @@ function HeaderFrame({ children }: { children: React.ReactNode }) {
 export function AppHeaderShell() {
   return (
     <HeaderFrame>
-      <span className="font-bold">AI 모의면접</span>
+      <span className="font-serif text-lg font-bold tracking-tight">AI 모의면접</span>
     </HeaderFrame>
   );
 }

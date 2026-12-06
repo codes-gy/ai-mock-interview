@@ -139,9 +139,9 @@ function DetailContent({ id }: { id: number }) {
           <h2 id="experiences-title" className="text-lg font-semibold">
             추출한 경험 {resume.experiences.length}개
           </h2>
-          <ul aria-label="추출한 경험" className="flex flex-col gap-2">
+          <ul aria-label="추출한 경험" className="flex flex-col divide-y divide-zinc-200 border-y border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
             {resume.experiences.map((e) => (
-              <li key={e.id} className="rounded-xl border border-zinc-200 p-4 dark:border-zinc-800">
+              <li key={e.id} className="py-4">
                 <p className="font-semibold">{e.title}</p>
                 <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">{e.description}</p>
               </li>
@@ -218,7 +218,7 @@ function GapSection({ resumeId, version, onPendingChange }: { resumeId: number; 
   }
 
   return (
-    <section aria-labelledby="gap-title" className="flex flex-col gap-3 rounded-xl border border-zinc-200 p-4 dark:border-zinc-800">
+    <section aria-labelledby="gap-title" className="flex flex-col gap-3 border-t border-zinc-300 pt-5 dark:border-zinc-700">
       <h2 id="gap-title" className="text-lg font-semibold">
         부족 역량
       </h2>

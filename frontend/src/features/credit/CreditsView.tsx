@@ -118,7 +118,7 @@ function CreditLedgerPanel() {
   const { balance, entries } = state.ledger;
   return (
     <>
-      <section aria-label="이용권 잔액" className="rounded-xl border border-zinc-200 p-4 dark:border-zinc-800">
+      <section aria-label="이용권 잔액" className="border-t border-zinc-300 pt-5 dark:border-zinc-700">
         <p className="text-sm text-zinc-500">남은 이용권</p>
         <p className="text-3xl font-bold">{balance}개</p>
       </section>
@@ -200,7 +200,7 @@ function PurchasePanel({ onCharged }: { onCharged: () => Promise<void> }) {
 
   const paying = state.kind === "paying";
   return (
-    <section aria-label="이용권 충전" className="flex flex-col gap-3 rounded-xl border border-zinc-200 p-4 dark:border-zinc-800">
+    <section aria-label="이용권 충전" className="flex flex-col gap-3 border-t border-zinc-300 pt-5 dark:border-zinc-700">
       <h2 className="font-semibold">이용권 충전</h2>
       <div role="radiogroup" aria-label="충전 묶음" className="flex gap-2">
         {PURCHASE_BUNDLES.map((size) => (

@@ -58,12 +58,12 @@ function ListContent() {
         </section>
       )}
       {state.kind === "ok" && state.items.length > 0 && (
-        <ul aria-label="이력서 목록" className="flex flex-col gap-3">
+        <ul aria-label="이력서 목록" className="flex flex-col divide-y divide-zinc-200 border-y border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
           {state.items.map((item) => (
             <li key={item.id}>
               <Link
                 href={`/resumes/${item.id}`}
-                className="flex flex-col gap-2 rounded-xl border border-zinc-200 p-4 hover:border-zinc-400 dark:border-zinc-800"
+                className="-mx-3 flex flex-col gap-2 rounded-lg px-3 py-4 hover:bg-zinc-100 dark:hover:bg-zinc-900"
               >
                 <span className="font-semibold">{item.title}</span>
                 <span className="flex flex-wrap items-center gap-2 text-sm text-zinc-500">

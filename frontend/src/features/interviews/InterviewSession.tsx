@@ -75,14 +75,14 @@ function SessionContent({ id }: { id: number }) {
         <Link href="/dashboard" className="text-sm text-zinc-500 underline">
           대시보드
         </Link>
-        <h1 className="text-2xl font-bold">모의 면접</h1>
+        <h1 className="text-sm font-semibold text-zinc-600 dark:text-zinc-400">모의 면접</h1>
       </header>
 
       <section role="status" aria-live="polite" aria-label="면접 상태">
         {interview.step === "GENERATING_QUESTIONS" && <Notice tone="info">{SESSION_MESSAGES.generatingQuestions}</Notice>}
         {interview.step === "GENERATING_FOLLOW_UP" && <Notice tone="info">{SESSION_MESSAGES.generatingFollowUp}</Notice>}
         {interview.step !== "ANSWERING" && questionStream.streaming && (
-          <p aria-label="받고 있는 질문" className="text-lg font-semibold">
+          <p aria-label="받고 있는 질문" className="interviewer text-2xl sm:text-[1.7rem]">
             {questionStream.streaming.text}
           </p>
         )}
@@ -115,7 +115,7 @@ function SessionContent({ id }: { id: number }) {
       {interview.status === "IN_PROGRESS" && <AbandonButton id={id} onDone={setInterview} />}
 
       {interview.jobPosting && (
-        <details className="rounded-xl border border-zinc-200 p-4 dark:border-zinc-800">
+        <details className="rounded-lg bg-zinc-50 p-4 dark:bg-zinc-900">
           <summary className="cursor-pointer text-sm font-medium">
             면접 공고 보기{interview.jobPosting.deleted ? " (목록에서 삭제한 공고)" : ""}
           </summary>
@@ -186,6 +186,9 @@ function useCountdown(initialMillis: number) {
   return remaining;
 }
 
+/** 이보다 적게 남으면 막대와 숫자를 경고색으로 바꾼다 */
+const LOW_TIME_MILLIS = 30_000;
+
 function formatSeconds(millis: number) {
   const total = Math.ceil(millis / 1000);
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
@@ -246,22 +249,28 @@ function QuestionCard({
   }
 
   const length = countChars(text);
+  const limitMillis = question.timeLimitSeconds * 1000;
+  const left = limitMillis > 0 ? Math.max(0, Math.min(1, remaining / limitMillis)) : 0;
   return (
-    <section aria-labelledby={ids.title} className="flex flex-col gap-4">
+    <section aria-labelledby={ids.title} className="flex flex-col gap-5">
+      {/* 남은 시간 막대. 숫자는 아래 "남은 시간"이 읽어 주므로 화면 읽기에서는 숨긴다 */}
+      <div className="time-bar" data-low={remaining <= LOW_TIME_MILLIS} aria-hidden="true">
+        <span style={{ width: `${left * 100}%` }} />
+      </div>
       <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-zinc-500">
         <p>
           질문 {question.seq} / {questionCount}
-          {question.followUpIndex > 0 && <span className="ml-2 rounded bg-zinc-100 px-2 py-0.5 dark:bg-zinc-800">꼬리 질문 {question.followUpIndex}</span>}
+          {question.followUpIndex > 0 && <span className="ml-2 rounded-full border border-zinc-300 px-2 py-0.5 dark:border-zinc-700">꼬리 질문 {question.followUpIndex}</span>}
           {question.followUpIndex === 0 && SOURCE_LABEL[question.source] && (
-            <span className="ml-2 rounded bg-sky-100 px-2 py-0.5 text-sky-800 dark:bg-sky-950 dark:text-sky-300">{SOURCE_LABEL[question.source]}</span>
+            <span className="ml-2 rounded-full bg-emerald-50 px-2 py-0.5 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">{SOURCE_LABEL[question.source]}</span>
           )}
           <span className="ml-2">{question.competencyName}</span>
         </p>
-        <p aria-label="남은 시간" className={timeOver ? "font-semibold text-red-600" : "font-mono"}>
+        <p aria-label="남은 시간" className={timeOver ? "font-semibold text-red-600" : remaining <= LOW_TIME_MILLIS ? "font-semibold text-signal" : "tabular-nums"}>
           남은 시간 {formatSeconds(remaining)}
         </p>
       </div>
-      <h2 id={ids.title} aria-busy={display.streaming} className="text-lg font-semibold">
+      <h2 id={ids.title} aria-busy={display.streaming} className="interviewer text-2xl text-ink sm:text-[1.7rem]">
         {display.text}
       </h2>
       {timeOver && (
@@ -282,7 +291,7 @@ function QuestionCard({
           onChange={(e) => setText(e.target.value)}
           aria-invalid={length > ANSWER_MAX_LENGTH ? true : undefined}
           aria-describedby={ids.count}
-          className="rounded-lg border border-zinc-300 p-3 dark:border-zinc-700 dark:bg-zinc-900"
+          className="rounded-lg border border-zinc-300 bg-white p-4 leading-relaxed dark:border-zinc-700 dark:bg-zinc-950"
         />
         <p id={ids.count} className={`text-right text-sm ${length > ANSWER_MAX_LENGTH ? "text-red-600" : "text-zinc-500"}`}>
           {length.toLocaleString("ko-KR")} / {ANSWER_MAX_LENGTH.toLocaleString("ko-KR")}자
