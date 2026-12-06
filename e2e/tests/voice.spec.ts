@@ -63,14 +63,12 @@ test.describe("음성 면접", () => {
     await page.addInitScript(() => {
       navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException("Permission denied", "NotAllowedError"));
     });
+    test.setTimeout(90_000);
     await startInterview(page, "voice-denied");
 
-    // 질문 읽어 주기를 끄면 읽기를 건너뛰고 바로 듣기를 시작한다. 버튼을 누르지 않아도 마이크를 요청한다
-    const readAloud = page.getByRole("checkbox", { name: "질문 읽어 주기" });
-    await expect(readAloud).toBeChecked();
-    await readAloud.uncheck();
-
-    await expect(page.getByText(DENIED, { exact: false })).toBeVisible();
+    // 아무 버튼도 누르지 않는다. 질문을 다 읽으면 자동으로 마이크를 요청하고, 거부되면 글 입력으로 바뀐다.
+    // 읽기가 끝나는 시점은 브라우저마다 달라서(리눅스 헤드리스는 바로, 윈도우는 정해 둔 시간 뒤) 중간 상태는 확인하지 않는다
+    await expect(page.getByText(DENIED, { exact: false })).toBeVisible({ timeout: 60_000 });
     await expect(page.getByRole("button", { name: "음성으로 답하기" })).toHaveCount(0);
     await expect(page.getByLabel("답변", { exact: true })).toBeFocused();
     await answerByText(page);
@@ -81,9 +79,9 @@ test.describe("음성 면접", () => {
     await context.grantPermissions(["microphone"]);
     await startInterview(page, "voice-granted");
 
-    // 질문 읽어 주기는 기본으로 켜져 있고, 다 읽으면(헤드리스 브라우저는 끝 알림이 없어 정해 둔 시간이 지나면) 자동으로 듣기 시작한다
+    // 질문 읽어 주기는 기본으로 켜져 있고, 다 읽으면 버튼을 누르지 않아도 자동으로 듣기 시작한다.
+    // 읽기와 듣기가 끝나는 시점은 브라우저마다 달라서 중간 상태(듣는 중)는 확인하지 않는다
     await expect(page.getByRole("checkbox", { name: "질문 읽어 주기" })).toBeChecked();
-    await expect(page.getByRole("button", { name: "글로 답하기" })).toBeVisible();
 
     // 가짜 마이크 소리(삐 소리)는 말이 아니고, Playwright의 Chromium에는 음성 인식 서비스가 없어 인식은 결과 없이 실패한다.
     // 실패하면 텍스트 입력으로 바뀌고 안내와 다시 시도 버튼이 나온다

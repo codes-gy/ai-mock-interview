@@ -27,7 +27,9 @@ async function fillAnswerByText(page: Page, text: string) {
   const box = page.getByLabel("답변", { exact: true });
   const chooseText = page.getByRole("button", { name: "글로 답하기" });
   await expect(box.or(chooseText).first()).toBeVisible();
-  if (await chooseText.isVisible()) await chooseText.click();
+  // 버튼을 누르기 직전에 브라우저가 음성을 쓸 수 없다고 판단해 스스로 글 입력으로 바꾸면 버튼이 사라진다. 그때는 그대로 입력한다
+  if (await chooseText.isVisible()) await chooseText.click({ timeout: 2_000 }).catch(() => undefined);
+  await expect(box).toBeVisible();
   await box.fill(text);
 }
 
