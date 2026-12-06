@@ -126,6 +126,7 @@ test('[S1] 가입부터 리포트 확인까지', ...)
 | 백엔드 변이 | `cd backend && ./gradlew pitest` (domain 패키지, 단위 테스트만, 약 2분 30초). 결과: `backend/build/reports/pitest/index.html`. Windows에서 경로에 한글이 있으면 동작하지 않으므로(11장) 영문 경로의 작업 폴더에서 실행한다: `git worktree add C:/work/pit HEAD`. CI에서는 수동 워크플로 `gh workflow run mutation.yml` |
 | 부하 | `KEEP_UP=1 scripts/e2e.sh`로 서버를 띄운 뒤 `scripts/load.sh http://localhost:<백엔드 포트>` (k6가 없으면 Docker 이미지 `grafana/k6`로 실행). `VUS`, `PARALLEL`, `P95_MS`로 조절 |
 | 요구사항-테스트 대응표 | `python scripts/traceability.py` (결과: `docs/08-traceability.md`), 최신인지 확인만: `--check` |
+| 화면 글꼴 다시 만들기 | `python scripts/fonts/subset_pretendard.py` (fonttools, brotli 필요. 화면에 새 한글을 많이 넣었을 때만) |
 
 ## 9. CI와 병합 차단
 
