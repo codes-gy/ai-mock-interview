@@ -1,7 +1,7 @@
 "use client";
 
 import { BackLink } from "@/features/layout/BackLink";
-import { FileText, Volume2 } from "lucide-react";
+import { FileText, Keyboard, Mic, Square, Volume2 } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { type FormEvent, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
@@ -10,8 +10,8 @@ import { toUserMessage } from "@/lib/errors";
 import { abandonInterview, ANSWER_MAX_LENGTH, countChars, type CurrentQuestion, type InterviewView, submitAnswer } from "./api";
 import { useInterview } from "./useInterview";
 import { useQuestionStream } from "./useQuestionStream";
-import { useReadAloud, useVoiceAnswer, VOICE_MESSAGES } from "./voice/voice";
-import { badgeClass, buttonClass } from "@/lib/ui";
+import { useQuestionReading, useReadAloudSetting, useVoiceAnswer, VOICE_MESSAGES } from "./voice/voice";
+import { badgeClass, buttonClass, cx } from "@/lib/ui";
 
 /** 질문 출처 표시 (REQ-RES-04). 공고 기반(JD)은 따로 표시하지 않는다 */
 const SOURCE_LABEL: Record<string, string | undefined> = { RESUME: "이력서 경험", GAP: "부족 역량" };
@@ -54,8 +54,9 @@ function SessionContent({ id }: { id: number }) {
   const live = state.kind === "ok" && state.interview.status === "IN_PROGRESS";
   const shownId = state.kind === "ok" ? (state.interview.currentQuestion?.id ?? null) : null;
   const questionStream = useQuestionStream(id, live, shownId);
-  const answering = state.kind === "ok" && state.interview.step === "ANSWERING" ? state.interview.currentQuestion : null;
-  const readAloud = useReadAloud(answering?.id ?? null, answering?.text ?? null);
+  const readAloud = useReadAloudSetting();
+  // 마이크 권한이 거부되면 다음 질문에서도 듣기를 시도하지 않는다 (REQ-VOI-02)
+  const [micDenied, setMicDenied] = useState(false);
 
   if (state.kind === "loading") return <p className="p-8 text-muted">면접을 불러오고 있습니다…</p>;
   if (state.kind === "error") {
@@ -92,19 +93,6 @@ function SessionContent({ id }: { id: number }) {
         {interview.step === "ENDED" && <Ended interview={interview} />}
       </section>
 
-      {interview.step === "ANSWERING" && interview.currentQuestion && readAloud.supported && (
-        <div className="flex flex-wrap items-center gap-2 text-sm">
-          <label className="flex cursor-pointer items-center gap-2 rounded-full bg-white px-3.5 py-2 font-medium shadow-sm dark:bg-zinc-900">
-            <input type="checkbox" checked={readAloud.on} onChange={(e) => readAloud.toggle(e.target.checked)} className="accent-primary" />
-            질문 읽어 주기
-          </label>
-          <button type="button" onClick={readAloud.replay} className="flex items-center gap-1.5 rounded-full bg-white px-3.5 py-2 font-medium shadow-sm hover:bg-zinc-50 dark:bg-zinc-900">
-            <Volume2 aria-hidden="true" className="size-4 text-primary-700" />
-            질문 다시 듣기
-          </button>
-        </div>
-      )}
-
       {interview.step === "ANSWERING" && interview.currentQuestion && (
         <QuestionCard
           key={interview.currentQuestion.id}
@@ -113,6 +101,9 @@ function SessionContent({ id }: { id: number }) {
           questionCount={interview.questionCount}
           onAccepted={setInterview}
           display={questionStream.display(interview.currentQuestion.id, interview.currentQuestion.text)}
+          readAloud={readAloud}
+          micDenied={micDenied}
+          onMicDenied={() => setMicDenied(true)}
         />
       )}
 
@@ -205,6 +196,9 @@ function QuestionCard({
   questionCount,
   onAccepted,
   display,
+  readAloud,
+  micDenied,
+  onMicDenied,
 }: {
   interviewId: number;
   question: CurrentQuestion;
@@ -212,6 +206,9 @@ function QuestionCard({
   onAccepted: (interview: InterviewView) => void;
   /** 화면에 보일 질문 텍스트. 조각을 받는 중이면 앞부분이다 (REQ-RT-01) */
   display: { text: string; streaming: boolean };
+  readAloud: ReturnType<typeof useReadAloudSetting>;
+  micDenied: boolean;
+  onMicDenied: () => void;
 }) {
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -219,10 +216,29 @@ function QuestionCard({
   const answerRef = useRef<HTMLTextAreaElement>(null);
   // 말한 내용은 답변 칸에 덧붙이고, 사용자가 확인하고 고친 뒤 제출한다 (REQ-VOI-01)
   const voice = useVoiceAnswer((spoken) => setText((prev) => (prev.trim() ? `${prev.trimEnd()} ${spoken}` : spoken)));
-  // 음성 답변을 쓸 수 없게 되면 텍스트 입력으로 바로 옮긴다 (REQ-VOI-02)
+  // 기본은 말로 답한다. 음성을 쓸 수 없거나 사용자가 고르면 글로 답한다 (REQ-VOI-01, 02)
+  const voicePossible = voice.available && !micDenied;
+  const [choseText, setChoseText] = useState(false);
+  const textMode = !voicePossible || choseText || voice.failure === "failed";
+  const startListening = useRef(voice.start);
   useEffect(() => {
-    if (voice.failure === "denied" || voice.failure === "failed") answerRef.current?.focus();
-  }, [voice.failure]);
+    startListening.current = voice.start;
+  });
+  const textModeRef = useRef(textMode);
+  useEffect(() => {
+    textModeRef.current = textMode;
+  });
+  // 질문을 글과 함께 읽고, 다 읽으면 바로 듣기 시작한다 (REQ-VOI-03, REQ-VOI-01)
+  const reading = useQuestionReading(question.text, readAloud.on, () => {
+    if (!textModeRef.current) startListening.current();
+  });
+  useEffect(() => {
+    if (voice.failure === "denied") onMicDenied();
+  }, [voice.failure, onMicDenied]);
+  // 글로 답하게 되면 입력 칸으로 바로 옮긴다 (REQ-VOI-02)
+  useEffect(() => {
+    if (textMode) answerRef.current?.focus();
+  }, [textMode]);
   // 이 질문의 제출 키. 실패 후 다시 보내도 같은 키를 써서 서버가 한 번만 처리하게 한다 (REQ-ITV-05)
   const key = useRef<string>(crypto.randomUUID());
   const remaining = useCountdown(question.remainingMillis);
@@ -296,46 +312,99 @@ function QuestionCard({
         )}
       </div>
 
-      <form onSubmit={onSubmit} className="card flex flex-col gap-3 p-6 sm:p-8">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <label htmlFor={ids.answer} className="text-lg font-bold">
-            답변
-          </label>
+      <form onSubmit={onSubmit} className="card flex flex-col gap-4 p-6 sm:p-8">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h3 className="text-lg font-bold">답변</h3>
+          {readAloud.supported && (
+            <div className="flex flex-wrap items-center gap-2 text-sm">
+              <label className="flex cursor-pointer items-center gap-2 rounded-full bg-zinc-100 px-3 py-1.5 font-medium dark:bg-zinc-800">
+                <input
+                  type="checkbox"
+                  checked={readAloud.on}
+                  onChange={(e) => {
+                    readAloud.toggle(e.target.checked);
+                    if (!e.target.checked) reading.skip();
+                  }}
+                  className="accent-primary"
+                />
+                질문 읽어 주기
+              </label>
+              <button
+                type="button"
+                onClick={() => {
+                  voice.stop();
+                  reading.replay();
+                }}
+                className="flex items-center gap-1.5 rounded-full bg-zinc-100 px-3 py-1.5 font-medium hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-700"
+              >
+                <Volume2 aria-hidden="true" className="size-4 text-primary-700 dark:text-primary-300" />
+                질문 다시 듣기
+              </button>
+            </div>
+          )}
         </div>
-        <VoicePanel voice={voice} disabled={pending} />
-        <textarea
-          ref={answerRef}
-          id={ids.answer}
-          rows={9}
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          aria-invalid={length > ANSWER_MAX_LENGTH ? true : undefined}
-          aria-describedby={ids.count}
-          placeholder="상황, 맡은 일, 한 일, 결과 순서로 써 보세요."
-          className="rounded-xl border border-zinc-200 bg-zinc-50 p-4 leading-relaxed placeholder:text-zinc-400 focus:border-primary focus:bg-white focus:outline-none dark:border-zinc-700 dark:bg-zinc-900"
-        />
-        <p id={ids.count} className={`text-right text-sm tabular-nums ${length > ANSWER_MAX_LENGTH ? "text-red-600" : "text-muted"}`}>
-          {length.toLocaleString("ko-KR")} / {ANSWER_MAX_LENGTH.toLocaleString("ko-KR")}자
-        </p>
+        {!textMode && (
+          <VoiceStage
+            reading={reading.reading}
+            listening={voice.listening}
+            interim={voice.interim}
+            hasText={text.trim() !== ""}
+            disabled={pending}
+            onStop={voice.stop}
+            onRestart={voice.start}
+            onChooseText={() => {
+              voice.stop();
+              reading.skip();
+              setChoseText(true);
+            }}
+          />
+        )}
+        {textMode && (
+          <VoiceFallback
+            failure={micDenied ? "denied" : voice.failure}
+            canUseVoice={voicePossible}
+            disabled={pending}
+            onUseVoice={() => {
+              setChoseText(false);
+              voice.start();
+            }}
+          />
+        )}
+        {voicePossible && <p className="text-xs text-muted">{VOICE_MESSAGES.privacy}</p>}
+        {/* 글 입력 칸은 글로 답할 때, 또는 말로 답한 내용이 생겼을 때만 보인다(받아 적는 동안에도 쌓이는 것을 보여 준다) */}
+        {(textMode || text.trim() !== "") && (
+          <>
+            <label htmlFor={ids.answer} className="sr-only">
+              답변
+            </label>
+            <textarea
+              ref={answerRef}
+              id={ids.answer}
+              rows={textMode ? 9 : 6}
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              aria-invalid={length > ANSWER_MAX_LENGTH ? true : undefined}
+              aria-describedby={ids.count}
+              placeholder="상황, 맡은 일, 한 일, 결과 순서로 써 보세요."
+              className="rounded-xl border border-zinc-200 bg-zinc-50 p-4 leading-relaxed focus:border-primary focus:bg-white focus:outline-none dark:border-zinc-700 dark:bg-zinc-900"
+            />
+            <p id={ids.count} className={`text-right text-sm tabular-nums ${length > ANSWER_MAX_LENGTH ? "text-red-600" : "text-muted"}`}>
+              {length.toLocaleString("ko-KR")} / {ANSWER_MAX_LENGTH.toLocaleString("ko-KR")}자
+            </p>
+          </>
+        )}
         {error && (
           <p role="alert" className="text-sm text-red-600">
             {error}
           </p>
         )}
         <div className="flex gap-3">
-          <button
-            type="submit"
-            disabled={pending}
-            className={buttonClass("primary", "md", "flex-1 sm:flex-none sm:px-10")}
-          >
-            {pending ? "제출하는 중…" : "답변 제출"}
-          </button>
-          <button
-            type="button"
-            disabled={pending}
-            onClick={() => void send("")}
-            className="rounded-xl bg-zinc-100 px-5 py-3.5 font-semibold text-zinc-700 hover:bg-zinc-200 disabled:opacity-60 dark:bg-zinc-800 dark:text-zinc-300"
-          >
+          {(textMode || (!voice.listening && text.trim() !== "")) && (
+            <button type="submit" disabled={pending} className={buttonClass("primary", "md", "flex-1 sm:flex-none sm:px-10")}>
+              {pending ? "제출하는 중…" : "답변 제출"}
+            </button>
+          )}
+          <button type="button" disabled={pending} onClick={() => void send("")} className={buttonClass("secondary", "md")}>
             건너뛰기
           </button>
         </div>
@@ -369,43 +438,98 @@ function TimerRing({ left, low, children }: { left: number; low: boolean; childr
   );
 }
 
-/** 음성 답변 버튼과 안내 (REQ-VOI-01, 02) */
-function VoicePanel({ voice, disabled }: { voice: ReturnType<typeof useVoiceAnswer>; disabled: boolean }) {
+/**
+ * 말로 답하는 단계 (REQ-VOI-01). 질문 읽기, 듣기, 받아 적은 내용 확인 순서로 바뀐다.
+ * 어느 단계에서든 글로 답하기로 바꿀 수 있다 (REQ-VOI-02).
+ */
+function VoiceStage({
+  reading,
+  listening,
+  interim,
+  hasText,
+  disabled,
+  onStop,
+  onRestart,
+  onChooseText,
+}: {
+  reading: boolean;
+  listening: boolean;
+  interim: string;
+  hasText: boolean;
+  disabled: boolean;
+  onStop: () => void;
+  onRestart: () => void;
+  onChooseText: () => void;
+}) {
+  const message = reading ? VOICE_MESSAGES.waiting : listening ? VOICE_MESSAGES.listening : hasText ? VOICE_MESSAGES.ready : null;
+  return (
+    <div className="flex flex-col items-center gap-4 rounded-2xl bg-zinc-50 px-5 py-7 text-center dark:bg-zinc-800/60">
+      <span
+        aria-hidden="true"
+        className={cx(
+          "grid size-16 place-items-center rounded-full",
+          listening ? "bg-red-600 text-white motion-safe:animate-pulse" : reading ? "bg-primary-soft text-primary-700 dark:bg-primary-950 dark:text-primary-300" : "bg-primary text-white",
+        )}
+      >
+        {reading ? <Volume2 className="size-7" /> : <Mic className="size-7" />}
+      </span>
+      {message && (
+        <p role="status" className="max-w-md text-sm font-medium text-zinc-700 dark:text-zinc-300">
+          {message}
+        </p>
+      )}
+      {listening && interim && (
+        <p aria-label="인식 중인 말" className="max-w-md text-sm text-muted italic">
+          {interim}
+        </p>
+      )}
+      <div className="flex flex-wrap justify-center gap-2">
+        {listening && (
+          <button type="button" onClick={onStop} className={buttonClass("danger", "sm")}>
+            <Square aria-hidden="true" className="size-3.5 fill-current" />
+            말하기 끝
+          </button>
+        )}
+        {!listening && !reading && (
+          <button type="button" onClick={onRestart} disabled={disabled} className={buttonClass("primary", "sm")}>
+            <Mic aria-hidden="true" className="size-4" />
+            {hasText ? "다시 말하기" : "말하기 시작"}
+          </button>
+        )}
+        <button type="button" onClick={onChooseText} disabled={disabled} className={buttonClass("secondary", "sm")}>
+          <Keyboard aria-hidden="true" className="size-4" />
+          글로 답하기
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** 글로 답하는 이유와 음성으로 돌아가는 버튼 (REQ-VOI-02) */
+function VoiceFallback({
+  failure,
+  canUseVoice,
+  disabled,
+  onUseVoice,
+}: {
+  failure: "denied" | "unsupported" | "failed" | null;
+  canUseVoice: boolean;
+  disabled: boolean;
+  onUseVoice: () => void;
+}) {
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-center gap-2">
-        {voice.available && !voice.listening && (
-          <button
-            type="button"
-            onClick={voice.start}
-            disabled={disabled}
-            className={buttonClass("secondary", "sm")}
-          >
-            {voice.failure === "failed" ? "음성으로 다시 시도" : "음성으로 답하기"}
-          </button>
-        )}
-        {voice.listening && (
-          <button type="button" onClick={voice.stop} className={buttonClass("danger", "sm")}>
-            멈추기
-          </button>
-        )}
-      </div>
-      {voice.available && <p className="text-xs text-muted">{VOICE_MESSAGES.privacy}</p>}
-      {voice.listening && (
-        <p role="status" className="text-sm text-muted">
-          {VOICE_MESSAGES.listening}
+      {failure === "unsupported" && <p className="text-sm text-muted">{VOICE_MESSAGES.unsupported}</p>}
+      {(failure === "denied" || failure === "failed") && (
+        <p role="alert" className="rounded-xl bg-caution-soft px-4 py-3 text-sm text-caution dark:bg-zinc-800 dark:text-amber-300">
+          {VOICE_MESSAGES[failure]}
         </p>
       )}
-      {voice.listening && voice.interim && (
-        <p aria-label="인식 중인 말" className="text-sm italic text-muted">
-          {voice.interim}
-        </p>
-      )}
-      {voice.failure === "unsupported" && <p className="text-sm text-muted">{VOICE_MESSAGES.unsupported}</p>}
-      {(voice.failure === "denied" || voice.failure === "failed") && (
-        <p role="alert" className="text-sm text-amber-800 dark:text-amber-300">
-          {VOICE_MESSAGES[voice.failure]}
-        </p>
+      {canUseVoice && (
+        <button type="button" onClick={onUseVoice} disabled={disabled} className={buttonClass("secondary", "sm", "self-start")}>
+          <Mic aria-hidden="true" className="size-4" />
+          {failure === "failed" ? "음성으로 다시 시도" : "음성으로 답하기"}
+        </button>
       )}
     </div>
   );

@@ -290,8 +290,8 @@ PDF 추출 라이브러리로 PDFBox 3.0.8을 고른 이유: 순수 자바라 �
 | 구성 요소 | 위치 | 역할 |
 |-----------|------|------|
 | `SpeechEngine` | `frontend/src/features/interviews/voice/speech.ts` | 음성 인식(Web Speech API, `ko-KR`)과 음성 합성을 감춘 인터페이스. 실제 구현은 마이크 권한(`getUserMedia`)을 먼저 확인한 뒤 인식을 시작한다. 테스트는 `SpeechEngineContext`로 가짜 구현을 넣는다 |
-| `useVoiceAnswer` | `voice/voice.tsx` | 확정된 인식 결과를 답변 칸에 덧붙인다. 사용자가 고친 뒤 제출한다 (REQ-VOI-01). 권한 거부(`denied`), 미지원(`unsupported`), 인식 실패(`failed`)면 텍스트 입력으로 바꾸고 이유를 알린다 (REQ-VOI-02). 실패는 다시 시도할 수 있고, 거부와 미지원은 음성 버튼을 숨긴다 |
-| `useReadAloud` | `voice/voice.tsx` | 질문이 바뀔 때 음성 합성으로 읽는다 (REQ-VOI-03). 기본은 꺼짐, 설정은 `localStorage`(`mockinterview.voice.readAloud`, 읽기와 쓰기 모두 try/catch)에 기억한다. 음성 답변을 시작하면 읽던 것을 멈춘다 |
+| `useVoiceAnswer` | `voice/voice.tsx` | 확정된 인식 결과를 답변 칸에 덧붙인다. 사용자가 고친 뒤 제출한다 (REQ-VOI-01). 면접 화면의 기본 답변 방식이고, 글 입력 칸은 글로 답할 때와 받아 적은 내용이 생겼을 때만 보인다. 권한 거부(`denied`), 미지원(`unsupported`), 인식 실패(`failed`)면 텍스트 입력으로 바꾸고 이유를 알린다 (REQ-VOI-02). 실패는 다시 시도할 수 있고, 거부와 미지원은 음성 버튼을 숨긴다 |
+| `useReadAloudSetting`, `useQuestionReading` | `voice/voice.tsx` | 질문이 나오면 글과 함께 음성 합성으로 읽고, 다 읽으면 음성 답변 듣기를 자동으로 시작한다 (REQ-VOI-03, 01). 기본은 켜짐, 끈 설정은 `localStorage`(`mockinterview.voice.readAloud`, 읽기와 쓰기 모두 try/catch)에 기억한다. 음성 합성이 없거나 끝 알림이 오지 않으면(질문 길이에 비례한 시간이 지나면) 끝난 것으로 본다 |
 
 - 음성 인식을 쓸 수 있을 때 "브라우저에 따라 말한 소리가 브라우저 회사의 서버로 전송될 수 있다"는 안내를 버튼 옆에 보인다(Chrome의 Web Speech API는 음성을 Google 서버에서 인식한다)
 - 읽어 주기를 기본으로 끈 이유: 브라우저는 사용자 동작 없이 소리를 내는 것을 막을 수 있고, 처음 들어온 사용자에게 갑자기 소리가 나지 않게 한다

@@ -29,7 +29,8 @@ export interface SpeechEngine {
   /** 마이크 권한을 확인한 뒤 인식을 시작한다 */
   listen: (handlers: ListenHandlers) => Listening;
   readonly synthesisSupported: boolean;
-  speak: (text: string) => void;
+  /** 읽기가 끝나면(중간에 끊겨도) [onEnd]를 부른다. 음성 합성이 없으면 바로 부른다 */
+  speak: (text: string, onEnd?: () => void) => void;
   cancelSpeech: () => void;
 }
 
@@ -133,11 +134,24 @@ export function browserSpeechEngine(): SpeechEngine {
       };
     },
     synthesisSupported: synthesis !== undefined,
-    speak(text) {
-      if (!synthesis) return;
+    speak(text, onEnd) {
+      if (!synthesis) {
+        if (onEnd) queueMicrotask(onEnd);
+        return;
+      }
       synthesis.cancel();
       const utterance = new SpeechSynthesisUtterance(text);
       utterance.lang = "ko-KR";
+      if (onEnd) {
+        let called = false;
+        const done = () => {
+          if (called) return;
+          called = true;
+          onEnd();
+        };
+        utterance.onend = done;
+        utterance.onerror = done;
+      }
       synthesis.speak(utterance);
     },
     cancelSpeech() {
