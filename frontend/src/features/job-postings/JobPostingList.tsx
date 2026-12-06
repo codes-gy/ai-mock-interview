@@ -1,6 +1,7 @@
 "use client";
 
-import { ChevronRight, FileText } from "lucide-react";
+import { ChevronRight, FileText, Plus } from "lucide-react";
+import { Page, PageHeader } from "@/features/layout/Page";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { RequireAuth } from "@/features/auth/RequireAuth";
@@ -30,16 +31,17 @@ function ListContent() {
   }, []);
 
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-5 py-10">
-      <header className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-2xl font-bold">채용 공고</h1>
-        <Link
-          href="/job-postings/new"
-          className={buttonClass("primary", "sm")}
-        >
-          공고 등록
-        </Link>
-      </header>
+    <Page>
+      <PageHeader
+        title="채용 공고"
+        description="지원할 공고의 주소를 넣으면 면접에서 확인할 역량과 중요도를 뽑습니다."
+        actions={
+          <Link href="/job-postings/new" className={buttonClass("primary", "md")}>
+            <Plus aria-hidden="true" className="size-4" />
+            공고 등록
+          </Link>
+        }
+      />
       {state.kind === "loading" && <p className="text-muted">공고를 불러오고 있습니다…</p>}
       {state.kind === "error" && (
         <p role="alert" className="text-red-600">
@@ -47,7 +49,7 @@ function ListContent() {
         </p>
       )}
       {state.kind === "ok" && state.items.length === 0 && (
-        <section className="card flex flex-col items-center gap-3 px-6 py-12 text-center">
+        <section className="card flex flex-col items-center gap-3 px-6 py-16 text-center">
           <span aria-hidden="true" className="grid size-14 place-items-center rounded-2xl bg-primary-soft text-primary-700 dark:bg-primary-950 dark:text-primary-300">
             <FileText className="size-7" />
           </span>
@@ -56,31 +58,34 @@ function ListContent() {
         </section>
       )}
       {state.kind === "ok" && state.items.length > 0 && (
-        <ul aria-label="공고 목록" className="flex flex-col gap-3">
+        <ul aria-label="공고 목록" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
           {state.items.map((item) => (
-            <li key={item.id}>
+            <li key={item.id} className="flex">
               <Link
                 href={`/job-postings/${item.id}`}
-                className="card flex items-center gap-4 p-5 transition-shadow hover:shadow-md"
+                className="card group flex w-full flex-col gap-4 p-5 transition-shadow hover:shadow-md"
               >
-                <span aria-hidden="true" className="grid size-11 shrink-0 place-items-center rounded-xl bg-primary-soft text-primary-700 dark:bg-primary-950 dark:text-primary-300">
-                  <FileText className="size-5" />
-                </span>
-                <span className="flex min-w-0 flex-1 flex-col gap-2">
-                <span className="truncate font-semibold">{item.excerpt}</span>
-                <span className="flex flex-wrap items-center gap-2 text-sm text-muted">
+                <span className="flex items-center justify-between gap-2">
+                  <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary-soft text-primary-700 dark:bg-primary-950 dark:text-primary-300">
+                    <FileText className="size-5" />
+                  </span>
                   <StatusBadge status={item.analysisStatus} />
+                </span>
+                <span className="line-clamp-2 min-h-[3rem] font-semibold leading-6">{item.excerpt}</span>
+                <span className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-line pt-3 text-sm text-muted">
                   {item.jobRole && <span>{item.jobRole}</span>}
                   {item.yearsOfExperience != null && <span>{item.yearsOfExperience}년차</span>}
                   {item.analysisStatus === "DONE" && <span>역량 {item.competencyCount}개</span>}
+                  <span className="ml-auto flex items-center gap-1 text-xs">
+                    {new Date(item.createdAt).toLocaleDateString("ko-KR", { timeZone: "Asia/Seoul" })}
+                    <ChevronRight aria-hidden="true" className="size-4 text-zinc-400 transition-transform group-hover:translate-x-0.5" />
+                  </span>
                 </span>
-                </span>
-                <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-zinc-400" />
               </Link>
             </li>
           ))}
         </ul>
       )}
-    </main>
+    </Page>
   );
 }

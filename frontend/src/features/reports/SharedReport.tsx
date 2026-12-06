@@ -1,5 +1,6 @@
 "use client";
 
+import { Page, PageHeader } from "@/features/layout/Page";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -40,15 +41,15 @@ export function SharedReport({ token }: { token: string }) {
   }, [token]);
 
   return (
-    <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6 px-5 py-10">
-      <header className="flex flex-col gap-2">
-        <h1 className="text-2xl font-bold">공유된 면접 리포트</h1>
-        {state.kind === "ok" && (
-          <p className="text-sm text-muted">
-            {new Date(state.report.expiresAt).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" })}까지 볼 수 있습니다. 답변 속 개인정보는 가려져 있습니다.
-          </p>
-        )}
-      </header>
+    <Page>
+      <PageHeader
+        title="공유된 면접 리포트"
+        description={
+          state.kind === "ok"
+            ? `${new Date(state.report.expiresAt).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" })}까지 볼 수 있습니다. 답변 속 개인정보는 가려져 있습니다.`
+            : undefined
+        }
+      />
       {state.kind === "loading" && <p className="text-muted">리포트를 불러오고 있습니다…</p>}
       {state.kind === "error" && (
         <div className="flex flex-col gap-2">
@@ -61,6 +62,6 @@ export function SharedReport({ token }: { token: string }) {
         </div>
       )}
       {state.kind === "ok" && <ReportBody report={state.report} />}
-    </main>
+    </Page>
   );
 }

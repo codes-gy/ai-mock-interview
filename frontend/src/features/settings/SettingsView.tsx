@@ -1,6 +1,6 @@
 "use client";
 
-import { BackLink } from "@/features/layout/BackLink";
+import { Page, PageHeader } from "@/features/layout/Page";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { RequireAuth } from "@/features/auth/RequireAuth";
@@ -69,61 +69,60 @@ function SettingsContent({ isDemo }: { isDemo: boolean }) {
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-5 py-10">
-      <header className="flex flex-col gap-1">
-        <BackLink href="/dashboard">대시보드</BackLink>
-        <h1 className="text-2xl font-bold">설정</h1>
-      </header>
+    <Page>
+      <PageHeader title="설정" back={{ href: "/dashboard", label: "대시보드" }} description="개인정보 보관 기간을 확인하고 내 데이터를 지우거나 탈퇴할 수 있습니다." />
 
-      <section aria-labelledby="privacy-title" className="card flex flex-col gap-2 p-5">
-        <h2 id="privacy-title" className="font-semibold">
-          개인정보 보관
-        </h2>
-        <p className="text-sm text-muted">{SETTINGS_MESSAGES.retention}</p>
-      </section>
+      <div className="grid items-stretch gap-6 md:grid-cols-2 2xl:grid-cols-3">
+        <section aria-labelledby="privacy-title" className="card flex flex-col gap-2 p-5">
+          <h2 id="privacy-title" className="font-semibold">
+            개인정보 보관
+          </h2>
+          <p className="text-sm text-muted">{SETTINGS_MESSAGES.retention}</p>
+        </section>
 
-      <section aria-labelledby="data-title" className="card flex flex-col gap-3 p-5">
-        <h2 id="data-title" className="font-semibold">
-          내 데이터 삭제
-        </h2>
-        <p className="text-sm text-muted">
-          이력서, 공고, 면접 기록(답변과 리포트 포함)을 모두 지웁니다. 계정과 이용권은 남습니다. 하나씩 지우려면 각 화면의 삭제를 쓰세요.
-        </p>
-        <button
-          type="button"
-          onClick={() => setConfirm("data")}
-          disabled={busy}
-          className={buttonClass("dangerOutline", "sm", "self-start")}
-        >
-          내 데이터 삭제
-        </button>
-        {done && (
-          <p role="status" className="text-sm text-primary-700">
-            {done}
+        <section aria-labelledby="data-title" className="card flex flex-col gap-3 p-5">
+          <h2 id="data-title" className="font-semibold">
+            내 데이터 삭제
+          </h2>
+          <p className="text-sm text-muted">
+            이력서, 공고, 면접 기록(답변과 리포트 포함)을 모두 지웁니다. 계정과 이용권은 남습니다. 하나씩 지우려면 각 화면의 삭제를 쓰세요.
           </p>
-        )}
-      </section>
+          <button
+            type="button"
+            onClick={() => setConfirm("data")}
+            disabled={busy}
+            className={buttonClass("dangerOutline", "sm", "self-start")}
+          >
+            내 데이터 삭제
+          </button>
+          {done && (
+            <p role="status" className="text-sm text-primary-700">
+              {done}
+            </p>
+          )}
+        </section>
 
-      <section aria-labelledby="withdraw-title" className="card flex flex-col gap-3 p-5 ring-1 ring-red-100 dark:ring-red-950">
-        <h2 id="withdraw-title" className="font-semibold">
-          회원 탈퇴
-        </h2>
-        {isDemo ? (
-          <p className="text-sm text-muted">{SETTINGS_MESSAGES.demoCannotWithdraw}</p>
-        ) : (
-          <>
-            <p className="text-sm text-muted">탈퇴하면 계정과 모든 데이터를 바로 지우며 되돌릴 수 없습니다.</p>
-            <button
-              type="button"
-              onClick={() => setConfirm("withdraw")}
-              disabled={busy}
-              className={buttonClass("danger", "sm", "self-start")}
-            >
-              회원 탈퇴
-            </button>
-          </>
-        )}
-      </section>
+        <section aria-labelledby="withdraw-title" className="card flex flex-col gap-3 p-5 ring-1 ring-red-100 md:col-span-2 2xl:col-span-1 dark:ring-red-950">
+          <h2 id="withdraw-title" className="font-semibold">
+            회원 탈퇴
+          </h2>
+          {isDemo ? (
+            <p className="text-sm text-muted">{SETTINGS_MESSAGES.demoCannotWithdraw}</p>
+          ) : (
+            <>
+              <p className="text-sm text-muted">탈퇴하면 계정과 모든 데이터를 바로 지우며 되돌릴 수 없습니다.</p>
+              <button
+                type="button"
+                onClick={() => setConfirm("withdraw")}
+                disabled={busy}
+                className={buttonClass("danger", "sm", "self-start")}
+              >
+                회원 탈퇴
+              </button>
+            </>
+          )}
+        </section>
+      </div>
 
       {error && (
         <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">
@@ -151,7 +150,7 @@ function SettingsContent({ isDemo }: { isDemo: boolean }) {
           onCancel={() => setConfirm(null)}
         />
       )}
-    </main>
+    </Page>
   );
 }
 

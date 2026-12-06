@@ -4,6 +4,7 @@ import { Activity, AlertTriangle, Bot, CalendarRange, CheckCircle2, CircleDollar
 import { type FormEvent, useCallback, useEffect, useId, useState } from "react";
 import { RequireAuth } from "@/features/auth/RequireAuth";
 import { BackLink } from "@/features/layout/BackLink";
+import { Page } from "@/features/layout/Page";
 import { api, type Schemas } from "@/lib/api/client";
 import { toUserMessage } from "@/lib/errors";
 import { buttonClass, cx } from "@/lib/ui";
@@ -39,11 +40,11 @@ export function AdminDashboard() {
         me.role === "ADMIN" ? (
           <MetricsContent />
         ) : (
-          <main className="mx-auto w-full max-w-3xl px-5 py-10">
+          <Page>
             <p role="alert" className="text-red-600">
               {ADMIN_MESSAGES.forbidden}
             </p>
-          </main>
+          </Page>
         )
       }
     </RequireAuth>
@@ -78,11 +79,11 @@ function MetricsContent() {
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6 px-5 py-10">
-      <header className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+    <Page>
+      <header className="flex flex-col gap-5 border-b border-line pb-5 lg:flex-row lg:items-end lg:justify-between">
         <div className="flex flex-col gap-1">
           <BackLink href="/dashboard">대시보드</BackLink>
-          <h1 className="text-2xl font-bold">운영 대시보드</h1>
+          <h1 className="text-2xl font-bold tracking-tight lg:text-[1.75rem]">운영 대시보드</h1>
           {metrics && (
             <p className="flex items-center gap-1.5 text-sm text-muted">
               <CalendarRange aria-hidden="true" className="size-4" />
@@ -117,7 +118,7 @@ function MetricsContent() {
       )}
       {metrics && <Metrics metrics={metrics} />}
       <AdminCredits />
-    </main>
+    </Page>
   );
 }
 
@@ -127,7 +128,7 @@ function Metrics({ metrics }: { metrics: AdminMetrics }) {
   const errorRate = Number(t.llmErrorRatePercent);
   return (
     <>
-      <section aria-label="기간 합계" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <section aria-label="기간 합계" className="grid grid-cols-2 gap-3 md:grid-cols-4 2xl:grid-cols-8">
         <Stat icon={UserPlus} label="가입자" value={t.signups} />
         <Stat icon={PlayCircle} label="면접 시작" value={t.interviewsStarted} />
         <Stat icon={CheckCircle2} label="면접 완료" value={t.interviewsCompleted} note={completionRate === null ? undefined : `완료율 ${completionRate.toFixed(0)}%`} />
@@ -138,47 +139,50 @@ function Metrics({ metrics }: { metrics: AdminMetrics }) {
         <Stat icon={ShieldAlert} label="인젝션 탐지" value={t.injectionDetections} warn={t.injectionDetections > 0} />
       </section>
 
-      <Card title="일별 면접">
-        <DailyInterviewsChart days={metrics.days} />
-      </Card>
+      {/* 아주 넓은 화면에서는 그래프와 일별 표를 나란히 둔다 */}
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 2xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+        <Card title="일별 면접">
+          <DailyInterviewsChart days={metrics.days} />
+        </Card>
 
-      <Card title="일별 지표">
-        {/* 좁은 화면에서는 칸이 겹치지 않도록 표가 최소 너비를 유지하고 가로로 스크롤된다 */}
-        <section className="overflow-x-auto rounded-xl ring-1 ring-line" tabIndex={0} aria-label="일별 지표 표 (가로 스크롤)">
-          <table className="data-table w-full min-w-[760px] text-left text-sm tabular-nums">
-            <caption className="sr-only">
-              일별 지표 ({metrics.from} – {metrics.to}, {metrics.timeZone})
-            </caption>
-            <thead>
-              <tr>
-                {["날짜", "가입", "시작", "완료", "실패", "LLM 호출", "오류율", "입력 토큰", "출력 토큰", "추정 비용", "평균 지연", "인젝션"].map((h) => (
-                  <th key={h} scope="col">
-                    {h}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {metrics.days.map((d) => (
-                <tr key={d.date}>
-                  <th scope="row">{d.date}</th>
-                  <td>{d.signups}</td>
-                  <td>{d.interviewsStarted}</td>
-                  <td>{d.interviewsCompleted}</td>
-                  <td className={d.interviewsFailed > 0 ? "font-semibold text-red-600" : undefined}>{d.interviewsFailed}</td>
-                  <td>{d.llmCalls}</td>
-                  <td>{Number(d.llmErrorRatePercent).toFixed(2)}%</td>
-                  <td>{d.inputTokens.toLocaleString("ko-KR")}</td>
-                  <td>{d.outputTokens.toLocaleString("ko-KR")}</td>
-                  <td>{usd(d.estimatedCostUsd)}</td>
-                  <td>{Number(d.averageLatencyMs).toFixed(1)}ms</td>
-                  <td>{d.injectionDetections}</td>
+        <Card title="일별 지표">
+          {/* 좁은 화면에서는 칸이 겹치지 않도록 표가 최소 너비를 유지하고 가로로 스크롤된다 */}
+          <section className="overflow-x-auto rounded-xl ring-1 ring-line" tabIndex={0} aria-label="일별 지표 표 (가로 스크롤)">
+            <table className="data-table w-full min-w-[760px] text-left text-sm tabular-nums">
+              <caption className="sr-only">
+                일별 지표 ({metrics.from} – {metrics.to}, {metrics.timeZone})
+              </caption>
+              <thead>
+                <tr>
+                  {["날짜", "가입", "시작", "완료", "실패", "LLM 호출", "오류율", "입력 토큰", "출력 토큰", "추정 비용", "평균 지연", "인젝션"].map((h) => (
+                    <th key={h} scope="col">
+                      {h}
+                    </th>
+                  ))}
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </section>
-      </Card>
+              </thead>
+              <tbody>
+                {metrics.days.map((d) => (
+                  <tr key={d.date}>
+                    <th scope="row">{d.date}</th>
+                    <td>{d.signups}</td>
+                    <td>{d.interviewsStarted}</td>
+                    <td>{d.interviewsCompleted}</td>
+                    <td className={d.interviewsFailed > 0 ? "font-semibold text-red-600" : undefined}>{d.interviewsFailed}</td>
+                    <td>{d.llmCalls}</td>
+                    <td>{Number(d.llmErrorRatePercent).toFixed(2)}%</td>
+                    <td>{d.inputTokens.toLocaleString("ko-KR")}</td>
+                    <td>{d.outputTokens.toLocaleString("ko-KR")}</td>
+                    <td>{usd(d.estimatedCostUsd)}</td>
+                    <td>{Number(d.averageLatencyMs).toFixed(1)}ms</td>
+                    <td>{d.injectionDetections}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </section>
+        </Card>
+      </div>
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <Card title="모델별 사용량" icon={Bot}>

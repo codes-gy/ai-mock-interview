@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { MessagesSquare, Ticket } from "lucide-react";
 import { useEffect, useState } from "react";
 import { LogoutButton } from "@/features/auth/LogoutButton";
+import { PAGE_FRAME } from "./Page";
 import { ThemeToggle } from "./ThemeToggle";
 import { fetchMe, type Me } from "@/features/auth/session";
 import { buttonClass } from "@/lib/ui";
@@ -123,7 +124,7 @@ export function AppHeader() {
 function HeaderFrame({ children, toggleAlone = false }: { children: React.ReactNode; toggleAlone?: boolean }) {
   return (
     <header className="sticky top-0 z-20 border-b border-zinc-200/70 bg-white/90 backdrop-blur dark:border-zinc-800 dark:bg-zinc-950/90">
-      <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center gap-x-6 gap-y-2 px-5 py-3">
+      <div className={`${PAGE_FRAME} flex flex-wrap items-center gap-x-6 gap-y-2 py-3`}>
         {children}
         <div className={toggleAlone ? "ml-auto" : undefined}>
           <ThemeToggle />

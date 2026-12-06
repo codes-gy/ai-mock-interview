@@ -1,6 +1,6 @@
 "use client";
 
-import { BackLink } from "@/features/layout/BackLink";
+import { Page, PageHeader, SplitLayout } from "@/features/layout/Page";
 import { FileText, Keyboard, Mic, Square, Volume2 } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -61,64 +61,76 @@ function SessionContent({ id }: { id: number }) {
   if (state.kind === "loading") return <p className="p-8 text-muted">면접을 불러오고 있습니다…</p>;
   if (state.kind === "error") {
     return (
-      <main className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-5 py-10">
+      <Page className="gap-4">
         <p role="alert" className="text-red-600">
           {state.notFound ? SESSION_MESSAGES.notFound : state.message}
         </p>
         <Link href="/dashboard" className="text-sm underline">
           대시보드로
         </Link>
-      </main>
+      </Page>
     );
   }
 
   const interview = state.interview;
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-5 py-10">
-      <header className="flex items-center justify-between gap-3">
-        <div className="flex flex-col gap-1">
-          <BackLink href="/dashboard">대시보드</BackLink>
-          <h1 className="text-2xl font-bold">모의 면접</h1>
-        </div>
-      </header>
+    <Page>
+      <PageHeader
+        title="모의 면접"
+        back={{ href: "/dashboard", label: "대시보드" }}
+        meta={<span>질문 {interview.questionCount}개</span>}
+        actions={interview.status === "IN_PROGRESS" ? <AbandonButton id={id} onDone={setInterview} /> : undefined}
+      />
 
-      <section role="status" aria-live="polite" aria-label="면접 상태" className="flex flex-col gap-3 empty:hidden">
-        {interview.step === "GENERATING_QUESTIONS" && <Notice tone="info">{SESSION_MESSAGES.generatingQuestions}</Notice>}
-        {interview.step === "GENERATING_FOLLOW_UP" && <Notice tone="info">{SESSION_MESSAGES.generatingFollowUp}</Notice>}
-        {interview.step !== "ANSWERING" && questionStream.streaming && (
-          <p aria-label="받고 있는 질문" className="card p-6 text-xl leading-snug font-bold">
-            {questionStream.streaming.text}
-          </p>
+      <SplitLayout
+        asideLabel="면접 공고"
+        aside={
+          interview.jobPosting ? (
+            <details open className="card group p-5">
+              <summary className="flex cursor-pointer list-none items-center gap-2 text-sm font-semibold">
+                <FileText aria-hidden="true" className="size-4 text-muted" />
+                면접 공고 보기{interview.jobPosting.deleted ? " (목록에서 삭제한 공고)" : ""}
+              </summary>
+              <div
+                tabIndex={0}
+                role="region"
+                aria-label="면접 공고 내용"
+                className="mt-3 max-h-[60vh] overflow-y-auto rounded-xl bg-zinc-50 p-4 focus:outline-2 focus:outline-primary dark:bg-zinc-900"
+              >
+                <p className="whitespace-pre-wrap text-sm leading-relaxed text-zinc-700 dark:text-zinc-300">{interview.jobPosting.rawText}</p>
+              </div>
+            </details>
+          ) : null
+        }
+      >
+
+        <section role="status" aria-live="polite" aria-label="면접 상태" className="flex flex-col gap-3 empty:hidden">
+          {interview.step === "GENERATING_QUESTIONS" && <Notice tone="info">{SESSION_MESSAGES.generatingQuestions}</Notice>}
+          {interview.step === "GENERATING_FOLLOW_UP" && <Notice tone="info">{SESSION_MESSAGES.generatingFollowUp}</Notice>}
+          {interview.step !== "ANSWERING" && questionStream.streaming && (
+            <p aria-label="받고 있는 질문" className="card p-6 text-xl leading-snug font-bold">
+              {questionStream.streaming.text}
+            </p>
+          )}
+          {interview.step === "ENDED" && <Ended interview={interview} />}
+        </section>
+
+        {interview.step === "ANSWERING" && interview.currentQuestion && (
+          <QuestionCard
+            key={interview.currentQuestion.id}
+            interviewId={id}
+            question={interview.currentQuestion}
+            questionCount={interview.questionCount}
+            onAccepted={setInterview}
+            display={questionStream.display(interview.currentQuestion.id, interview.currentQuestion.text)}
+            readAloud={readAloud}
+            micDenied={micDenied}
+            onMicDenied={() => setMicDenied(true)}
+          />
         )}
-        {interview.step === "ENDED" && <Ended interview={interview} />}
-      </section>
 
-      {interview.step === "ANSWERING" && interview.currentQuestion && (
-        <QuestionCard
-          key={interview.currentQuestion.id}
-          interviewId={id}
-          question={interview.currentQuestion}
-          questionCount={interview.questionCount}
-          onAccepted={setInterview}
-          display={questionStream.display(interview.currentQuestion.id, interview.currentQuestion.text)}
-          readAloud={readAloud}
-          micDenied={micDenied}
-          onMicDenied={() => setMicDenied(true)}
-        />
-      )}
-
-      {interview.jobPosting && (
-        <details className="card group p-5">
-          <summary className="flex cursor-pointer list-none items-center gap-2 text-sm font-semibold">
-            <FileText aria-hidden="true" className="size-4 text-muted" />
-            면접 공고 보기{interview.jobPosting.deleted ? " (목록에서 삭제한 공고)" : ""}
-          </summary>
-          <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-zinc-700 dark:text-zinc-300">{interview.jobPosting.rawText}</p>
-        </details>
-      )}
-
-      {interview.status === "IN_PROGRESS" && <AbandonButton id={id} onDone={setInterview} />}
-    </main>
+      </SplitLayout>
+    </Page>
   );
 }
 
@@ -552,7 +564,7 @@ function AbandonButton({ id, onDone }: { id: number; onDone: (interview: Intervi
 
   return (
     <div className="flex flex-col gap-1">
-      <button type="button" onClick={onClick} disabled={pending} className="self-start text-sm text-red-600 underline disabled:opacity-60">
+      <button type="button" onClick={onClick} disabled={pending} className={buttonClass("dangerOutline", "sm")}>
         면접 포기
       </button>
       {error && (

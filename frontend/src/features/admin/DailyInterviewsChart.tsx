@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
+import { useElementWidth } from "@/lib/useElementWidth";
 import type { Schemas } from "@/lib/api/client";
 
 type Day = Schemas["AdminMetricsView"]["days"][number];
@@ -25,23 +26,9 @@ function niceMax(v: number) {
   return Math.ceil(v / step) * step;
 }
 
-/** 차트를 실제로 그리는 폭(px). 그림 좌표를 화면 폭과 맞춰서 좁은 화면에서도 글자가 작아지지 않는다 */
-function useWidth() {
-  const ref = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(720);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(([entry]) => setWidth(Math.max(280, Math.round(entry.contentRect.width))));
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
-  return { ref, width };
-}
-
 export function DailyInterviewsChart({ days }: { days: Day[] }) {
   const [hover, setHover] = useState<number | null>(null);
-  const { ref, width: W } = useWidth();
+  const { ref, width: W } = useElementWidth();
   const max = niceMax(Math.max(0, ...days.flatMap((d) => [d.interviewsStarted, d.interviewsCompleted])));
   const plotW = W - PAD.left - PAD.right;
   const plotH = H - PAD.top - PAD.bottom;

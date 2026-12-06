@@ -1,6 +1,6 @@
 "use client";
 
-import { BackLink } from "@/features/layout/BackLink";
+import { Page, PageHeader } from "@/features/layout/Page";
 import { Ticket } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { RequireAuth } from "@/features/auth/RequireAuth";
@@ -57,13 +57,14 @@ export function CreditsView() {
   return (
     <RequireAuth>
       {() => (
-        <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-5 py-10">
-          <header className="flex flex-col gap-1">
-            <BackLink href="/dashboard">대시보드</BackLink>
-            <h1 className="text-2xl font-bold">이용권</h1>
-          </header>
+        <Page>
+          <PageHeader
+            title="이용권"
+            back={{ href: "/dashboard", label: "대시보드" }}
+            description="면접 한 번에 이용권 1개를 씁니다. 질문을 만들지 못하거나 답변 없이 포기하면 돌려드립니다."
+          />
           <CreditLedgerPanel />
-        </main>
+        </Page>
       )}
     </RequireAuth>
   );
@@ -117,48 +118,55 @@ function CreditLedgerPanel() {
 
   const { balance, entries } = state.ledger;
   return (
-    <>
-      <section aria-label="이용권 잔액" className={buttonClass("primary", "md", "flex items-center justify-between gap-4 p-6 sm:p-8")}>
-        <div className="flex flex-col gap-1">
-          <p className="text-sm font-medium text-white/80">남은 이용권</p>
-          <p className="text-4xl font-extrabold tabular-nums">{balance}개</p>
-        </div>
-        <span aria-hidden="true" className="grid size-14 place-items-center rounded-2xl bg-white/15">
-          <Ticket className="size-7" />
-        </span>
-      </section>
-      <PurchasePanel onCharged={refresh} />
-      {entries.length === 0 ? (
-        <p className="text-muted">아직 이용권 내역이 없습니다.</p>
-      ) : (
-        <div className="card overflow-x-auto px-6 py-4">
-        <table aria-label="이용권 내역" className="w-full text-left text-sm">
-          <thead className="text-muted">
-            <tr>
-              <th className="py-2 font-medium">시각</th>
-              <th className="py-2 font-medium">유형</th>
-              <th className="py-2 text-right font-medium">수량</th>
-            </tr>
-          </thead>
-          <tbody>
-            {entries.map((entry) => (
-              <tr key={entry.id} className="border-t border-line">
-                <td className="py-2">{timeFormat.format(new Date(entry.createdAt))}</td>
-                <td className="py-2">
-                  {TYPE_LABELS[entry.type]}
-                  {entry.reason && <span className="ml-2 text-muted">({REASON_LABELS[entry.reason]})</span>}
-                  {entry.note && <span className="ml-2 text-muted">({entry.note})</span>}
-                </td>
-                <td className={`py-2 text-right font-semibold ${entry.amount < 0 ? "text-red-600" : "text-primary-700"}`}>
-                  {entry.amount > 0 ? `+${entry.amount}` : entry.amount}
-                </td>
+    <div className="grid items-start gap-6 lg:grid-cols-[24rem_minmax(0,1fr)] xl:grid-cols-[28rem_minmax(0,1fr)]">
+      <div className="flex min-w-0 flex-col gap-6 lg:sticky lg:top-20">
+        <section aria-label="이용권 잔액" className="flex items-center justify-between gap-4 rounded-3xl bg-primary p-6 text-white sm:p-8">
+          <div className="flex flex-col gap-1">
+            <p className="text-sm font-medium text-white/80">남은 이용권</p>
+            <p className="text-4xl font-extrabold tabular-nums">{balance}개</p>
+          </div>
+          <span aria-hidden="true" className="grid size-14 place-items-center rounded-2xl bg-white/15">
+            <Ticket className="size-7" />
+          </span>
+        </section>
+        <PurchasePanel onCharged={refresh} />
+      </div>
+      <section aria-labelledby="credit-history-title" className="card flex min-w-0 flex-col gap-2 px-6 py-5">
+        <h2 id="credit-history-title" className="text-lg font-bold">
+          이용권 내역
+        </h2>
+        {entries.length === 0 ? (
+          <p className="text-muted">아직 이용권 내역이 없습니다.</p>
+        ) : (
+          <div className="overflow-x-auto">
+          <table aria-label="이용권 내역" className="w-full text-left text-sm">
+            <thead className="text-muted">
+              <tr>
+                <th className="py-2 font-medium">시각</th>
+                <th className="py-2 font-medium">유형</th>
+                <th className="py-2 text-right font-medium">수량</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-        </div>
-      )}
-    </>
+            </thead>
+            <tbody>
+              {entries.map((entry) => (
+                <tr key={entry.id} className="border-t border-line">
+                  <td className="py-2">{timeFormat.format(new Date(entry.createdAt))}</td>
+                  <td className="py-2">
+                    {TYPE_LABELS[entry.type]}
+                    {entry.reason && <span className="ml-2 text-muted">({REASON_LABELS[entry.reason]})</span>}
+                    {entry.note && <span className="ml-2 text-muted">({entry.note})</span>}
+                  </td>
+                  <td className={`py-2 text-right font-semibold ${entry.amount < 0 ? "text-red-600" : "text-primary-700"}`}>
+                    {entry.amount > 0 ? `+${entry.amount}` : entry.amount}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          </div>
+        )}
+      </section>
+    </div>
   );
 }
 

@@ -1,7 +1,7 @@
 "use client";
 
-import { BackLink } from "@/features/layout/BackLink";
-import { Download, ExternalLink, FileText } from "lucide-react";
+import { Page, PageHeader, SplitLayout } from "@/features/layout/Page";
+import { Download, ExternalLink, FileText, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useId, useState } from "react";
@@ -79,95 +79,116 @@ function DetailContent({ id }: { id: number }) {
   if (state.kind === "loading") return <p className="p-8 text-muted">이력서를 불러오고 있습니다…</p>;
   if (state.kind === "error") {
     return (
-      <main className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-5 py-10">
+      <Page className="gap-4">
         <p role="alert" className="text-red-600">
           {state.notFound ? RESUME_DETAIL_MESSAGES.notFound : state.message}
         </p>
         <Link href="/resumes" className="text-sm underline">
           이력서 목록으로
         </Link>
-      </main>
+      </Page>
     );
   }
 
   const resume = state.resume;
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-5 py-10">
-      <header className="flex flex-col gap-2">
-        <BackLink href="/resumes">이력서 목록</BackLink>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h1 className="text-2xl font-bold">{resume.title}</h1>
-          <button type="button" onClick={onDelete} disabled={busy} className="text-sm text-red-600 underline disabled:opacity-60">
+    <Page>
+      <PageHeader
+        title={resume.title}
+        back={{ href: "/resumes", label: "이력서 목록" }}
+        meta={
+          <>
+            <StatusBadge status={resume.analysisStatus} />
+            <span>{resume.sourceType === "PDF" ? `PDF${resume.fileName ? ` (${resume.fileName})` : ""}` : "텍스트"}</span>
+          </>
+        }
+        actions={
+          <button type="button" onClick={onDelete} disabled={busy} className={buttonClass("dangerOutline", "sm")}>
+            <Trash2 aria-hidden="true" className="size-4" />
             삭제
           </button>
-        </div>
-        <p className="flex flex-wrap items-center gap-2 text-sm text-muted">
-          <StatusBadge status={resume.analysisStatus} />
-          <span>{resume.sourceType === "PDF" ? `PDF${resume.fileName ? ` (${resume.fileName})` : ""}` : "텍스트"}</span>
-        </p>
-      </header>
+        }
+      />
 
-      <InjectionWarning source="이력서" warning={resume.injectionWarning} />
+      <SplitLayout
+        wideAside
+        asideLabel={resume.sourceType === "PDF" ? "이력서 원본" : "저장된 이력서"}
+        aside={
+          resume.sourceType === "PDF" ? (
+            <OriginalPdf id={id} fileName={resume.fileName ?? "resume.pdf"} available={resume.originalAvailable} purged={resume.originalPurgedAt != null} />
+          ) : (
+            <MaskedText text={resume.maskedText} />
+          )
+        }
+      >
+        <InjectionWarning source="이력서" warning={resume.injectionWarning} />
 
-      {resume.sourceType === "PDF" && <OriginalPdf id={id} fileName={resume.fileName ?? "resume.pdf"} available={resume.originalAvailable} purged={resume.originalPurgedAt != null} />}
-
-      <section aria-label="분석 상태" role="status" aria-live="polite">
-        {resume.analysisStatus === "PENDING" && (
-          <p className="rounded-xl bg-amber-50 p-4 text-amber-900 dark:bg-amber-950 dark:text-amber-200">{RESUME_DETAIL_MESSAGES.pending}</p>
-        )}
-        {resume.analysisStatus === "FAILED" && (
-          <div className="flex flex-wrap items-center gap-3 rounded-xl bg-red-50 p-4 text-red-800 dark:bg-red-950 dark:text-red-200">
-            <p>{RESUME_DETAIL_MESSAGES.failed}</p>
-            <button
-              type="button"
-              onClick={onRetry}
-              disabled={busy}
-              className={buttonClass("danger", "sm")}
-            >
-              다시 분석
-            </button>
-          </div>
-        )}
-      </section>
-      {actionError && (
-        <p role="alert" className="text-sm text-red-600">
-          {actionError}
-        </p>
-      )}
-
-      {resume.analysisStatus === "DONE" && resume.experiences.length === 0 && (
-        <p className="rounded-xl bg-zinc-50 p-4 text-sm text-zinc-700 dark:bg-zinc-900 dark:text-zinc-300">{RESUME_DETAIL_MESSAGES.noExperience}</p>
-      )}
-      {resume.analysisStatus === "DONE" && resume.experiences.length > 0 && (
-        <section aria-labelledby="experiences-title" className="flex flex-col gap-3">
-          <h2 id="experiences-title" className="text-lg font-semibold">
-            추출한 경험 {resume.experiences.length}개
-          </h2>
-          <ul aria-label="추출한 경험" className="flex flex-col gap-2">
-            {resume.experiences.map((e) => (
-              <li key={e.id} className="card p-5">
-                <p className="font-semibold">{e.title}</p>
-                <p className="mt-1 text-sm text-muted">{e.description}</p>
-              </li>
-            ))}
-          </ul>
+        <section aria-label="분석 상태" role="status" aria-live="polite">
+          {resume.analysisStatus === "PENDING" && (
+            <p className="rounded-xl bg-amber-50 p-4 text-amber-900 dark:bg-amber-950 dark:text-amber-200">{RESUME_DETAIL_MESSAGES.pending}</p>
+          )}
+          {resume.analysisStatus === "FAILED" && (
+            <div className="flex flex-wrap items-center gap-3 rounded-xl bg-red-50 p-4 text-red-800 dark:bg-red-950 dark:text-red-200">
+              <p>{RESUME_DETAIL_MESSAGES.failed}</p>
+              <button
+                type="button"
+                onClick={onRetry}
+                disabled={busy}
+                className={buttonClass("danger", "sm")}
+              >
+                다시 분석
+              </button>
+            </div>
+          )}
         </section>
-      )}
+        {actionError && (
+          <p role="alert" className="text-sm text-red-600">
+            {actionError}
+          </p>
+        )}
 
-      {resume.analysisStatus === "DONE" && <GapSection resumeId={id} version={version} onPendingChange={setGapPending} />}
+        {resume.analysisStatus === "DONE" && resume.experiences.length === 0 && (
+          <p className="rounded-xl bg-zinc-50 p-4 text-sm text-zinc-700 dark:bg-zinc-900 dark:text-zinc-300">{RESUME_DETAIL_MESSAGES.noExperience}</p>
+        )}
+        {resume.analysisStatus === "DONE" && resume.experiences.length > 0 && (
+          <section aria-labelledby="experiences-title" className="flex flex-col gap-3">
+            <h2 id="experiences-title" className="text-lg font-semibold">
+              추출한 경험 {resume.experiences.length}개
+            </h2>
+            <ul aria-label="추출한 경험" className="grid gap-3 md:grid-cols-2">
+              {resume.experiences.map((e) => (
+                <li key={e.id} className="card p-5">
+                  <p className="font-semibold">{e.title}</p>
+                  <p className="mt-1 text-sm text-muted">{e.description}</p>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
 
-      <section aria-labelledby="masked-title" className="flex flex-col gap-2">
-        <h2 id="masked-title" className="text-lg font-semibold">
-          저장된 이력서 (개인정보 가림)
-        </h2>
-        <pre
-          aria-label="마스킹된 이력서"
-          className="whitespace-pre-wrap rounded-xl bg-zinc-50 p-4 font-sans text-sm text-zinc-700 dark:bg-zinc-900 dark:text-zinc-300"
-        >
-          {resume.maskedText}
-        </pre>
-      </section>
-    </main>
+        {resume.analysisStatus === "DONE" && <GapSection resumeId={id} version={version} onPendingChange={setGapPending} />}
+
+        {resume.sourceType === "PDF" && <MaskedText text={resume.maskedText} />}
+      </SplitLayout>
+    </Page>
+  );
+}
+
+/** 개인정보를 가리고 저장한 이력서 글. AI에는 이 글만 보낸다 */
+function MaskedText({ text }: { text: string }) {
+  return (
+    <section aria-labelledby="masked-title" className="card flex flex-col gap-3 p-5 sm:p-6">
+      <h2 id="masked-title" className="text-lg font-semibold">
+        저장된 이력서 (개인정보 가림)
+      </h2>
+      <pre
+        aria-label="마스킹된 이력서"
+        tabIndex={0}
+        className="max-h-[36rem] overflow-y-auto whitespace-pre-wrap rounded-xl bg-zinc-50 p-4 font-sans text-sm leading-relaxed text-zinc-700 focus:outline-2 focus:outline-primary dark:bg-zinc-900 dark:text-zinc-300"
+      >
+        {text}
+      </pre>
+    </section>
   );
 }
 
@@ -198,7 +219,7 @@ function OriginalPdf({ id, fileName, available, purged }: { id: number; fileName
         )}
       </div>
       {available ? (
-        <iframe src={url} title="이력서 원본 PDF" className="h-[75vh] min-h-[480px] w-full rounded-xl bg-zinc-100 ring-1 ring-line dark:bg-zinc-800" />
+        <iframe src={url} title="이력서 원본 PDF" className="h-[80vh] min-h-[520px] w-full rounded-xl bg-zinc-100 ring-1 ring-line dark:bg-zinc-800" />
       ) : (
         purged && <p className="rounded-xl bg-zinc-50 p-4 text-sm text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">{RESUME_DETAIL_MESSAGES.originalPurged}</p>
       )}

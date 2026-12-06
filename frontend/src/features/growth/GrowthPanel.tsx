@@ -3,6 +3,7 @@
 import { useEffect, useId, useState } from "react";
 import { api, type Schemas } from "@/lib/api/client";
 import { toUserMessage } from "@/lib/errors";
+import { useElementWidth } from "@/lib/useElementWidth";
 
 export type Growth = Schemas["GrowthView"];
 
@@ -18,8 +19,8 @@ async function getGrowth(): Promise<Growth> {
   throw error ?? new Error(`HTTP ${response.status}`);
 }
 
-const WIDTH = 320;
-const HEIGHT = 140;
+/** 차트 높이(px). 폭은 칸 너비를 따라가서 넓은 화면에서도 높이가 커지지 않는다 */
+const HEIGHT = 200;
 const PAD = 24;
 
 /**
@@ -27,6 +28,7 @@ const PAD = 24;
  * 차트는 보조 수단이라 같은 값을 표로도 보여 준다(화면 낭독기는 표를 읽는다, 차트에는 요약 문장).
  */
 function TrendChart({ sessions }: { sessions: Growth["sessions"] }) {
+  const { ref, width: WIDTH } = useElementWidth(320);
   const n = sessions.length;
   const x = (i: number) => (n === 1 ? WIDTH / 2 : PAD + (i * (WIDTH - PAD * 2)) / (n - 1));
   const y = (score: number) => HEIGHT - PAD - (score / 100) * (HEIGHT - PAD * 2);
@@ -34,21 +36,25 @@ function TrendChart({ sessions }: { sessions: Growth["sessions"] }) {
   const first = Number(sessions[0].totalScore).toFixed(2);
   const last = Number(sessions[n - 1].totalScore).toFixed(2);
   return (
-    <svg
-      viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
-      role="img"
-      aria-label={`총점 추이: ${n}회, 1회차 ${first}점에서 ${n}회차 ${last}점`}
-      className="w-full text-primary"
-    >
-      {[0, 50, 100].map((v) => (
-        <line key={v} x1={PAD} y1={y(v)} x2={WIDTH - PAD} y2={y(v)} className="stroke-zinc-200 dark:stroke-zinc-800" strokeDasharray={v === 0 ? undefined : "3 4"} />
-      ))}
-      {n > 1 && <polygon points={`${x(0)},${y(0)} ${points} ${x(n - 1)},${y(0)}`} fill="currentColor" fillOpacity={0.08} />}
-      {n > 1 && <polyline points={points} fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" />}
-      {sessions.map((s, i) => (
-        <circle key={s.interviewId} cx={x(i)} cy={y(Number(s.totalScore))} r={4.5} className="fill-white dark:fill-zinc-900" stroke="currentColor" strokeWidth={2.5} />
-      ))}
-    </svg>
+    <div ref={ref} className="w-full">
+      <svg
+        viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
+        width={WIDTH}
+        height={HEIGHT}
+        role="img"
+        aria-label={`총점 추이: ${n}회, 1회차 ${first}점에서 ${n}회차 ${last}점`}
+        className="block max-w-full text-primary"
+      >
+        {[0, 50, 100].map((v) => (
+          <line key={v} x1={PAD} y1={y(v)} x2={WIDTH - PAD} y2={y(v)} className="stroke-zinc-200 dark:stroke-zinc-800" strokeDasharray={v === 0 ? undefined : "3 4"} />
+        ))}
+        {n > 1 && <polygon points={`${x(0)},${y(0)} ${points} ${x(n - 1)},${y(0)}`} fill="currentColor" fillOpacity={0.08} />}
+        {n > 1 && <polyline points={points} fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" />}
+        {sessions.map((s, i) => (
+          <circle key={s.interviewId} cx={x(i)} cy={y(Number(s.totalScore))} r={4.5} className="fill-white dark:fill-zinc-900" stroke="currentColor" strokeWidth={2.5} />
+        ))}
+      </svg>
+    </div>
   );
 }
 
