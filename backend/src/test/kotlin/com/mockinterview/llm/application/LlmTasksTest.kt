@@ -113,6 +113,24 @@ class LlmTasksTest {
     }
 
     @Test
+    fun `REQ-ITV-01 쉼표가 들어간 역량 이름도 목록 매개변수에서 한 항목으로 구분된다`() {
+        // 문구 규칙(#87) 뒤로 공고 분석이 "Kotlin, Spring Boot 기반 API 설계"처럼 쉼표가 든 역량 이름을 만든다.
+        // 쉼표로 이어 붙이면 모델이 두 역량으로 읽고 없는 이름을 참조해 질문 생성이 실패했다
+        val prompt = PromptBuilder.userPrompt(
+            mapOf("competencies" to listOf("Kotlin, Spring Boot 기반 API 설계", "따옴표 \"인용\" 역량"), "questionCount" to 3),
+            emptyList(),
+        )
+
+        prompt shouldContain """- competencies: ["Kotlin, Spring Boot 기반 API 설계", "따옴표 \"인용\" 역량"]"""
+        prompt shouldContain "- questionCount: 3"
+    }
+
+    @Test
+    fun `TECH 빈 목록 매개변수는 빈 배열로 보인다`() {
+        PromptBuilder.userPrompt(mapOf("gapCompetencies" to emptyList<String>()), emptyList()) shouldContain "- gapCompetencies: []"
+    }
+
+    @Test
     fun `TECH 시스템 프롬프트에는 유출 탐지 표식이 들어간다`() {
         PromptBuilder.systemPrompt(AnswerScoringTask) shouldContain PromptBuilder.SYSTEM_PROMPT_MARKER
         PromptBuilder.SYSTEM_PROMPT_MARKER.length shouldBe 18
