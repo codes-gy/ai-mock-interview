@@ -61,7 +61,7 @@ test.describe("공고 등록", () => {
     expect(response.status()).toBe(202);
     expect((await response.json()).analysisStatus).toBe("PENDING");
     await expect(page).toHaveURL(/\/job-postings\/\d+$/);
-    await expect(page.getByRole("status")).toContainText("역량을 뽑고 있습니다");
+    await expect(page.getByRole("status", { name: "분석 상태" })).toContainText("역량을 뽑고 있습니다");
     // 상세에는 원문 공고 링크와 서버가 읽어 온 본문이 함께 보인다
     await expect(page.getByRole("link", { name: /원문 공고 열기/ })).toHaveAttribute("href", url);
     await page.getByText("읽어 온 공고 본문").click();
@@ -135,7 +135,7 @@ test.describe("공고 등록", () => {
     await page.getByLabel("공고 주소").fill(await postingPageUrl(POSTING));
     await page.getByRole("button", { name: "공고 읽고 역량 분석" }).click();
 
-    await expect(page.getByRole("status")).toContainText("역량 분석에 실패했습니다");
+    await expect(page.getByRole("status", { name: "분석 상태" })).toContainText("역량 분석에 실패했습니다");
     await page.getByRole("button", { name: "다시 분석" }).click();
     await expect(page.getByRole("list", { name: "요구 역량" })).toBeVisible();
   });

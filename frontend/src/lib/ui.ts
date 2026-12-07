@@ -12,7 +12,7 @@ export function cx(...names: Array<string | false | null | undefined>): string {
 }
 
 type ButtonVariant = "primary" | "primaryOutline" | "secondary" | "danger" | "dangerOutline";
-type ButtonSize = "sm" | "md" | "lg";
+type ButtonSize = "xs" | "sm" | "md" | "lg";
 
 /**
  * 우리 이름과 SEED 변형의 대응. SEED 안내대로 brandSolid(파랑)는 한 화면의 주요 동작 하나에만 쓴다.
@@ -27,7 +27,7 @@ const BUTTON_VARIANT = {
   dangerOutline: { variant: "neutralOutline", extra: "text-danger!" },
 } as const satisfies Record<ButtonVariant, { variant: string; extra?: string }>;
 
-const BUTTON_SIZE = { sm: "small", md: "medium", lg: "large" } as const satisfies Record<ButtonSize, string>;
+const BUTTON_SIZE = { xs: "xsmall", sm: "small", md: "medium", lg: "large" } as const satisfies Record<ButtonSize, string>;
 
 /**
  * 버튼 모양 클래스(SEED ActionButton). [extra]에는 배치(self-start, flex-1, 너비)만 넣는다.

@@ -1,5 +1,8 @@
 package com.mockinterview.jobposting.application
 
+import org.springframework.context.ApplicationEventPublisher
+import com.mockinterview.common.events.UserNotice
+import com.mockinterview.common.events.NoticeKind
 import com.mockinterview.common.async.StaleJobHandler
 import com.mockinterview.common.events.UserEvent
 import com.mockinterview.common.events.UserEventHub
@@ -34,6 +37,7 @@ class JobPostingAnalyzer(
     private val postings: JobPostingRepository,
     private val gateway: LlmGateway,
     private val events: UserEventHub,
+    private val notices: ApplicationEventPublisher,
     private val transactions: TransactionTemplate,
     private val clock: Clock,
 ) {
@@ -64,6 +68,8 @@ class JobPostingAnalyzer(
             val changed = if (extracted != null) posting.completeAnalysis(extracted, now) else posting.failAnalysis(now)
             if (changed) {
                 events.publish(posting.userId, UserEvent.statusChanged(JOB_POSTING_RESOURCE, posting.id, posting.analysisStatus.name))
+                val kind = if (posting.analysisStatus == AnalysisStatus.DONE) NoticeKind.POSTING_ANALYZED else NoticeKind.POSTING_ANALYSIS_FAILED
+                notices.publishEvent(UserNotice(posting.userId, kind, posting.id)) // 알림 (REQ-NTF-01)
             }
         }
     }
@@ -74,6 +80,7 @@ class JobPostingAnalyzer(
 class JobPostingStaleJobHandler(
     private val updater: StalePostingUpdater,
     private val events: UserEventHub,
+    private val notices: ApplicationEventPublisher,
     private val transactions: TransactionTemplate,
     private val clock: Clock,
 ) : StaleJobHandler {
@@ -82,7 +89,10 @@ class JobPostingStaleJobHandler(
     override fun failStaleJobs(staleBefore: Instant): Int =
         transactions.execute {
             val failed = updater.failPendingRequestedBefore(staleBefore, clock.instant())
-            failed.forEach { events.publish(it.userId, UserEvent.statusChanged(JOB_POSTING_RESOURCE, it.id, AnalysisStatus.FAILED.name)) }
+            failed.forEach {
+                events.publish(it.userId, UserEvent.statusChanged(JOB_POSTING_RESOURCE, it.id, AnalysisStatus.FAILED.name))
+                notices.publishEvent(UserNotice(it.userId, NoticeKind.POSTING_ANALYSIS_FAILED, it.id))
+            }
             failed.size
         } ?: 0
 }

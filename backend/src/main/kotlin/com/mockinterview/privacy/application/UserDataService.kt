@@ -3,6 +3,7 @@ package com.mockinterview.privacy.application
 import com.mockinterview.auth.application.CurrentUser
 import com.mockinterview.interview.application.InterviewService
 import com.mockinterview.jobposting.application.JobPostingService
+import com.mockinterview.notification.application.NotificationService
 import com.mockinterview.resume.application.ResumeService
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -16,11 +17,13 @@ class UserDataService(
     private val interviews: InterviewService,
     private val resumes: ResumeService,
     private val jobPostings: JobPostingService,
+    private val notifications: NotificationService,
 ) {
     @Transactional
     fun deleteAll(user: CurrentUser) {
         interviews.deleteAllFor(user) // 공고를 참조하므로 먼저
         resumes.deleteAllFor(user)
         jobPostings.deleteAllFor(user)
+        notifications.deleteAllFor(user) // 지운 공고, 이력서, 면접을 가리키는 알림 (REQ-NTF-02)
     }
 }

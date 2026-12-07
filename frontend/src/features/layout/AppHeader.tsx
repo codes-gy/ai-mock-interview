@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { MessagesSquare, Ticket } from "lucide-react";
 import { useEffect, useState } from "react";
 import { LogoutButton } from "@/features/auth/LogoutButton";
+import { NotificationCenter } from "@/features/notifications/NotificationCenter";
 import { PAGE_FRAME } from "./Page";
 import { ThemeToggle } from "./ThemeToggle";
 import { fetchMe, type Me } from "@/features/auth/session";
@@ -22,6 +23,7 @@ export const NAV_LINKS = [
   { href: "/job-postings", label: "채용 공고" },
   { href: "/resumes", label: "이력서" },
   { href: "/interviews/new", label: "면접 시작" },
+  { href: "/results", label: "면접 결과" },
   { href: "/settings", label: "설정" },
 ] as const;
 
@@ -89,7 +91,8 @@ export function AppHeader() {
               </Link>
             )}
           </nav>
-          <div className="ml-auto flex items-center gap-2 text-sm">
+          <div className="ml-auto flex items-center gap-1.5 text-sm sm:gap-2">
+            <NotificationCenter />
             {state.me.isDemo && (
               <span className={badgeClass("neutral", "rounded-full px-2.5")}>
                 데모
@@ -97,7 +100,7 @@ export function AppHeader() {
             )}
             <Link
               href="/credits"
-              className="flex items-center gap-1.5 rounded-full bg-primary-soft px-3 py-1.5 font-semibold text-primary-700 hover:bg-primary-100"
+              className="flex items-center gap-1.5 rounded-full bg-primary-soft px-2.5 py-1.5 font-semibold text-primary-700 hover:bg-primary-100 sm:px-3"
             >
               <Ticket aria-hidden="true" className="size-4" />
               {/* 좁은 화면에서는 아이콘과 숫자만 보인다. 화면 읽기에는 "이용권 N개"로 읽힌다 */}
@@ -124,7 +127,7 @@ export function AppHeader() {
 function HeaderFrame({ children, toggleAlone = false }: { children: React.ReactNode; toggleAlone?: boolean }) {
   return (
     <header className="sticky top-0 z-20 border-b border-zinc-200/70 bg-white/90 backdrop-blur dark:border-zinc-800 dark:bg-zinc-950/90">
-      <div className={`${PAGE_FRAME} flex flex-wrap items-center gap-x-6 gap-y-2 py-3`}>
+      <div className={`${PAGE_FRAME} flex flex-wrap items-center gap-x-3 gap-y-2 py-3 md:gap-x-6`}>
         {children}
         <div className={toggleAlone ? "ml-auto" : undefined}>
           <ThemeToggle />

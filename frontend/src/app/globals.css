@@ -148,6 +148,18 @@ body {
   }
 }
 
+/* 잠깐 뜨는 알림이 나타날 때 (움직임 줄이기 설정이면 쓰지 않는다: motion-safe:) */
+@keyframes fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.5rem);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
 /* 원형 타이머의 진행 원. 남은 비율은 stroke-dashoffset으로 그린다 */
 .timer-ring circle {
   transition: stroke-dashoffset 0.25s linear;

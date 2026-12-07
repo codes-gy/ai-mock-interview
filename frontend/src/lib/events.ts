@@ -7,6 +7,8 @@
 
 export const EVENTS_PATH = "/api/events";
 export const STATUS_CHANGED = "STATUS_CHANGED";
+/** 새 알림이 생겼다 (REQ-NTF-03). resourceId가 알림 번호, status가 알림 종류다 */
+export const NOTIFICATION = "NOTIFICATION";
 
 /** 백엔드 common.events.UserEvent와 같은 모양 */
 export interface UserEvent {
@@ -39,10 +41,12 @@ export function subscribeUserEvents(handlers: UserEventHandlers): () => void {
     }
   };
   source.addEventListener(STATUS_CHANGED, onStatus as EventListener);
+  source.addEventListener(NOTIFICATION, onStatus as EventListener);
   source.onopen = () => handlers.onOpen?.();
   source.onerror = () => handlers.onError?.();
   return () => {
     source.removeEventListener(STATUS_CHANGED, onStatus as EventListener);
+    source.removeEventListener(NOTIFICATION, onStatus as EventListener);
     source.close();
   };
 }

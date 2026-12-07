@@ -38,9 +38,14 @@ export function RecentInterviews() {
 
   return (
     <section aria-labelledby="recent-interviews" className="card flex flex-col gap-2 p-5">
-      <h2 id="recent-interviews" className="text-lg font-semibold">
-        최근 면접
-      </h2>
+      <div className="flex items-center justify-between gap-2">
+        <h2 id="recent-interviews" className="text-lg font-semibold">
+          최근 면접
+        </h2>
+        <Link href="/results" className="text-sm font-semibold text-primary-700 hover:underline">
+          전체 보기
+        </Link>
+      </div>
       {error && (
         <p role="alert" className="text-sm text-danger">
           {error}

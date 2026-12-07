@@ -1,5 +1,8 @@
 package com.mockinterview.resume.application
 
+import org.springframework.context.ApplicationEventPublisher
+import com.mockinterview.common.events.UserNotice
+import com.mockinterview.common.events.NoticeKind
 import com.mockinterview.common.async.StaleJobHandler
 import com.mockinterview.common.events.UserEvent
 import com.mockinterview.common.events.UserEventHub
@@ -37,6 +40,7 @@ class ResumeAnalyzer(
     private val resumes: ResumeRepository,
     private val gateway: LlmGateway,
     private val events: UserEventHub,
+    private val notices: ApplicationEventPublisher,
     private val transactions: TransactionTemplate,
     private val clock: Clock,
 ) {
@@ -64,7 +68,11 @@ class ResumeAnalyzer(
             if (resume.analysisRequestedAt != requestedAt) return@executeWithoutResult
             val now = clock.instant()
             val changed = if (extracted != null) resume.completeAnalysis(extracted, now) else resume.failAnalysis(now)
-            if (changed) events.publish(resume.userId, UserEvent.statusChanged(RESUME_RESOURCE, resume.id, resume.analysisStatus.name))
+            if (changed) {
+                events.publish(resume.userId, UserEvent.statusChanged(RESUME_RESOURCE, resume.id, resume.analysisStatus.name))
+                val kind = if (resume.analysisStatus == ResumeAnalysisStatus.DONE) NoticeKind.RESUME_ANALYZED else NoticeKind.RESUME_ANALYSIS_FAILED
+                notices.publishEvent(UserNotice(resume.userId, kind, resume.id)) // 알림 (REQ-NTF-01)
+            }
         }
     }
 }
@@ -122,6 +130,7 @@ class ResumeGapAnalyzer(
 class ResumeStaleJobHandler(
     private val updater: StaleResumeUpdater,
     private val events: UserEventHub,
+    private val notices: ApplicationEventPublisher,
     private val transactions: TransactionTemplate,
     private val clock: Clock,
 ) : StaleJobHandler {
@@ -130,7 +139,10 @@ class ResumeStaleJobHandler(
     override fun failStaleJobs(staleBefore: Instant): Int =
         transactions.execute {
             val failed = updater.failPendingRequestedBefore(staleBefore, clock.instant())
-            failed.forEach { events.publish(it.userId, UserEvent.statusChanged(RESUME_RESOURCE, it.resumeId, ResumeAnalysisStatus.FAILED.name)) }
+            failed.forEach {
+                events.publish(it.userId, UserEvent.statusChanged(RESUME_RESOURCE, it.resumeId, ResumeAnalysisStatus.FAILED.name))
+                notices.publishEvent(UserNotice(it.userId, NoticeKind.RESUME_ANALYSIS_FAILED, it.resumeId))
+            }
             failed.size
         } ?: 0
 }

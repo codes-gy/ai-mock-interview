@@ -13,7 +13,7 @@ export const GROWTH_MESSAGES = {
   weakIntro: "최근 면접 평균이 3점 미만인 역량입니다. 다음 면접에서 이 역량을 묻는 질문이 먼저 나옵니다.",
 } as const;
 
-async function getGrowth(): Promise<Growth> {
+export async function getGrowth(): Promise<Growth> {
   const { data, error, response } = await api.GET("/api/growth");
   if (response.ok) return data as Growth;
   throw error ?? new Error(`HTTP ${response.status}`);

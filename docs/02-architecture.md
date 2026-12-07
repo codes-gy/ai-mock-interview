@@ -368,7 +368,9 @@ PDF 추출 라이브러리로 PDFBox 3.0.8을 고른 이유: 순수 자바라 �
 | POST, GET | `/interviews/{id}/share-links` | 공유 링크 생성(201, 토큰은 이 응답에서만), 목록(상태, 열람 횟수, 마지막 열람 시각) | SHR-01, 04 |
 | DELETE | `/share-links/{id}` | 공유 링크 취소 (남의 링크 404) | SHR-03 |
 | GET | `/public/reports/{token}` | 공유 리포트 열람 (비로그인, 마스킹된 리포트만). 없는 토큰 404, 만료(정각부터)나 취소 410 | SHR-02, 03, 04 |
-| GET | `/growth` | 회차별 총점과 등급, 역량별 점수 추이, 약한 역량(최근 3회 평균 3점 미만) | GRW-01, 02 |
+| GET | `/growth` | 회차별 총점과 등급, 역량별 점수 추이, 약한 역량(최근 3회 평균 3점 미만). 면접 결과 화면(`/results`)도 이 값과 면접, 공고 목록을 합쳐 쓴다 | GRW-01, 02, 03 |
+| GET | `/notifications` | 내 알림 최신 30개와 안 읽은 알림 수 | NTF-02 |
+| POST | `/notifications/{id}/read`, `/notifications/read-all` | 알림 하나, 또는 모두 읽음으로 (204, 남의 알림은 404) | NTF-02 |
 | GET | `/admin/metrics?from&to` | 운영 지표 (한국 시간 날짜, 시작과 끝 포함, 기본 오늘까지 7일, 최대 92일, 그 외 400). 응답 필드는 고정이고 개인 식별 정보가 없다 | ADM-01–04 |
 | GET | `/admin/ping` | 운영자 권한 확인 (`/admin/**`은 ADMIN만, 그 외 403) | AUTH-04 |
 
@@ -411,6 +413,7 @@ PDF 추출 라이브러리로 PDFBox 3.0.8을 고른 이유: 순수 자바라 �
 | `/` | 소개, 데모 로그인 버튼 | | S1 |
 | `/signup`, `/login` | 가입, 로그인 | 입력 오류, 서버 오류 | S1 |
 | `/dashboard` | 최근 면접, 이용권 잔액, 점수 추이 | 빈 상태, 로딩, 오류 | S1, GRW |
+| `/results` | 면접 결과 모아 보기(요약, 거르기, 리포트로 이동) | 기록 없음, 지운 공고 | GRW-03 |
 | `/job-postings`, `/job-postings/new`, `/job-postings/[id]` | 공고 목록, 주소로 등록(읽지 못하면 본문 붙여 넣기), 원문 링크와 역량 보기 | 주소 검증, 읽기 실패, 분석 중 | S1 |
 | `/resumes`, `/resumes/new`, `/resumes/[id]` | 이력서 목록, 업로드, 마스킹본과 부족 역량 | 파일 크기 오류, 추출 실패, 인젝션 경고 | S1, S4 |
 | `/interviews/new` | 공고, 이력서, 질문 수 선택 | 이용권 부족(402), 진행 중 면접 있음(409) | S1 |
@@ -430,6 +433,12 @@ PDF 추출 라이브러리로 PDFBox 3.0.8을 고른 이유: 순수 자바라 �
 | `src/lib/api/` | `openapi-typescript`로 생성한 타입 + `openapi-fetch` 클라이언트. 손으로 고치지 않는다 |
 | `src/lib/errors.ts` | 오류 `code`를 화면 메시지로 바꾸는 표 |
 | `src/test/msw/` | API 모킹 핸들러 (정상, 402, 409, 410, 429, 503 응답) |
+
+### 6.2.0 알림 (REQ-NTF-01~03)
+
+- 공고 분석, 이력서 추출, 평가가 끝나는 곳과 이용권 원장에 기록하는 곳이 `common.events.UserNotice`를 Spring 이벤트로 발행한다(모듈끼리 직접 참조하지 않는다, 가입 이벤트와 같은 방식). `notification` 모듈이 같은 트랜잭션에서 받아 `notifications`에 저장하고, 커밋 뒤 SSE `NOTIFICATION` 이벤트(resourceId가 알림 번호)를 보낸다.
+- 문구는 저장하지 않고 종류, 대상 번호, 수량만 저장해 읽을 때 `NotificationText`가 만든다(개인정보를 담지 않음). 사용자가 지워지면 외래 키로, 내 데이터 삭제는 `UserDataService`가 함께 지운다.
+- 화면은 머리말의 `NotificationCenter`가 종과 목록, 잠깐 뜨는 알림을 맡는다. 잠깐 뜨는 알림은 머리말의 흐림 효과가 fixed 위치의 기준이 되지 않게 body에 그린다(개발 기록 사례 33).
 
 ### 6.2.1 디자인 시스템 (ADR-018)
 

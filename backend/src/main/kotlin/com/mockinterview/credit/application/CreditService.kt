@@ -1,5 +1,8 @@
 package com.mockinterview.credit.application
 
+import org.springframework.context.ApplicationEventPublisher
+import com.mockinterview.common.events.UserNotice
+import com.mockinterview.common.events.NoticeKind
 import com.mockinterview.auth.application.CreditBalanceReader
 import com.mockinterview.auth.application.UserRegistered
 import com.mockinterview.common.error.BusinessException
@@ -122,6 +125,7 @@ class CreditService(
     private val purchases: CreditPurchaseRepository,
     private val payments: PaymentGateway,
     private val props: CreditProperties,
+    private val notices: ApplicationEventPublisher,
     private val clock: Clock,
 ) : CreditBalanceReader {
 
@@ -303,11 +307,25 @@ class CreditService(
         return requireNotNull(wallets.findByUserIdForUpdate(userId))
     }
 
-    /** 원장에 추가한다. 같은 멱등 키가 이미 있으면 false. */
+    /**
+     * 원장에 추가한다. 같은 멱등 키가 이미 있으면 false.
+     * 충전, 환불, 운영자 지급과 회수는 사용자에게 알린다(REQ-NTF-01). 가입 지급과 면접 사용은 사용자가 바로 보는 일이라 알리지 않는다
+     */
     private fun record(
         userId: Long, type: LedgerType, amount: Int, interviewId: Long?, reason: RefundReason?, key: String,
         actorId: Long? = null, note: String? = null,
-    ): Boolean = ledgerEntries.insertIfAbsent(userId, type.name, amount, interviewId, reason?.name, key, clock.instant(), actorId, note) == 1
+    ): Boolean {
+        val inserted = ledgerEntries.insertIfAbsent(userId, type.name, amount, interviewId, reason?.name, key, clock.instant(), actorId, note) == 1
+        val kind = when (type) {
+            LedgerType.PURCHASE -> NoticeKind.CREDIT_PURCHASED
+            LedgerType.REFUND -> NoticeKind.CREDIT_REFUNDED
+            LedgerType.ADMIN_GRANT -> NoticeKind.CREDIT_GRANTED
+            LedgerType.ADMIN_REVOKE -> NoticeKind.CREDIT_REVOKED
+            else -> null
+        }
+        if (inserted && kind != null) notices.publishEvent(UserNotice(userId, kind, interviewId, kotlin.math.abs(amount)))
+        return inserted
+    }
 
     override fun balanceOf(userId: Long): Int = balance(userId)
 
