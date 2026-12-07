@@ -23,7 +23,15 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     // 테마 스크립트가 html에 data-theme을 붙이므로 서버 결과와 달라도 경고하지 않는다
-    <html lang="ko" className={`h-full antialiased ${pretendard.variable}`} suppressHydrationWarning>
+    // data-seed*: SEED 디자인 시스템의 색 모드. 실제 값(light, dark)은 head의 테마 스크립트가 첫 화면 전에 정한다
+    <html
+      lang="ko"
+      className={`h-full antialiased ${pretendard.variable}`}
+      data-seed=""
+      data-seed-color-mode="system"
+      data-seed-user-color-scheme="light"
+      suppressHydrationWarning
+    >
       <head>
         {/* 저장한 테마를 첫 화면을 그리기 전에 적용한다 (Next.js 문서 preventing-flash-before-hydration, Themes) */}
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />

@@ -67,7 +67,7 @@ function LatestScore({ sessions }: { sessions: Growth["sessions"] }) {
       최근
       <span className="text-2xl font-extrabold text-zinc-900 tabular-nums dark:text-zinc-100">{last.toFixed(2)}</span>
       {sessions.length > 1 && (
-        <span className={diff >= 0 ? "font-semibold text-good dark:text-emerald-300" : "font-semibold text-red-600"}>
+        <span className={diff >= 0 ? "font-semibold text-good" : "font-semibold text-danger"}>
           {diff >= 0 ? "+" : ""}
           {diff.toFixed(2)}
         </span>
@@ -101,7 +101,7 @@ export function GrowthPanel() {
         {growth && growth.sessions.length > 0 && <LatestScore sessions={growth.sessions} />}
       </div>
       {error && (
-        <p role="alert" className="text-sm text-red-600">
+        <p role="alert" className="text-sm text-danger">
           {error}
         </p>
       )}

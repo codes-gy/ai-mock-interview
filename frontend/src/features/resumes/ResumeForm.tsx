@@ -1,5 +1,6 @@
 "use client";
 
+import { Notice } from "@/features/layout/Notice";
 import { FileUp, Info } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useRef, useState } from "react";
@@ -101,7 +102,7 @@ function FormContent({ isDemo }: { isDemo: boolean }) {
       >
 
         {isDemo && (
-          <p role="note" aria-label="공용 계정 안내" className="flex gap-2 rounded-xl bg-caution-soft p-4 text-sm leading-relaxed text-caution dark:bg-zinc-800 dark:text-amber-300">
+          <p role="note" aria-label="공용 계정 안내" className="flex gap-2 rounded-xl bg-caution-soft p-4 text-sm leading-relaxed text-caution">
             <Info aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
             {RESUME_FORM_MESSAGES.demoShared}
           </p>
@@ -119,7 +120,7 @@ function FormContent({ isDemo }: { isDemo: boolean }) {
               aria-describedby="resume-file-hint"
               className="flex cursor-pointer flex-col items-center gap-2 rounded-2xl border-2 border-dashed border-zinc-300 px-5 py-12 text-center hover:border-primary hover:bg-primary-soft/40 dark:border-zinc-700 dark:hover:bg-primary-950/40"
             >
-              <span aria-hidden="true" className="grid size-12 place-items-center rounded-2xl bg-primary-soft text-primary-700 dark:bg-primary-950 dark:text-primary-300">
+              <span aria-hidden="true" className="grid size-12 place-items-center rounded-2xl bg-primary-soft text-primary-700">
                 <FileUp className="size-6" />
               </span>
               <span className="font-semibold">{file ? "다른 파일 고르기" : "PDF 파일 고르기"}</span>
@@ -143,7 +144,7 @@ function FormContent({ isDemo }: { isDemo: boolean }) {
             />
             {file && <p className="text-sm font-medium">고른 파일: {file.name}</p>}
             {fieldError && (
-              <p id="resume-error" className="text-sm text-red-600">
+              <p id="resume-error" className="text-sm text-danger">
                 {fieldError}
               </p>
             )}
@@ -164,9 +165,9 @@ function FormContent({ isDemo }: { isDemo: boolean }) {
           </div>
 
           {formError && (
-            <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">
+            <Notice tone="critical" role="alert">
               {formError}
-            </p>
+            </Notice>
           )}
           <button type="submit" disabled={pending} className={buttonClass("primary", "md", "self-start")}>
             {pending ? "올리는 중…" : "등록하고 경험 추출"}

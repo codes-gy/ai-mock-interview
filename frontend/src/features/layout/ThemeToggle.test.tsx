@@ -39,6 +39,7 @@ describe("다크 모드 전환", () => {
     await userEvent.click(button);
 
     expect(root()).toHaveAttribute("data-theme", "light");
+    expect(root()).toHaveAttribute("data-seed-user-color-scheme", "light"); // SEED 색 토큰도 같은 테마를 쓴다
     expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe("light");
     expect(screen.getByRole("button", { name: "다크 모드로 전환" })).toBeInTheDocument();
   });
@@ -66,13 +67,22 @@ describe("다크 모드 전환", () => {
   });
 
   it("[TECH] 첫 화면을 그리기 전에 도는 스크립트는 저장한 값만 html에 붙이고, 이상한 값은 무시한다", () => {
+    mockSystemDark(false);
     localStorage.setItem(THEME_STORAGE_KEY, "dark");
     new Function(THEME_INIT_SCRIPT)();
     expect(root()).toHaveAttribute("data-theme", "dark");
+    expect(root()).toHaveAttribute("data-seed-user-color-scheme", "dark");
 
     root().removeAttribute("data-theme");
     localStorage.setItem(THEME_STORAGE_KEY, "<script>");
     new Function(THEME_INIT_SCRIPT)();
     expect(root()).not.toHaveAttribute("data-theme");
+    expect(root()).toHaveAttribute("data-seed-user-color-scheme", "light"); // 저장한 값이 없으면 운영체제 설정(라이트)
+  });
+
+  it("[TECH] 고른 적이 없으면 SEED 색 모드도 운영체제의 다크 설정을 따른다", () => {
+    mockSystemDark(true);
+    new Function(THEME_INIT_SCRIPT)();
+    expect(root()).toHaveAttribute("data-seed-user-color-scheme", "dark");
   });
 });

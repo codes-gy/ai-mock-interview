@@ -141,7 +141,7 @@ export function ShareLinks({ interviewId }: { interviewId: number }) {
         </p>
       )}
       {error && (
-        <p role="alert" className="text-sm text-red-600">
+        <p role="alert" className="text-sm text-danger">
           {error}
         </p>
       )}
@@ -157,7 +157,7 @@ export function ShareLinks({ interviewId }: { interviewId: number }) {
                   {STATE_LABEL[l.state]}, {formatTime(l.expiresAt)}까지, 열람 {l.viewCount}회, 마지막 열람 {formatTime(l.lastViewedAt)}
                 </span>
                 {l.state === "ACTIVE" && (
-                  <button type="button" onClick={() => onRevoke(l.id)} className="text-red-600 underline">
+                  <button type="button" onClick={() => onRevoke(l.id)} className="text-danger underline">
                     취소
                   </button>
                 )}

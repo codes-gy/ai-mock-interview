@@ -1,5 +1,6 @@
 "use client";
 
+import { Notice } from "@/features/layout/Notice";
 import { Page, PageHeader, SplitLayout } from "@/features/layout/Page";
 import { Download, ExternalLink, FileText, Trash2 } from "lucide-react";
 import Link from "next/link";
@@ -31,7 +32,7 @@ export function ResumeDetailRoute() {
   const id = Number(params.id);
   if (!Number.isInteger(id) || id <= 0) {
     return (
-      <p role="alert" className="p-8 text-red-600">
+      <p role="alert" className="p-8 text-danger">
         {RESUME_DETAIL_MESSAGES.notFound}
       </p>
     );
@@ -80,7 +81,7 @@ function DetailContent({ id }: { id: number }) {
   if (state.kind === "error") {
     return (
       <Page className="gap-4">
-        <p role="alert" className="text-red-600">
+        <p role="alert" className="text-danger">
           {state.notFound ? RESUME_DETAIL_MESSAGES.notFound : state.message}
         </p>
         <Link href="/resumes" className="text-sm underline">
@@ -125,10 +126,10 @@ function DetailContent({ id }: { id: number }) {
 
         <section aria-label="분석 상태" role="status" aria-live="polite">
           {resume.analysisStatus === "PENDING" && (
-            <p className="rounded-xl bg-amber-50 p-4 text-amber-900 dark:bg-amber-950 dark:text-amber-200">{RESUME_DETAIL_MESSAGES.pending}</p>
+            <Notice tone="info">{RESUME_DETAIL_MESSAGES.pending}</Notice>
           )}
           {resume.analysisStatus === "FAILED" && (
-            <div className="flex flex-wrap items-center gap-3 rounded-xl bg-red-50 p-4 text-red-800 dark:bg-red-950 dark:text-red-200">
+            <Notice tone="critical">
               <p>{RESUME_DETAIL_MESSAGES.failed}</p>
               <button
                 type="button"
@@ -138,11 +139,11 @@ function DetailContent({ id }: { id: number }) {
               >
                 다시 분석
               </button>
-            </div>
+            </Notice>
           )}
         </section>
         {actionError && (
-          <p role="alert" className="text-sm text-red-600">
+          <p role="alert" className="text-sm text-danger">
             {actionError}
           </p>
         )}
@@ -326,7 +327,7 @@ function GapSection({ resumeId, version, onPendingChange }: { resumeId: number; 
         </div>
       )}
       {analysis?.status === "PENDING" && <p className="text-sm text-muted">{RESUME_DETAIL_MESSAGES.gapPending}</p>}
-      {analysis?.status === "FAILED" && <p className="text-sm text-red-600">{RESUME_DETAIL_MESSAGES.gapFailed}</p>}
+      {analysis?.status === "FAILED" && <p className="text-sm text-danger">{RESUME_DETAIL_MESSAGES.gapFailed}</p>}
       {analysis?.status === "DONE" && (
         <ul aria-label="공고 역량별 근거" className="flex flex-col gap-2">
           {analysis.competencies.map((c) => (
@@ -334,11 +335,11 @@ function GapSection({ resumeId, version, onPendingChange }: { resumeId: number; 
               <p className="flex items-center gap-2 font-semibold">
                 {c.competencyName}
                 {c.hasEvidence ? (
-                  <span className="rounded-full bg-primary-100 px-2 py-0.5 text-xs text-primary-800 dark:bg-primary-950 dark:text-primary-300">
+                  <span className="rounded-full bg-primary-100 px-2 py-0.5 text-xs text-primary-800">
                     근거 있음
                   </span>
                 ) : (
-                  <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-800 dark:bg-amber-950 dark:text-amber-300">
+                  <span className="rounded-full bg-caution-soft px-2 py-0.5 text-xs font-semibold text-caution">
                     부족 역량
                   </span>
                 )}
@@ -349,7 +350,7 @@ function GapSection({ resumeId, version, onPendingChange }: { resumeId: number; 
         </ul>
       )}
       {error && (
-        <p role="alert" className="text-sm text-red-600">
+        <p role="alert" className="text-sm text-danger">
           {error}
         </p>
       )}

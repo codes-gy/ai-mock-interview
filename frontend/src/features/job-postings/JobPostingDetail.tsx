@@ -1,5 +1,6 @@
 "use client";
 
+import { Notice } from "@/features/layout/Notice";
 import { Page, PageHeader, SplitLayout } from "@/features/layout/Page";
 import { ExternalLink, Link2, Trash2 } from "lucide-react";
 import Link from "next/link";
@@ -25,7 +26,7 @@ export function JobPostingDetailRoute() {
   const id = Number(params.id);
   if (!Number.isInteger(id) || id <= 0) {
     return (
-      <p role="alert" className="p-8 text-red-600">
+      <p role="alert" className="p-8 text-danger">
         {DETAIL_MESSAGES.notFound}
       </p>
     );
@@ -73,7 +74,7 @@ function DetailContent({ id }: { id: number }) {
   if (state.kind === "error") {
     return (
       <Page className="gap-4">
-        <p role="alert" className="text-red-600">
+        <p role="alert" className="text-danger">
           {state.notFound ? DETAIL_MESSAGES.notFound : state.message}
         </p>
         <Link href="/job-postings" className="text-sm underline">
@@ -109,10 +110,10 @@ function DetailContent({ id }: { id: number }) {
 
         <section aria-label="분석 상태" role="status" aria-live="polite">
           {posting.analysisStatus === "PENDING" && (
-            <p className="rounded-xl bg-amber-50 p-4 text-amber-900 dark:bg-amber-950 dark:text-amber-200">{DETAIL_MESSAGES.pending}</p>
+            <Notice tone="info">{DETAIL_MESSAGES.pending}</Notice>
           )}
           {posting.analysisStatus === "FAILED" && (
-            <div className="flex flex-wrap items-center gap-3 rounded-xl bg-red-50 p-4 text-red-800 dark:bg-red-950 dark:text-red-200">
+            <Notice tone="critical">
               <p>{DETAIL_MESSAGES.failed}</p>
               <button
                 type="button"
@@ -122,11 +123,11 @@ function DetailContent({ id }: { id: number }) {
               >
                 다시 분석
               </button>
-            </div>
+            </Notice>
           )}
         </section>
         {actionError && (
-          <p role="alert" className="text-sm text-red-600">
+          <p role="alert" className="text-sm text-danger">
             {actionError}
           </p>
         )}

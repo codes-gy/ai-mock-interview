@@ -1,5 +1,6 @@
 "use client";
 
+import { Notice } from "@/features/layout/Notice";
 import { Page, PageHeader, SplitLayout } from "@/features/layout/Page";
 import { FileText, Keyboard, Mic, Square, Volume2 } from "lucide-react";
 import Link from "next/link";
@@ -37,7 +38,7 @@ export function InterviewSessionRoute() {
   const id = Number(params.id);
   if (!Number.isInteger(id) || id <= 0) {
     return (
-      <p role="alert" className="p-8 text-red-600">
+      <p role="alert" className="p-8 text-danger">
         {SESSION_MESSAGES.notFound}
       </p>
     );
@@ -63,7 +64,7 @@ function SessionContent({ id }: { id: number }) {
   if (state.kind === "error") {
     return (
       <Page className="gap-4">
-        <p role="alert" className="text-red-600">
+        <p role="alert" className="text-danger">
           {state.notFound ? SESSION_MESSAGES.notFound : state.message}
         </p>
         <Link href="/dashboard" className="text-sm underline">
@@ -135,14 +136,6 @@ function SessionContent({ id }: { id: number }) {
   );
 }
 
-function Notice({ tone, children }: { tone: "info" | "error" | "done"; children: React.ReactNode }) {
-  const colors = {
-    info: "bg-primary-soft text-primary-900 dark:bg-primary-950 dark:text-primary-200",
-    error: "bg-red-50 text-red-800 dark:bg-red-950 dark:text-red-200",
-    done: "bg-good-soft text-zinc-900 dark:bg-zinc-900 dark:text-zinc-100",
-  }[tone];
-  return <div className={`flex flex-col gap-2 rounded-2xl p-6 text-[1.05rem] font-medium ${colors}`}>{children}</div>;
-}
 
 function Ended({ interview }: { interview: InterviewView }) {
   const refund = interview.refunded ? SESSION_MESSAGES.refunded : null;
@@ -151,7 +144,7 @@ function Ended({ interview }: { interview: InterviewView }) {
     case "EVALUATED":
     case "EVAL_FAILED":
       return (
-        <Notice tone="done">
+        <Notice tone="positive">
           <p>{SESSION_MESSAGES.completed}</p>
           <p className="text-sm">제출한 답변 {interview.answerCount}개</p>
           <Link href={`/interviews/${interview.id}/report`} className="text-sm font-semibold text-primary-700 hover:underline">
@@ -161,7 +154,7 @@ function Ended({ interview }: { interview: InterviewView }) {
       );
     case "FAILED":
       return (
-        <Notice tone="error">
+        <Notice tone="critical">
           <p>{SESSION_MESSAGES.failed}</p>
           {refund && <p>{refund}</p>}
           <Link href="/interviews/new" className="text-sm font-semibold text-primary-700 hover:underline">
@@ -172,7 +165,7 @@ function Ended({ interview }: { interview: InterviewView }) {
     case "ABANDONED":
     case "EXPIRED":
       return (
-        <Notice tone="error">
+        <Notice tone="critical">
           <p>{interview.status === "ABANDONED" ? SESSION_MESSAGES.abandoned : SESSION_MESSAGES.expired}</p>
           <p>{refund ?? SESSION_MESSAGES.notRefunded}</p>
         </Notice>
@@ -402,19 +395,19 @@ function QuestionCard({
               placeholder="상황, 맡은 일, 한 일, 결과 순서로 써 보세요."
               className="rounded-xl border border-zinc-200 bg-zinc-50 p-4 leading-relaxed focus:border-primary focus:bg-white focus:outline-none dark:border-zinc-700 dark:bg-zinc-900"
             />
-            <p id={ids.count} className={`text-right text-sm tabular-nums ${length > ANSWER_MAX_LENGTH ? "text-red-600" : "text-muted"}`}>
+            <p id={ids.count} className={`text-right text-sm tabular-nums ${length > ANSWER_MAX_LENGTH ? "text-danger" : "text-muted"}`}>
               {length.toLocaleString("ko-KR")} / {ANSWER_MAX_LENGTH.toLocaleString("ko-KR")}자
             </p>
           </>
         )}
         {error && (
-          <p role="alert" className="text-sm text-red-600">
+          <p role="alert" className="text-sm text-danger">
             {error}
           </p>
         )}
         <div className="flex gap-3">
           {(textMode || (!voice.listening && text.trim() !== "")) && (
-            <button type="submit" disabled={pending} className={buttonClass("primary", "md", "flex-1 sm:flex-none sm:px-10")}>
+            <button type="submit" disabled={pending} className={buttonClass("primary", "md", "flex-1 sm:flex-none sm:min-w-40")}>
               {pending ? "제출하는 중…" : "답변 제출"}
             </button>
           )}
@@ -482,7 +475,7 @@ function VoiceStage({
         aria-hidden="true"
         className={cx(
           "grid size-16 place-items-center rounded-full",
-          listening ? "bg-red-600 text-white motion-safe:animate-pulse" : reading ? "bg-primary-soft text-primary-700 dark:bg-primary-950 dark:text-primary-300" : "bg-primary text-white",
+          listening ? "bg-danger-solid text-white motion-safe:animate-pulse" : reading ? "bg-primary-soft text-primary-700" : "bg-primary text-white",
         )}
       >
         {reading ? <Volume2 className="size-7" /> : <Mic className="size-7" />}
@@ -535,7 +528,7 @@ function VoiceFallback({
     <div className="flex flex-col gap-2">
       {failure === "unsupported" && <p className="text-sm text-muted">{VOICE_MESSAGES.unsupported}</p>}
       {(failure === "denied" || failure === "failed") && (
-        <p role="alert" className="rounded-xl bg-caution-soft px-4 py-3 text-sm text-caution dark:bg-zinc-800 dark:text-amber-300">
+        <p role="alert" className="rounded-xl bg-caution-soft px-4 py-3 text-sm text-caution">
           {VOICE_MESSAGES[failure]}
         </p>
       )}
@@ -570,7 +563,7 @@ function AbandonButton({ id, onDone }: { id: number; onDone: (interview: Intervi
         면접 포기
       </button>
       {error && (
-        <p role="alert" className="text-sm text-red-600">
+        <p role="alert" className="text-sm text-danger">
           {error}
         </p>
       )}

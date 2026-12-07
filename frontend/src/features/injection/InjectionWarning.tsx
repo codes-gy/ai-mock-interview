@@ -1,3 +1,4 @@
+import { Notice } from "@/features/layout/Notice";
 /**
  * 서버가 돌려주는 인젝션 경고 (REQ-INJ-02). 백엔드 `InjectionWarning`의 `blockedCount`와 같다.
  * 원문은 오지 않는다.
@@ -24,15 +25,10 @@ export function InjectionWarning({ source, warning }: Props) {
   if (!Number.isFinite(count) || count <= 0) return null;
 
   return (
-    <div
-      role="status"
-      aria-label="인젝션 경고"
-      className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200"
-    >
-      <p className="font-semibold">AI에게 내리는 지시처럼 보이는 문장을 찾았습니다</p>
-      <p className="mt-1">
+    <Notice tone="warning" role="status" aria-label="인젝션 경고" title="AI에게 내리는 지시처럼 보이는 문장을 찾았습니다">
+      <p>
         {source}에서 {count}개 문장을 AI 분석에서 제외했습니다. 질문 생성과 채점은 나머지 내용으로 정상 진행됩니다.
       </p>
-    </div>
+    </Notice>
   );
 }

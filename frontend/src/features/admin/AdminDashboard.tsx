@@ -41,7 +41,7 @@ export function AdminDashboard() {
           <MetricsContent />
         ) : (
           <Page>
-            <p role="alert" className="text-red-600">
+            <p role="alert" className="text-danger">
               {ADMIN_MESSAGES.forbidden}
             </p>
           </Page>
@@ -104,7 +104,7 @@ function MetricsContent() {
             </label>
             <input id={toId} type="date" value={to} onChange={(e) => setTo(e.target.value)} className={INPUT} />
           </div>
-          <button type="submit" className={buttonClass("primary", "sm", "py-2.5")}>
+          <button type="submit" className={buttonClass("primary", "sm")}>
             조회
           </button>
           <p className="w-full text-xs text-muted">비워 두면 오늘까지 7일, 최대 92일 (한국 시간)</p>
@@ -112,7 +112,7 @@ function MetricsContent() {
       </header>
 
       {error && (
-        <p role="alert" className="text-red-600">
+        <p role="alert" className="text-danger">
           {error}
         </p>
       )}
@@ -168,7 +168,7 @@ function Metrics({ metrics }: { metrics: AdminMetrics }) {
                     <td>{d.signups}</td>
                     <td>{d.interviewsStarted}</td>
                     <td>{d.interviewsCompleted}</td>
-                    <td className={d.interviewsFailed > 0 ? "font-semibold text-red-600" : undefined}>{d.interviewsFailed}</td>
+                    <td className={d.interviewsFailed > 0 ? "font-semibold text-danger" : undefined}>{d.interviewsFailed}</td>
                     <td>{d.llmCalls}</td>
                     <td>{Number(d.llmErrorRatePercent).toFixed(2)}%</td>
                     <td>{d.inputTokens.toLocaleString("ko-KR")}</td>
@@ -306,13 +306,13 @@ function Stat({
           aria-hidden="true"
           className={cx(
             "grid size-8 place-items-center rounded-lg",
-            warn ? "bg-red-50 text-red-600 dark:bg-red-950 dark:text-red-300" : "bg-primary-soft text-primary-700 dark:bg-primary-950 dark:text-primary-300",
+            warn ? "bg-danger-soft text-danger" : "bg-primary-soft text-primary-700",
           )}
         >
           <Icon className="size-4" />
         </span>
       </p>
-      <p className={cx("text-2xl font-extrabold tabular-nums", warn && "text-red-600 dark:text-red-400")} aria-label={label}>
+      <p className={cx("text-2xl font-extrabold tabular-nums", warn && "text-danger")} aria-label={label}>
         {value}
       </p>
       {note && <p className="text-xs text-muted">{note}</p>}

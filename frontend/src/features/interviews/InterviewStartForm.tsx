@@ -1,5 +1,6 @@
 "use client";
 
+import { Notice } from "@/features/layout/Notice";
 import { GuideCard, Page, PageHeader, SplitLayout } from "@/features/layout/Page";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -123,7 +124,7 @@ function FormContent() {
       >
 
         {loadError && (
-          <p role="alert" className="text-red-600">
+          <p role="alert" className="text-danger">
             {loadError}
           </p>
         )}
@@ -157,7 +158,7 @@ function FormContent() {
                   </option>
                 ))}
               </select>
-              {fieldError.posting && <p className="text-sm text-red-600">{fieldError.posting}</p>}
+              {fieldError.posting && <p className="text-sm text-danger">{fieldError.posting}</p>}
             </div>
 
             {resumes.length > 0 && (
@@ -202,7 +203,7 @@ function FormContent() {
                 className="w-32 rounded-xl border border-zinc-200 bg-zinc-50 px-4 py-3 focus:border-primary focus:bg-white focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:focus:bg-zinc-900"
               />
               {fieldError.count ? (
-                <p id={`${ids.count}-error`} className="text-sm text-red-600">
+                <p id={`${ids.count}-error`} className="text-sm text-danger">
                   {fieldError.count}
                 </p>
               ) : (
@@ -213,7 +214,7 @@ function FormContent() {
             </div>
 
             {failure && (
-              <div role="alert" className="flex flex-col gap-2 rounded-xl bg-red-50 p-4 text-red-800 dark:bg-red-950 dark:text-red-200">
+              <Notice tone="critical" role="alert">
                 {failure.kind === "credit" && (
                   <>
                     <p>{START_MESSAGES.noCredit}</p>
@@ -233,7 +234,7 @@ function FormContent() {
                   </>
                 )}
                 {failure.kind === "other" && <p>{failure.message}</p>}
-              </div>
+              </Notice>
             )}
 
             <button

@@ -1,5 +1,6 @@
 "use client";
 
+import { Notice } from "@/features/layout/Notice";
 import { Page, PageHeader } from "@/features/layout/Page";
 import { ChevronDown, CircleAlert, Lightbulb, MessageSquareQuote, ThumbsUp } from "lucide-react";
 import Link from "next/link";
@@ -30,7 +31,7 @@ export function ReportRoute() {
   const id = Number(params.id);
   if (!Number.isInteger(id) || id <= 0) {
     return (
-      <p role="alert" className="p-8 text-red-600">
+      <p role="alert" className="p-8 text-danger">
         {REPORT_MESSAGES.notFound}
       </p>
     );
@@ -60,7 +61,7 @@ function ReportContent({ id }: { id: number }) {
       state.code === "NOT_FOUND" ? REPORT_MESSAGES.notFound : state.code === "INVALID_STATE" ? REPORT_MESSAGES.notReady : state.message;
     return (
       <Page className="gap-4">
-        <p role="alert" className="text-red-600">
+        <p role="alert" className="text-danger">
           {message}
         </p>
         <Link href={`/interviews/${id}`} className="text-sm underline">
@@ -77,10 +78,10 @@ function ReportContent({ id }: { id: number }) {
 
       <section role="status" aria-live="polite" aria-label="평가 상태">
         {report.status === "PREPARING" && (
-          <p className="rounded-xl bg-amber-50 p-4 text-amber-900 dark:bg-amber-950 dark:text-amber-200">{REPORT_MESSAGES.preparing}</p>
+          <Notice tone="info">{REPORT_MESSAGES.preparing}</Notice>
         )}
         {report.status === "PENDING" && (
-          <p className="rounded-xl bg-amber-50 p-4 text-amber-900 dark:bg-amber-950 dark:text-amber-200">{REPORT_MESSAGES.pending}</p>
+          <Notice tone="info">{REPORT_MESSAGES.pending}</Notice>
         )}
         {report.status === "EVAL_FAILED" && <Failed id={id} report={report} onRetried={reload} />}
         {report.status !== "EVALUATED" && feedback.streaming && (
@@ -121,7 +122,7 @@ function Failed({ id, report, onRetried }: { id: number; report: Report; onRetri
   }
 
   return (
-    <div className="flex flex-col gap-2 rounded-xl bg-red-50 p-4 text-red-800 dark:bg-red-950 dark:text-red-200">
+    <Notice tone="critical">
       <p>{REPORT_MESSAGES.failed}</p>
       {report.retriesLeft > 0 ? (
         <button
@@ -140,7 +141,7 @@ function Failed({ id, report, onRetried }: { id: number; report: Report; onRetri
           {error}
         </p>
       )}
-    </div>
+    </Notice>
   );
 }
 
@@ -274,7 +275,7 @@ function QuestionItem({ q, feedback }: { q: QuestionFeedback; feedback: ShownTex
             )}
             {q.improvedAnswer && (
               <div className="flex flex-col gap-1.5 rounded-xl bg-good-soft p-4 dark:bg-zinc-800">
-                <dt className="flex items-center gap-1.5 font-bold text-good dark:text-emerald-300">
+                <dt className="flex items-center gap-1.5 font-bold text-good">
                   <Lightbulb aria-hidden="true" className="size-4" />
                   개선 답안 예시
                 </dt>
@@ -307,7 +308,7 @@ function QuestionItem({ q, feedback }: { q: QuestionFeedback; feedback: ShownTex
               {q.followUps.map((f, i) => (
                 <li key={i} className="flex flex-col gap-1.5">
                   <p className="flex items-start gap-1.5 font-semibold">
-                    <span aria-hidden="true" className="mt-0.5 rounded bg-primary-soft px-1.5 text-xs leading-5 font-bold text-primary-700 dark:bg-primary-950 dark:text-primary-300">
+                    <span aria-hidden="true" className="mt-0.5 rounded bg-primary-soft px-1.5 text-xs leading-5 font-bold text-primary-700">
                       꼬리
                     </span>
                     {f.question}

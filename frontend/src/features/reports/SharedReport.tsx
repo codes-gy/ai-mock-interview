@@ -53,7 +53,7 @@ export function SharedReport({ token }: { token: string }) {
       {state.kind === "loading" && <p className="text-muted">리포트를 불러오고 있습니다…</p>}
       {state.kind === "error" && (
         <div className="flex flex-col gap-2">
-          <p role="alert" className="text-red-600">
+          <p role="alert" className="text-danger">
             {state.message}
           </p>
           <Link href="/" className="text-sm underline">

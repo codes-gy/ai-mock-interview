@@ -102,7 +102,7 @@ function CreditLedgerPanel() {
   if (state.kind === "error") {
     return (
       <div className="flex flex-col items-start gap-3">
-        <p role="alert" className="text-red-600">
+        <p role="alert" className="text-danger">
           {state.message}
         </p>
         <button
@@ -157,7 +157,7 @@ function CreditLedgerPanel() {
                     {entry.reason && <span className="ml-2 text-muted">({REASON_LABELS[entry.reason]})</span>}
                     {entry.note && <span className="ml-2 text-muted">({entry.note})</span>}
                   </td>
-                  <td className={`py-2 text-right font-semibold ${entry.amount < 0 ? "text-red-600" : "text-primary-700"}`}>
+                  <td className={`py-2 text-right font-semibold ${entry.amount < 0 ? "text-danger" : "text-primary-700"}`}>
                     {entry.amount > 0 ? `+${entry.amount}` : entry.amount}
                   </td>
                 </tr>
@@ -263,7 +263,7 @@ function PurchasePanel({ onCharged }: { onCharged: () => Promise<void> }) {
         </p>
       )}
       {state.kind === "failed" && (
-        <p role="alert" className="text-sm text-red-600">
+        <p role="alert" className="text-sm text-danger">
           {state.message}
         </p>
       )}

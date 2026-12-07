@@ -61,7 +61,7 @@ export function Dashboard() {
                       className="card group flex flex-col gap-3 p-6 transition-shadow hover:shadow-md"
                     >
                       <span className="flex items-center justify-between">
-                        <span aria-hidden="true" className="grid size-11 place-items-center rounded-xl bg-primary-soft text-primary-700 dark:bg-primary-950 dark:text-primary-300">
+                        <span aria-hidden="true" className="grid size-11 place-items-center rounded-xl bg-primary-soft text-primary-700">
                           <Icon className="size-5" />
                         </span>
                         <span id={`${idBase}-step-${i}-order`} className="rounded-full bg-zinc-100 px-2.5 py-1 text-xs font-semibold text-muted dark:bg-zinc-800">

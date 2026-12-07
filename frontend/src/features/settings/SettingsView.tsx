@@ -1,5 +1,6 @@
 "use client";
 
+import { Notice } from "@/features/layout/Notice";
 import { Page, PageHeader } from "@/features/layout/Page";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
@@ -102,7 +103,7 @@ function SettingsContent({ isDemo }: { isDemo: boolean }) {
           )}
         </section>
 
-        <section aria-labelledby="withdraw-title" className="card flex flex-col gap-3 p-5 ring-1 ring-red-100 md:col-span-2 2xl:col-span-1 dark:ring-red-950">
+        <section aria-labelledby="withdraw-title" className="card flex flex-col gap-3 p-5 ring-1 ring-danger-line md:col-span-2 2xl:col-span-1">
           <h2 id="withdraw-title" className="font-semibold">
             회원 탈퇴
           </h2>
@@ -125,9 +126,9 @@ function SettingsContent({ isDemo }: { isDemo: boolean }) {
       </div>
 
       {error && (
-        <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">
+        <Notice tone="critical" role="alert">
           {error}
-        </p>
+        </Notice>
       )}
 
       {confirm === "data" && (

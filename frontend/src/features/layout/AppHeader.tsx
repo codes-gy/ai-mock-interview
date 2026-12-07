@@ -97,7 +97,7 @@ export function AppHeader() {
             )}
             <Link
               href="/credits"
-              className="flex items-center gap-1.5 rounded-full bg-primary-soft px-3 py-1.5 font-semibold text-primary-700 hover:bg-primary-100 dark:bg-primary-950 dark:text-primary-300"
+              className="flex items-center gap-1.5 rounded-full bg-primary-soft px-3 py-1.5 font-semibold text-primary-700 hover:bg-primary-100"
             >
               <Ticket aria-hidden="true" className="size-4" />
               {/* 좁은 화면에서는 아이콘과 숫자만 보인다. 화면 읽기에는 "이용권 N개"로 읽힌다 */}

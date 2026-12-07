@@ -431,6 +431,13 @@ PDF 추출 라이브러리로 PDFBox 3.0.8을 고른 이유: 순수 자바라 �
 | `src/lib/errors.ts` | 오류 `code`를 화면 메시지로 바꾸는 표 |
 | `src/test/msw/` | API 모킹 핸들러 (정상, 402, 409, 410, 429, 503 응답) |
 
+### 6.2.1 디자인 시스템 (ADR-018)
+
+- 당근의 SEED Design(`@seed-design/react`, `@seed-design/css`, `@seed-design/tailwind4-theme`, Apache-2.0)을 쓴다. 규칙은 `frontend/DESIGN.md`에 있다.
+- 색은 SEED 의미 토큰이다. `globals.css`가 우리 색 이름(page, surface, muted, line, primary, good, caution, danger, info)을 SEED 토큰에 연결하고, 브랜드 색은 당근 주황 대신 SEED의 파랑 팔레트로 바꾼다.
+- 다크 모드는 html의 `data-seed-user-color-scheme`이 정한다. 첫 화면 전 스크립트와 전환 버튼(`features/layout/theme.ts`)이 저장한 테마나 운영체제 설정으로 이 값을 적고, Tailwind의 `dark:`도 같은 값을 본다.
+- 버튼과 배지는 `lib/ui.ts`가 SEED 레시피 클래스로 만들고, 안내 상자는 `features/layout/Notice.tsx`(SEED Callout)를 쓴다. 더 필요한 부품은 SEED CLI가 `src/seed-design/ui`에 복사한다(고치지 않음, 린트 제외, LICENSE와 NOTICE 동봉).
+
 ### 6.3 인증과 요청 경로
 
 - 브라우저는 항상 같은 출처(`https://<vercel 도메인>/api/**`)로 요청하고, Next.js의 `rewrites`가 Heroku 백엔드로 전달한다.

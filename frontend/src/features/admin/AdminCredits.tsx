@@ -85,13 +85,13 @@ export function AdminCredits() {
             className="rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2.5 text-sm focus:border-primary focus:bg-white focus:outline-none dark:border-zinc-700 dark:bg-zinc-900"
           />
         </div>
-        <button type="submit" className={buttonClass("secondary", "sm", "py-2.5")}>
+        <button type="submit" className={buttonClass("secondary", "sm")}>
           <Search aria-hidden="true" className="size-4" />
           찾기
         </button>
       </form>
       {lookupError && (
-        <p role="alert" className="text-sm text-red-600">
+        <p role="alert" className="text-sm text-danger">
           {lookupError}
         </p>
       )}
@@ -151,7 +151,7 @@ function AdjustForm({ email, user, onDone }: { email: string; user: FoundUser; o
   return (
     <div className="flex flex-col gap-4 rounded-2xl bg-zinc-50 p-5 dark:bg-zinc-800/60">
       <section aria-label="찾은 사용자" className="flex flex-wrap items-center gap-3 text-sm">
-        <span aria-hidden="true" className="grid size-10 place-items-center rounded-full bg-primary-soft text-primary-700 dark:bg-primary-950 dark:text-primary-300">
+        <span aria-hidden="true" className="grid size-10 place-items-center rounded-full bg-primary-soft text-primary-700">
           <UserRound className="size-5" />
         </span>
         <span className="font-semibold">사용자 #{user.userId}</span>
@@ -204,7 +204,7 @@ function AdjustForm({ email, user, onDone }: { email: string; user: FoundUser; o
         />
         <p className="text-xs text-muted">사유는 사용자의 이용권 내역에도 보입니다. 연락처 같은 개인정보는 가려서 저장합니다.</p>
         {error && (
-          <p role="alert" className="text-sm text-red-600">
+          <p role="alert" className="text-sm text-danger">
             {error}
           </p>
         )}
@@ -249,7 +249,7 @@ function RecentTable({ recent }: { recent: Adjustment[] | null }) {
             <td>{timeFormat.format(new Date(r.createdAt))}</td>
             <td>{ACTION_LABEL[r.action as Action]}</td>
             <td>{r.userId == null ? "탈퇴" : `#${r.userId}`}</td>
-            <td className={`text-right font-semibold ${r.action === "REVOKE" ? "text-red-600" : "text-primary-700"}`}>
+            <td className={`text-right font-semibold ${r.action === "REVOKE" ? "text-danger" : "text-primary-700"}`}>
               {r.action === "REVOKE" ? `-${r.amount}` : `+${r.amount}`}
             </td>
             <td>{r.reason}</td>
