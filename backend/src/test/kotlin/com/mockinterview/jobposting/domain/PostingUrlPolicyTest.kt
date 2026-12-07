@@ -31,6 +31,18 @@ class PostingUrlPolicyTest {
     }
 
     @Test
+    fun `REQ-JD-01 한글 도메인 주소도 받고, 읽을 때는 퓨니코드로 바꾼다`() {
+        PostingUrlPolicy.violation("https://채용.한국/posting/1").shouldBeNull()
+        PostingUrlPolicy.toUri("https://채용.한국/posting/1").host shouldBe "xn--oo5bn6h.xn--3e0b707e"
+        PostingUrlPolicy.toUri("https://jobs.example.com/채용/1").host shouldBe "jobs.example.com"
+    }
+
+    @Test
+    fun `REQ-JD-01 경계 밑줄이 든 호스트는 표준 주소가 아니라서 받지 않는다(화면 검사와 같다)`() {
+        PostingUrlPolicy.violation("https://my_company.career.co.kr/1") shouldBe PostingUrlPolicy.FORMAT_MESSAGE
+    }
+
+    @Test
     fun `REQ-JD-01 null은 주소를 입력하지 않은 것이다`() {
         PostingUrlPolicy.violation(null) shouldBe PostingUrlPolicy.REQUIRED_MESSAGE
     }

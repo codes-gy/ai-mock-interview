@@ -130,10 +130,14 @@ app:
   # 공고 주소로 페이지 읽기 (REQ-JD-01, ADR-017). 내부망 주소는 막는다(로컬 실행과 E2E만 허용)
   job-posting:
     fetch:
-      timeout: 10s                  # 연결과 응답 대기 각각
+      timeout: 10s                  # 연결과 응답 머리말 대기 각각
+      total-timeout: 30s            # 넘겨주기와 본문 받기를 합친 한 번의 읽기 전체
       max-bytes: 2097152            # 응답 최대 2MB
       max-redirects: 3              # 넘겨주기(리다이렉트) 최대 횟수
       allow-private-hosts: ${JOB_POSTING_FETCH_ALLOW_PRIVATE_HOSTS:false}
+    rate-limit:                     # 사용자마다 (서버 메모리에 기록, 웹 서버 한 대 기준)
+      per-minute: 5                 # 1분에 읽는 횟수
+      concurrent: 1                 # 한 번에 읽는 건수
   # 평가 정책 값 (기획서 7장, REQ-EVAL-05)
   evaluation:
     max-retries: 2                # 평가 실패 후 재평가 최대 횟수 (이용권 차감 없음)

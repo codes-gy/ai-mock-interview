@@ -135,6 +135,22 @@ class JobPostingUrlIntegrationTest : IntegrationTest() {
     }
 
     @Test
+    fun `REQ-JD-01 경계 공고 페이지는 1분에 5번까지 읽고 6번째는 429, 붙여 넣은 본문 등록은 세지 않는다`() {
+        val user = mockMvc.signupSession("user@example.com")
+        page("/limit", "<html><body><main><p>$description</p></main></body></html>")
+
+        repeat(5) { mockMvc.registerPosting(user, rawText = null, url = url("/limit")).status shouldBe 202 }
+        val limited = mockMvc.registerPosting(user, rawText = null, url = url("/limit"))
+        limited.status shouldBe 429
+        limited.contentAsString shouldContain """"code":"RATE_LIMITED""""
+        hits.get() shouldBe 5
+
+        mockMvc.registerPosting(user, rawText = postingText(80), url = url("/limit")).status shouldBe 202
+        clock.advance(java.time.Duration.ofMinutes(1))
+        mockMvc.registerPosting(user, rawText = null, url = url("/limit")).status shouldBe 202
+    }
+
+    @Test
     fun `REQ-JD-01 주소 없이 본문으로 등록한 예전 공고는 상세의 원문 주소가 비어 있다`() {
         val user = mockMvc.signupSession("user@example.com")
         val id = mockMvc.registerPosting(user).postingId()

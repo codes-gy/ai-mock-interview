@@ -41,7 +41,7 @@ class PostingTextExtractorTest {
         val html = """
             <html><head><title>백엔드 개발자 채용</title><style>p{color:red}</style></head>
             <body><header>로그인 회원가입</header><nav>채용 홈</nav>
-            <main><h1>백엔드 개발자</h1><p>담당 업무</p><ul><li>주문 API 설계</li><li>성능 개선</li></ul><script>track()</script></main>
+            <main><h1>백엔드 개발자</h1><p>담당 업무</p><ul><li>주문 API 설계</li><li>성능 개선</li></ul><p>자격 요건: Kotlin과 Spring Boot 경력 3년 이상, 장애 대응 경험</p><script>track()</script></main>
             <footer>회사 소개 개인정보처리방침</footer></body></html>
         """.trimIndent()
 
@@ -51,6 +51,45 @@ class PostingTextExtractorTest {
         text shouldContain "담당 업무\n"
         text shouldContain "주문 API 설계\n성능 개선"
         listOf("로그인", "채용 홈", "track()", "color:red", "개인정보처리방침").forEach { text shouldNotContain it }
+    }
+
+    @Test
+    fun `REQ-JD-01 경계 메뉴와 머리말을 빼고 나니 본문이 50자보다 짧으면 머리말과 옆 칸까지 다시 읽는다`() {
+        val html = """
+            <html><body><header><h1>백엔드 개발자 채용</h1><p>주문과 결제 API를 설계하고 운영할 개발자를 찾습니다. Kotlin 경력 3년 이상.</p></header>
+            <main><p>지원하기</p></main></body></html>
+        """.trimIndent()
+
+        extract(html)!! shouldContain "주문과 결제 API를 설계하고 운영할 개발자를 찾습니다."
+    }
+
+    @Test
+    fun `REQ-JD-01 본문 전체가 form 안에 든 페이지(ASP NET 같은 옛 채용 사이트)도 본문을 읽는다`() {
+        val html = """
+            <html><head><title>채용 공고</title></head>
+            <body><form id="form1"><input type="hidden" name="__VIEWSTATE" value="abc"/>
+            <div><h2>담당 업무</h2><p>민원 시스템 백엔드 개발과 운영을 맡습니다.</p><h2>자격 요건</h2><p>Java 개발 경력 2년 이상</p></div>
+            <button>지원하기</button></form></body></html>
+        """.trimIndent()
+
+        val text = extract(html)!!
+
+        text shouldContain "민원 시스템 백엔드 개발과 운영을 맡습니다."
+        text shouldContain "Java 개발 경력 2년 이상"
+        text shouldNotContain "지원하기"
+    }
+
+    @Test
+    fun `REQ-JD-01 경계 구조화된 설명이 50자보다 짧으면(한 줄 소개) 화면 본문을 대신 쓴다`() {
+        val html = """
+            <html><head><title>백엔드 개발자</title>
+            <script type="application/ld+json">{"@type":"JobPosting","title":"백엔드 개발자","description":"함께 성장할 개발자를 찾습니다"}</script></head>
+            <body><main><p>담당 업무: 주문과 결제 API를 설계하고 운영합니다. 자격 요건: Kotlin 경력 3년 이상, 장애 대응 경험.</p></main></body></html>
+        """.trimIndent()
+
+        val text = extract(html)!!
+
+        text shouldContain "주문과 결제 API를 설계하고 운영합니다."
     }
 
     @Test

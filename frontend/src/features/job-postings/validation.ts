@@ -35,7 +35,8 @@ export function validatePostingUrl(raw: string): string | null {
   if (!/^https?:\/\//i.test(value)) return JOB_POSTING_MESSAGES.urlFormat;
   try {
     const url = new URL(value);
-    if (url.hostname === "" || url.username !== "" || url.password !== "") return JOB_POSTING_MESSAGES.urlFormat;
+    // 밑줄이 든 호스트는 표준 주소가 아니라서 서버(PostingUrlPolicy)가 받지 않는다
+    if (url.hostname === "" || url.hostname.includes("_") || url.username !== "" || url.password !== "") return JOB_POSTING_MESSAGES.urlFormat;
   } catch {
     return JOB_POSTING_MESSAGES.urlFormat;
   }

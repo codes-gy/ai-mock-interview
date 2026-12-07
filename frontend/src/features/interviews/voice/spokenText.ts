@@ -12,8 +12,8 @@ function ordinal(seq: number): string {
   return name ? `${name} 번째` : `${seq}번째`;
 }
 
-/** 질문 글 앞의 번호: [1], [ 1 ], 1., 1), Q1., Q1) */
-const LEADING_NUMBER = /^\s*(?:\[\s*\d+\s*\]|Q?\d+\s*[.)])\s*/i;
+/** 질문 글 앞의 번호: [1], [ 1 ], 1., 1), Q1., Q1). 3.5년처럼 바로 숫자가 이어지는 소수는 번호가 아니다 */
+const LEADING_NUMBER = /^\s*(?:\[\s*\d+\s*\]|Q?\d+\s*[.)](?!\d))\s*/i;
 
 /** 소리 내지 않을 기호를 빼고 쉼이 필요한 자리는 쉼표로 바꾼다 */
 export function cleanForSpeech(text: string): string {
@@ -36,11 +36,12 @@ export function spokenQuestion(question: { seq: number; followUpIndex: number; t
 
 /**
  * 문장마다 나눈다. 문장을 따로 읽으면 사이에 자연스러운 쉼이 생기고, 긴 글을 한 번에 읽을 때
- * 브라우저가 중간에 끊는 문제(Chrome은 약 15초)도 피한다. 3.5 같은 숫자 속 마침표에서는 나누지 않는다.
+ * 브라우저가 중간에 끊는 문제(Chrome은 약 15초)도 피한다. 문장 부호 뒤에 공백이나 글 끝이 올 때만 나눠서
+ * 3.5나 Node.js 같은 낱말 속 마침표에서는 나누지 않는다.
  */
 export function splitSentences(text: string): string[] {
   return text
-    .split(/(?<=[.?!。])(?!\d)\s*/)
+    .split(/(?<=[.?!。])(?=\s|$)/)
     .map((s) => s.trim())
     .filter((s) => s.length > 0);
 }

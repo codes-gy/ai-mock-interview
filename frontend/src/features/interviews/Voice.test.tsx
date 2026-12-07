@@ -37,6 +37,10 @@ class FakeSpeech implements SpeechEngine {
     this.spoken.push(text);
     this.speechEnd = onEnd ?? null;
   }
+  /** 끝 알림 대신 쓰는 타이머의 동작은 readingTimer.test.ts가 따로 확인한다 */
+  speaking() {
+    return false;
+  }
   cancelSpeech() {
     this.cancels++;
     this.speechEnd = null;

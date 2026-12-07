@@ -1,5 +1,6 @@
 package com.mockinterview.jobposting.domain
 
+import java.net.IDN
 import java.net.URI
 import java.net.URISyntaxException
 import java.net.URL
@@ -36,21 +37,28 @@ object PostingUrlPolicy {
         }
     }
 
-    /** 규칙을 지킨 주소를 [URI]로 바꾼다. 한글처럼 인코딩하지 않은 글자가 있으면 인코딩한다 */
+    /**
+     * 규칙을 지킨 주소를 [URI]로 바꾼다. 경로의 한글처럼 인코딩하지 않은 글자는 인코딩하고,
+     * 한글 도메인(채용.한국)은 퓨니코드(xn--...)로 바꾼다. 밑줄이 든 호스트처럼 표준이 아닌 주소는 호스트가 없는 것으로 본다
+     */
     fun toUri(url: String): URI = requireNotNull(toUriOrNull(normalize(url))) { FORMAT_MESSAGE }
 
-    private fun toUriOrNull(url: String): URI? =
-        try {
+    private fun toUriOrNull(url: String): URI? {
+        val parsed = try {
             URI(url)
         } catch (_: URISyntaxException) {
-            encoded(url)
+            null
         }
+        // URI(String)는 한글 도메인을 오류 없이 받되 호스트를 비워 둔다. 그때도 다시 만들어 본다
+        return if (parsed?.host != null) parsed else encoded(url) ?: parsed
+    }
 
     @Suppress("DEPRECATION") // URL(String)은 주소를 나누는 데만 쓰고, 인코딩은 다중 인자 URI 생성자가 한다
     private fun encoded(url: String): URI? =
         try {
             val parsed = URL(url)
-            URI(parsed.protocol, parsed.userInfo, parsed.host, parsed.port, parsed.path, parsed.query, parsed.ref)
+            val host = parsed.host.takeIf { it.isNotEmpty() }?.let { IDN.toASCII(it, IDN.USE_STD3_ASCII_RULES) }
+            URI(parsed.protocol, parsed.userInfo, host, parsed.port, parsed.path, parsed.query, parsed.ref).takeIf { it.host != null }
         } catch (_: Exception) {
             null
         }

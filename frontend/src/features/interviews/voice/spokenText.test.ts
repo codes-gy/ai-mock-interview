@@ -16,6 +16,13 @@ describe("질문을 소리 내어 읽을 문장", () => {
     );
   });
 
+  it("[REQ-VOI-03] 경계 질문이 소수(3.5년)로 시작하면 번호로 보지 않고 그대로 읽는다", () => {
+    expect(spokenQuestion({ seq: 1, followUpIndex: 0, text: "3.5년 동안 맡은 프로젝트를 설명해 주세요." })).toBe(
+      "첫 번째 질문입니다. 3.5년 동안 맡은 프로젝트를 설명해 주세요.",
+    );
+    expect(spokenQuestion({ seq: 2, followUpIndex: 0, text: "2) 장애 경험을 말해 주세요." })).toBe("두 번째 질문입니다. 장애 경험을 말해 주세요.");
+  });
+
   it("[REQ-VOI-03] 경계 순서 이름이 없는 큰 번호는 숫자로 말한다", () => {
     expect(spokenQuestion({ seq: 11, followUpIndex: 0, text: "질문" })).toBe("11번째 질문입니다. 질문");
   });
@@ -28,6 +35,10 @@ describe("질문을 소리 내어 읽을 문장", () => {
 describe("문장 나누기", () => {
   it("[REQ-VOI-03] 마침표, 물음표, 느낌표마다 나눠 문장 사이에 쉼이 생기게 한다", () => {
     expect(splitSentences("첫 번째 질문입니다. 어떤 일을 했나요? 결과도 말해 주세요!")).toEqual(["첫 번째 질문입니다.", "어떤 일을 했나요?", "결과도 말해 주세요!"]);
+  });
+
+  it("[REQ-VOI-03] 경계 기술 이름 속 마침표(Node.js, Vue.js)에서는 나누지 않는다", () => {
+    expect(splitSentences("Node.js와 Vue.js 경험을 말해 주세요. 어려웠던 점은요?")).toEqual(["Node.js와 Vue.js 경험을 말해 주세요.", "어려웠던 점은요?"]);
   });
 
   it("[REQ-VOI-03] 경계 숫자 속 마침표(3.5배)는 나누지 않고, 빈 문장은 버린다", () => {

@@ -4,6 +4,7 @@ import com.mockinterview.jobposting.application.PostingFetchException
 import com.mockinterview.jobposting.application.PostingFetchFailure
 import com.sun.net.httpserver.HttpServer
 import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.matchers.comparables.shouldBeLessThan
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import org.junit.jupiter.api.AfterEach
@@ -116,6 +117,28 @@ class PostingPageFetcherTest {
     }
 
     @Test
+    fun `REQ-JD-01 보안 머리말은 바로 오고 본문을 아주 천천히 보내도 전체 제한 시간이 지나면 끊는다`() {
+        server.createContext("/trickle") { ex ->
+            ex.responseHeaders.add("Content-Type", "text/html; charset=utf-8")
+            ex.sendResponseHeaders(200, 0)
+            runCatching {
+                ex.responseBody.use { out ->
+                    repeat(40) {
+                        out.write('a'.code)
+                        out.flush()
+                        Thread.sleep(100)
+                    }
+                }
+            }
+        }
+        val fetcher = PostingPageFetcher(PostingPageFetcher.Settings(timeout = Duration.ofSeconds(2), totalTimeout = Duration.ofMillis(800), allowPrivateHosts = true))
+
+        val started = System.nanoTime()
+        shouldThrow<PostingFetchException> { fetcher.fetch(URI("$base/trickle")) }.failure shouldBe PostingFetchFailure.TIMEOUT
+        Duration.ofNanos(System.nanoTime() - started) shouldBeLessThan Duration.ofSeconds(3)
+    }
+
+    @Test
     fun `REQ-JD-01 보안 내부 주소 차단이 켜져 있으면 로컬 서버에 요청을 보내지 않는다`() {
         route("/job")
 
@@ -134,13 +157,19 @@ class PostingPageFetcherTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = ["127.0.0.1", "10.0.0.5", "172.16.3.4", "192.168.0.10", "169.254.169.254", "0.0.0.0", "100.64.0.1", "::1", "fc00::1", "fe80::1", "224.0.0.1"])
+    @ValueSource(
+        strings = [
+            "127.0.0.1", "10.0.0.5", "172.16.3.4", "192.168.0.10", "169.254.169.254", "0.0.0.0", "100.64.0.1", "::1", "fc00::1", "fe80::1", "224.0.0.1",
+            // IPv4를 품은 IPv6: NAT64(64:ff9b::/96), 6to4(2002::/16), IPv4 호환(::a.b.c.d), Teredo(2001::/32)
+            "64:ff9b::a9fe:a9fe", "64:ff9b::7f00:1", "2002:a9fe:a9fe::1", "2002:c0a8:1::1", "::a9fe:a9fe", "2001:0:4136:e378:8000:63bf:3fff:fdd2",
+        ],
+    )
     fun `REQ-JD-01 보안 루프백, 사설망, 링크 로컬(클라우드 메타데이터), 멀티캐스트 주소는 내부 주소다`(address: String) {
         PostingPageFetcher.isInternal(InetAddress.getByName(address)) shouldBe true
     }
 
     @ParameterizedTest
-    @ValueSource(strings = ["8.8.8.8", "93.184.216.34", "2606:4700:4700::1111"])
+    @ValueSource(strings = ["8.8.8.8", "93.184.216.34", "2606:4700:4700::1111", "64:ff9b::808:808", "2002:808:808::1"])
     fun `REQ-JD-01 보안 공개 주소는 내부 주소가 아니다`(address: String) {
         PostingPageFetcher.isInternal(InetAddress.getByName(address)) shouldBe false
     }

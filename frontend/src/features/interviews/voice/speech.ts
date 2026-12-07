@@ -32,6 +32,8 @@ export interface SpeechEngine {
   readonly synthesisSupported: boolean;
   /** 읽기가 끝나면(중간에 끊겨도) [onEnd]를 부른다. 음성 합성이 없으면 바로 부른다 */
   speak: (text: string, onEnd?: () => void) => void;
+  /** 아직 읽고 있거나 읽을 문장이 남았는지 */
+  speaking: () => boolean;
   cancelSpeech: () => void;
 }
 
@@ -171,6 +173,9 @@ export function browserSpeechEngine(): SpeechEngine {
         if (i === sentences.length - 1) utterance.onend = done;
         synthesis.speak(utterance);
       });
+    },
+    speaking() {
+      return synthesis ? synthesis.speaking || synthesis.pending : false;
     },
     cancelSpeech() {
       synthesis?.cancel();

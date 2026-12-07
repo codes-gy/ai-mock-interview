@@ -20,10 +20,12 @@ const H = 220;
 const PAD = { top: 12, right: 8, bottom: 28, left: 32 };
 
 /** 눈금 상한: 최댓값보다 크거나 같은 보기 좋은 수 */
-function niceMax(v: number) {
+export function niceMax(v: number) {
   if (v <= 4) return 4;
   const step = 10 ** Math.floor(Math.log10(v));
-  return Math.ceil(v / step) * step;
+  const max = Math.ceil(v / step) * step;
+  // 가운데 눈금(max / 2)이 정수가 되게 한다. 홀수가 나오는 건 5~9(자릿수 단위 1)뿐이라 하나 더 올린다
+  return max % 2 === 0 ? max : max + step;
 }
 
 export function DailyInterviewsChart({ days }: { days: Day[] }) {

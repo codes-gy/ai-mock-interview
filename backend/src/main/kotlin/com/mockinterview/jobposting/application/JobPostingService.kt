@@ -103,12 +103,14 @@ class JobPostingService(
     private val injectionGuard: InjectionGuard,
     private val usages: List<JobPostingUsage>,
     private val pageReader: PostingPageReader,
+    private val fetchLimiter: PostingFetchLimiter,
     private val transactions: TransactionTemplate,
     private val clock: Clock,
 ) {
     /**
      * 공고 등록 (REQ-JD-01, ADR-017). 페이지 읽기는 최대 몇 초 걸리므로 트랜잭션 밖에서 하고, 저장만 트랜잭션으로 묶는다.
      * 페이지를 읽지 못하거나 읽은 본문이 너무 짧으면 422 `JOB_POSTING_FETCH_FAILED`이고 아무것도 저장하지 않는다.
+     * 페이지 읽기는 사용자마다 1분에 5번, 한 번에 1건까지다(넘으면 429 `RATE_LIMITED`, [PostingFetchLimiter]).
      */
     fun register(user: CurrentUser, command: RegisterJobPostingCommand): JobPostingAccepted {
         val violation = PostingUrlPolicy.violation(command.url)
@@ -118,7 +120,8 @@ class JobPostingService(
         if (violation != null) throw BusinessException(ErrorCode.VALIDATION_FAILED, violation)
 
         val url = PostingUrlPolicy.normalize(command.url!!)
-        val text = command.rawText?.let(JobPostingPolicy::normalize) ?: readPage(url)
+        // 붙여 넣은 본문은 페이지를 읽지 않으므로 요청 제한에 세지 않는다
+        val text = command.rawText?.let(JobPostingPolicy::normalize) ?: fetchLimiter.acquire(user.id).use { readPage(url) }
 
         return transactions.execute {
             val posting = postings.save(

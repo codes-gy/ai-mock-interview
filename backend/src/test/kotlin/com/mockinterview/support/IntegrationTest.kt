@@ -44,11 +44,13 @@ abstract class IntegrationTest {
     @Autowired protected lateinit var jdbc: JdbcTemplate
     @Autowired protected lateinit var clock: MutableClock
     @Autowired protected lateinit var jobExecutor: ManualJobExecutor
+    @Autowired private lateinit var postingFetchLimiter: com.mockinterview.jobposting.application.PostingFetchLimiter
 
     @BeforeEach
     fun resetState() {
         clock.setTo(DEFAULT_NOW)
         jobExecutor.reset()
+        postingFetchLimiter.clear() // 공고 페이지 읽기 횟수는 서버 메모리에 남으므로 테스트마다 비운다
         val tables = jdbc.queryForList(
             """
             SELECT tablename FROM pg_tables

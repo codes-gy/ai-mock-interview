@@ -15,15 +15,20 @@ import java.nio.charset.Charset
 /**
  * 공고 페이지 HTML에서 공고 본문을 뽑는다 (REQ-JD-01, ADR-017).
  * 1. 채용 사이트가 검색 엔진용으로 넣는 구조화된 공고 정보(JSON-LD `JobPosting`)가 있으면 제목, 회사, 설명을 쓴다.
- * 2. 없으면 스크립트, 스타일, 메뉴, 머리말, 바닥글 같은 요소를 뺀 화면 글자를 줄 단위로 읽는다.
+ *    설명이 짧아 최소 길이에 못 미치면(한 줄 소개) 화면 글자를 대신 쓴다.
+ * 2. 없으면 스크립트, 스타일, 메뉴, 머리말, 바닥글, 입력 칸과 버튼을 뺀 화면 글자를 줄 단위로 읽는다.
+ *    그렇게 뺐더니 최소 길이에 못 미치면(공고를 머리말이나 옆 칸에 둔 사이트) 스크립트와 입력 칸만 빼고 다시 읽는다.
+ *    페이지 전체를 form 하나로 감싼 옛 사이트(ASP.NET 등)가 있어 form은 통째로 빼지 않는다.
  * 본문은 최대 길이([JobPostingPolicy.MAX_TEXT_LENGTH])까지만 담는다. 본문 글자가 없으면 null.
  */
 class PostingTextExtractor(private val json: ObjectMapper) {
 
     fun extract(body: ByteArray, contentType: String?, url: URI): String? {
         val document = Jsoup.parse(ByteArrayInputStream(body), charsetOf(contentType), url.toString())
-        val text = fromStructuredData(document) ?: fromPage(document) ?: return null
-        return truncate(text)
+        // 대신 쓰는 글이 최소 길이를 넘을 때만 바꾼다. 둘 다 짧으면 잡음이 적은 쪽(구조화된 정보)을 쓴다
+        val structured = fromStructuredData(document)
+        val text = structured?.takeIf(::longEnough) ?: fromPage(document)?.takeIf(::longEnough) ?: structured ?: fromPage(document)
+        return text?.let(::truncate)
     }
 
     private fun fromStructuredData(document: org.jsoup.nodes.Document): String? {
@@ -50,8 +55,11 @@ class PostingTextExtractor(private val json: ObjectMapper) {
 
     private fun fromPage(document: org.jsoup.nodes.Document): String? {
         val body = document.body() ?: return null
-        body.select(NOISE).remove()
-        val text = blockText(body)
+        val light = body.clone().also { it.select(CODE_AND_CONTROLS).remove() }
+        val strict = light.clone().also { it.select(LAYOUT).remove() }
+        val strictText = blockText(strict)
+        val lightText = blockText(light)
+        val text = strictText.takeIf(::longEnough) ?: lightText.takeIf(::longEnough) ?: strictText.ifBlank { lightText }
         if (text.isBlank()) return null
         val title = document.title().trim()
         return if (title.isEmpty() || text.startsWith(title)) text else "$title\n$text"
@@ -85,6 +93,8 @@ class PostingTextExtractor(private val json: ObjectMapper) {
             .joinToString("\n")
     }
 
+    private fun longEnough(text: String) = text.codePointCount(0, text.length) >= JobPostingPolicy.MIN_TEXT_LENGTH
+
     private fun truncate(text: String): String {
         val max = JobPostingPolicy.MAX_TEXT_LENGTH
         if (text.codePointCount(0, text.length) <= max) return text
@@ -101,7 +111,11 @@ class PostingTextExtractor(private val json: ObjectMapper) {
             ?.takeIf { runCatching { Charset.isSupported(it) }.getOrDefault(false) }
 
     private companion object {
-        const val NOISE = "script, style, noscript, template, svg, iframe, nav, header, footer, aside, form, button, dialog"
+        /** 언제나 빼는 것: 코드, 입력 칸과 버튼 */
+        const val CODE_AND_CONTROLS = "script, style, noscript, template, svg, iframe, input, select, textarea, button, dialog"
+
+        /** 먼저 빼 보는 화면 틀: 메뉴, 머리말, 바닥글, 옆 칸 */
+        const val LAYOUT = "nav, header, footer, aside"
         val WHITESPACE = Regex("[\\s\\u00a0]+")
     }
 }

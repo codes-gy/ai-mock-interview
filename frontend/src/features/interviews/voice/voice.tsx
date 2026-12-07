@@ -1,5 +1,6 @@
 "use client";
 
+import { readingTimeoutMillis, scheduleReadingEnd } from "./readingTimer";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { type Listening, useSpeechEngine, type VoiceFailure } from "./speech";
 
@@ -54,9 +55,6 @@ export function useReadAloudSetting() {
 }
 
 /** 읽기가 끝났다는 신호가 오지 않을 때(브라우저에 따라 끝 알림을 빠뜨린다) 넉넉히 기다리는 시간 */
-function readingTimeoutMillis(text: string) {
-  return 3_000 + text.length * 200;
-}
 
 /**
  * 질문 하나를 읽는다 (REQ-VOI-03, REQ-VOI-01). 화면이 그려지면 [text]를 읽고, 다 읽으면 [onDone]을 부른다.
@@ -85,8 +83,8 @@ export function useQuestionReading(text: string, readAloud: boolean, onDone: () 
       done.current();
     };
     engine.speak(text, finish);
-    const timer = setTimeout(finish, readingTimeoutMillis(text));
-    return () => clearTimeout(timer);
+    // 끝 알림이 오지 않을 때만 쓰는 타이머. 시간이 지나도 아직 읽고 있으면 기다린다(질문 소리를 받아 적지 않게)
+    return scheduleReadingEnd({ timeoutMs: readingTimeoutMillis(text), isSpeaking: () => engine.speaking(), onDone: finish });
   }, [engine, text]);
 
   /** 다시 읽기: 읽는 중으로 바꾸고 처음부터 읽는다 */

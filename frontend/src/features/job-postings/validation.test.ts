@@ -41,6 +41,11 @@ describe("공고 주소 검증", () => {
     expect(validatePostingUrl("https://www.example.com/wd/12345")).toBeNull();
     expect(validatePostingUrl("  http://jobs.example.com/posting?id=1  ")).toBeNull();
     expect(validatePostingUrl("https://jobs.example.com/채용/1")).toBeNull();
+    expect(validatePostingUrl("https://채용.한국/posting/1")).toBeNull(); // 한글 도메인
+  });
+
+  it("[REQ-JD-01] 경계 밑줄이 든 호스트는 서버와 같이 받지 않는다", () => {
+    expect(validatePostingUrl("https://my_company.career.co.kr/1")).toBe(JOB_POSTING_MESSAGES.urlFormat);
   });
 
   it("[REQ-JD-01] 비었으면 입력하라고, http, https 주소가 아니면 형식을 안내한다", () => {
