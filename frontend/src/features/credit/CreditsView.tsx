@@ -1,10 +1,12 @@
 "use client";
 
-import Link from "next/link";
+import { Page, PageHeader } from "@/features/layout/Page";
+import { Ticket } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { RequireAuth } from "@/features/auth/RequireAuth";
 import { api, type Schemas } from "@/lib/api/client";
 import { toUserMessage } from "@/lib/errors";
+import { buttonClass } from "@/lib/ui";
 
 type Ledger = Schemas["CreditLedgerResponse"];
 type Entry = Schemas["LedgerEntryResponse"];
@@ -55,15 +57,14 @@ export function CreditsView() {
   return (
     <RequireAuth>
       {() => (
-        <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-4 py-16">
-          <header className="flex items-center justify-between gap-4">
-            <h1 className="text-2xl font-bold">이용권</h1>
-            <Link href="/dashboard" className="text-sm text-zinc-600 underline dark:text-zinc-400">
-              대시보드
-            </Link>
-          </header>
+        <Page>
+          <PageHeader
+            title="이용권"
+            back={{ href: "/dashboard", label: "대시보드" }}
+            description="면접 한 번에 이용권 1개를 씁니다. 질문을 만들지 못하거나 답변 없이 포기하면 돌려드립니다."
+          />
           <CreditLedgerPanel />
-        </main>
+        </Page>
       )}
     </RequireAuth>
   );
@@ -97,7 +98,7 @@ function CreditLedgerPanel() {
     setAttempt((n) => n + 1);
   }
 
-  if (state.kind === "loading") return <p className="text-zinc-500">이용권 내역을 불러오고 있습니다…</p>;
+  if (state.kind === "loading") return <p className="text-muted">이용권 내역을 불러오고 있습니다…</p>;
   if (state.kind === "error") {
     return (
       <div className="flex flex-col items-start gap-3">
@@ -107,7 +108,7 @@ function CreditLedgerPanel() {
         <button
           type="button"
           onClick={retry}
-          className="rounded-lg border border-zinc-300 px-3 py-1.5 text-sm hover:bg-zinc-50 dark:border-zinc-700 dark:hover:bg-zinc-900"
+          className={buttonClass("secondary", "sm")}
         >
           다시 시도
         </button>
@@ -115,44 +116,67 @@ function CreditLedgerPanel() {
     );
   }
 
-  const { balance, entries } = state.ledger;
+  const { balance } = state.ledger;
+  const entries = newestFirst(state.ledger.entries);
   return (
-    <>
-      <section aria-label="이용권 잔액" className="rounded-xl border border-zinc-200 p-4 dark:border-zinc-800">
-        <p className="text-sm text-zinc-500">남은 이용권</p>
-        <p className="text-3xl font-bold">{balance}개</p>
-      </section>
-      <PurchasePanel onCharged={refresh} />
-      {entries.length === 0 ? (
-        <p className="text-zinc-500">아직 이용권 내역이 없습니다.</p>
-      ) : (
-        <table aria-label="이용권 내역" className="w-full text-left text-sm">
-          <thead className="text-zinc-500">
-            <tr>
-              <th className="py-2 font-medium">시각</th>
-              <th className="py-2 font-medium">유형</th>
-              <th className="py-2 text-right font-medium">수량</th>
-            </tr>
-          </thead>
-          <tbody>
-            {entries.map((entry) => (
-              <tr key={entry.id} className="border-t border-zinc-200 dark:border-zinc-800">
-                <td className="py-2">{timeFormat.format(new Date(entry.createdAt))}</td>
-                <td className="py-2">
-                  {TYPE_LABELS[entry.type]}
-                  {entry.reason && <span className="ml-2 text-zinc-500">({REASON_LABELS[entry.reason]})</span>}
-                  {entry.note && <span className="ml-2 text-zinc-500">({entry.note})</span>}
-                </td>
-                <td className={`py-2 text-right font-semibold ${entry.amount < 0 ? "text-red-600" : "text-emerald-700"}`}>
-                  {entry.amount > 0 ? `+${entry.amount}` : entry.amount}
-                </td>
+    <div className="grid items-start gap-6 lg:grid-cols-[24rem_minmax(0,1fr)] xl:grid-cols-[28rem_minmax(0,1fr)]">
+      <div className="flex min-w-0 flex-col gap-6 lg:sticky lg:top-20">
+        <section aria-label="이용권 잔액" className="flex items-center justify-between gap-4 rounded-3xl bg-primary p-6 text-white sm:p-8">
+          <div className="flex flex-col gap-1">
+            <p className="text-sm font-medium text-white/80">남은 이용권</p>
+            <p className="text-4xl font-extrabold tabular-nums">{balance}개</p>
+          </div>
+          <span aria-hidden="true" className="grid size-14 place-items-center rounded-2xl bg-white/15">
+            <Ticket className="size-7" />
+          </span>
+        </section>
+        <PurchasePanel onCharged={refresh} />
+      </div>
+      <section aria-labelledby="credit-history-title" className="card flex min-w-0 flex-col gap-2 px-6 py-5">
+        <h2 id="credit-history-title" className="text-lg font-bold">
+          이용권 내역
+        </h2>
+        {entries.length === 0 ? (
+          <p className="text-muted">아직 이용권 내역이 없습니다.</p>
+        ) : (
+          <div className="overflow-x-auto">
+          <table aria-label="이용권 내역" className="w-full text-left text-sm">
+            <thead className="text-muted">
+              <tr>
+                <th className="py-2 font-medium">시각</th>
+                <th className="py-2 font-medium">유형</th>
+                <th className="py-2 text-right font-medium">수량</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-    </>
+            </thead>
+            <tbody>
+              {entries.map((entry) => (
+                <tr key={entry.id} className="border-t border-line">
+                  <td className="py-2">{timeFormat.format(new Date(entry.createdAt))}</td>
+                  <td className="py-2">
+                    {TYPE_LABELS[entry.type]}
+                    {entry.reason && <span className="ml-2 text-muted">({REASON_LABELS[entry.reason]})</span>}
+                    {entry.note && <span className="ml-2 text-muted">({entry.note})</span>}
+                  </td>
+                  <td className={`py-2 text-right font-semibold ${entry.amount < 0 ? "text-red-600" : "text-primary-700"}`}>
+                    {entry.amount > 0 ? `+${entry.amount}` : entry.amount}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          </div>
+        )}
+      </section>
+    </div>
   );
+}
+
+/**
+ * 화면에는 최신 내역을 맨 위에 둔다(REQ-CRD-05). API는 오래된 것부터 주므로 여기서 뒤집는다.
+ * 같은 시각이면 나중에 생긴 것(번호가 큰 것)이 위에 온다
+ */
+function newestFirst(entries: Entry[]): Entry[] {
+  return [...entries].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt) || b.id - a.id);
 }
 
 type PurchaseState =
@@ -200,13 +224,13 @@ function PurchasePanel({ onCharged }: { onCharged: () => Promise<void> }) {
 
   const paying = state.kind === "paying";
   return (
-    <section aria-label="이용권 충전" className="flex flex-col gap-3 rounded-xl border border-zinc-200 p-4 dark:border-zinc-800">
-      <h2 className="font-semibold">이용권 충전</h2>
-      <div role="radiogroup" aria-label="충전 묶음" className="flex gap-2">
+    <section aria-label="이용권 충전" className="card flex flex-col gap-4 p-6">
+      <h2 className="text-lg font-bold">이용권 충전</h2>
+      <div role="radiogroup" aria-label="충전 묶음" className="grid grid-cols-3 gap-3">
         {PURCHASE_BUNDLES.map((size) => (
           <label
             key={size}
-            className="flex cursor-pointer items-center gap-2 rounded-lg border border-zinc-300 px-3 py-1.5 text-sm has-[:checked]:border-zinc-900 dark:border-zinc-700 dark:has-[:checked]:border-zinc-100"
+            className="relative flex cursor-pointer flex-col items-center gap-1 rounded-xl border-2 border-zinc-200 px-3 py-4 font-bold has-[:checked]:border-primary has-[:checked]:bg-primary-soft has-[:checked]:text-primary has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary dark:border-zinc-700 dark:has-[:checked]:bg-primary-950"
           >
             <input
               type="radio"
@@ -215,6 +239,8 @@ function PurchasePanel({ onCharged }: { onCharged: () => Promise<void> }) {
               checked={bundle === size}
               disabled={paying}
               onChange={() => choose(size)}
+              // 보이지 않게 하되 카드 전체를 덮어서, 카드 어디를 눌러도 이 버튼이 눌리게 한다(1px로 숨기면 누를 수 없다)
+              className="absolute inset-0 cursor-pointer opacity-0"
             />
             {size}개
           </label>
@@ -225,14 +251,14 @@ function PurchasePanel({ onCharged }: { onCharged: () => Promise<void> }) {
           type="button"
           onClick={() => void purchase()}
           disabled={paying}
-          className="rounded-lg bg-zinc-900 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60 dark:bg-zinc-100 dark:text-zinc-900"
+          className={buttonClass("primary", "sm")}
         >
           {paying ? "결제 중…" : "충전하기"}
         </button>
-        <p className="text-xs text-zinc-500">모의 결제입니다. 실제로 돈이 나가지 않습니다.</p>
+        <p className="text-xs text-muted">모의 결제입니다. 실제로 돈이 나가지 않습니다.</p>
       </div>
       {state.kind === "done" && (
-        <p role="status" className="text-sm text-emerald-700">
+        <p role="status" className="text-sm text-primary-700">
           이용권 {state.bundle}개를 충전했습니다.
         </p>
       )}

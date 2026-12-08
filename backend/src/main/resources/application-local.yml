@@ -4,5 +4,9 @@ app:
   auth:
     jwt-secret: ${JWT_SECRET:local-only-jwt-secret-do-not-use-in-production}
     cookie-secure: ${APP_AUTH_COOKIE_SECURE:false}
+  # 예시 공고(프론트엔드의 /samples/job-posting.html)를 같은 컴퓨터에서 읽으려고 내부 주소를 허용한다
+  job-posting:
+    fetch:
+      allow-private-hosts: ${JOB_POSTING_FETCH_ALLOW_PRIVATE_HOSTS:true}
   demo:
     enabled: ${DEMO_ACCOUNT_ENABLED:true}

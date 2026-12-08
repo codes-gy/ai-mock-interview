@@ -31,6 +31,9 @@ import org.testcontainers.postgresql.PostgreSQLContainer
         "app.realtime.chunk-interval=0ms",
         // 주기 작업(heartbeat, 오래 멈춘 작업 복구)은 테스트가 직접 호출한다 (ADR-012)
         "app.async.scheduling-enabled=false",
+        // 공고 주소 읽기 테스트는 테스트가 띄운 로컬 HTTP 서버를 읽는다 (ADR-017)
+        "app.job-posting.fetch.allow-private-hosts=true",
+        "app.job-posting.fetch.timeout=2s",
     ],
 )
 @AutoConfigureMockMvc
@@ -41,11 +44,13 @@ abstract class IntegrationTest {
     @Autowired protected lateinit var jdbc: JdbcTemplate
     @Autowired protected lateinit var clock: MutableClock
     @Autowired protected lateinit var jobExecutor: ManualJobExecutor
+    @Autowired private lateinit var postingFetchLimiter: com.mockinterview.jobposting.application.PostingFetchLimiter
 
     @BeforeEach
     fun resetState() {
         clock.setTo(DEFAULT_NOW)
         jobExecutor.reset()
+        postingFetchLimiter.clear() // 공고 페이지 읽기 횟수는 서버 메모리에 남으므로 테스트마다 비운다
         val tables = jdbc.queryForList(
             """
             SELECT tablename FROM pg_tables

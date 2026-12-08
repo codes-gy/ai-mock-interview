@@ -1206,6 +1206,12 @@
           "rawText": {
             "type": "string"
           },
+          "sourceUrl": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "yearsOfExperience": {
             "format": "int32",
             "type": [
@@ -1695,10 +1701,21 @@
             ]
           },
           "rawText": {
-            "description": "공고 본문. 앞뒤 공백을 뺀 길이가 50자 이상 10000자 이하",
+            "description": "공고 본문 (선택). 페이지를 읽지 못해 422 `JOB_POSTING_FETCH_FAILED`를 받았을 때만 붙여 넣어 보낸다. 보내면 페이지를 읽지 않는다. 앞뒤 공백을 뺀 길이가 50자 이상 10000자 이하",
             "maxLength": 10000,
             "minLength": 50,
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "url": {
+            "description": "공고 주소(http, https). 서버가 이 페이지를 읽어 본문을 얻는다 (ADR-017)",
+            "maxLength": 2048,
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "yearsOfExperience": {
             "description": "연차 (선택)",
@@ -1712,7 +1729,7 @@
           }
         },
         "required": [
-          "rawText"
+          "url"
         ],
         "type": "object"
       },
@@ -1906,6 +1923,16 @@
           "maskedText": {
             "type": "string"
           },
+          "originalAvailable": {
+            "type": "boolean"
+          },
+          "originalPurgedAt": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "sourceType": {
             "enum": [
               "PDF",
@@ -1924,6 +1951,7 @@
           "id",
           "injectionWarning",
           "maskedText",
+          "originalAvailable",
           "sourceType",
           "title"
         ],
@@ -1989,13 +2017,6 @@
           "file": {
             "description": "이력서 PDF (5MB 이하)",
             "format": "binary",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "text": {
-            "description": "붙여 넣은 이력서 텍스트 (20,000자 이하)",
             "type": [
               "string",
               "null"
@@ -3081,7 +3102,7 @@
             "description": "OK"
           }
         },
-        "summary": "공고 등록 (REQ-JD-01). 202로 바로 응답하고 역량 추출은 비동기로 진행한다 (상태 변화는 /api/events)",
+        "summary": "공고 등록 (REQ-JD-01). 주소의 페이지를 읽어 본문을 얻고 202로 응답한다. 역량 추출은 비동기로 진행한다 (상태 변화는 /api/events). 페이지를 읽지 못하면 422 `JOB_POSTING_FETCH_FAILED`이고, 그때는 본문을 붙여 넣어 다시 보낸다 (ADR-017)",
         "tags": [
           "job-posting-controller"
         ]
@@ -3279,7 +3300,7 @@
         ]
       },
       "post": {
-        "description": "PDF 5MB 초과, 텍스트 20,000자 초과, 텍스트를 추출할 수 없는 PDF(이미지 스캔본), 파일과 텍스트를 함께 보내거나 둘 다 없으면 400",
+        "description": "PDF가 없거나 PDF가 아닌 파일, 5MB 초과, 추출 텍스트 20,000자 초과, 텍스트를 추출할 수 없는 PDF(이미지 스캔본)면 400",
         "operationId": "upload",
         "requestBody": {
           "content": {
@@ -3302,7 +3323,7 @@
             "description": "OK"
           }
         },
-        "summary": "이력서 업로드 (REQ-RES-01). PDF 또는 텍스트. 202로 바로 응답하고 경험 추출은 비동기로 진행한다 (상태 변화는 /api/events)",
+        "summary": "이력서 업로드 (REQ-RES-01). PDF만 받는다. 202로 바로 응답하고 경험 추출은 비동기로 진행한다 (상태 변화는 /api/events)",
         "tags": [
           "resume-controller"
         ]
@@ -3474,6 +3495,40 @@
           }
         },
         "summary": "부족 역량 분석 결과 (REQ-RES-03). 공고 역량마다 근거 유무와 부족 역량 목록. 요청한 적 없으면 404",
+        "tags": [
+          "resume-controller"
+        ]
+      }
+    },
+    "/api/resumes/{id}/original": {
+      "get": {
+        "description": "남의 이력서나 원본 파일이 없는 이력서(예전에 글로 올린 것)는 404, 보관 기간(30일)이 지나 지웠으면 410",
+        "operationId": "original",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "format": "byte",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "내가 올린 PDF 원본 (REQ-RES-05). 브라우저 안에서 보도록 inline으로 보내고 저장하지 않게 한다",
         "tags": [
           "resume-controller"
         ]

@@ -10,7 +10,7 @@ import { problem, TEST_ME } from "@/test/msw/handlers";
 import { server } from "@/test/msw/server";
 import { buildResumeForm, type GapAnalysis, type ResumeDetail, type ResumeSummary } from "./api";
 import { RESUME_DETAIL_MESSAGES, ResumeDetailView } from "./ResumeDetail";
-import { ResumeForm } from "./ResumeForm";
+import { RESUME_FORM_MESSAGES, ResumeForm } from "./ResumeForm";
 import { ResumeList } from "./ResumeList";
 import { MAX_FILE_BYTES, RESUME_MESSAGES } from "./validation";
 
@@ -38,6 +38,8 @@ function detail(overrides: Partial<ResumeDetail> = {}): ResumeDetail {
     createdAt: "2026-12-05T00:00:00Z",
     analyzedAt: "2026-12-05T00:00:05Z",
     injectionWarning: { blockedCount: 0 },
+    originalAvailable: false,
+    originalPurgedAt: null,
     ...overrides,
   };
 }
@@ -93,37 +95,48 @@ describe("이력서 등록", () => {
     return new File([bytes], name, { type });
   }
 
-  it("[REQ-RES-01] 텍스트를 붙여 넣어 등록하면 상세 화면으로 간다", async () => {
-    let sent: FormData | undefined;
+  it("[REQ-RES-01] 이력서는 PDF로만 등록한다. 글을 붙여 넣는 칸과 방식 선택이 없고, 파일 없이 등록하면 막는다", async () => {
+    let requested = false;
     server.use(
-      http.post("*/api/resumes", async ({ request }) => {
-        sent = await request.formData();
+      http.post("*/api/resumes", () => {
+        requested = true;
         return HttpResponse.json({ id: 9, analysisStatus: "PENDING", injectionWarning: { blockedCount: 0 } }, { status: 202 });
       }),
     );
     render(<ResumeForm />);
     const user = userEvent.setup();
 
-    await user.click(await screen.findByRole("radio", { name: "텍스트 붙여 넣기" }));
-    await user.type(screen.getByLabelText("이력서 텍스트"), "결제 시스템을 개편했습니다");
+    expect(await screen.findByLabelText("이력서 PDF")).toBeInTheDocument();
+    expect(screen.queryByLabelText("이력서 텍스트")).not.toBeInTheDocument();
+    expect(screen.queryByRole("radio", { name: "텍스트 붙여 넣기" })).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "등록하고 경험 추출" }));
 
-    await vi.waitFor(() => expect(router.push).toHaveBeenCalledWith("/resumes/9"));
-    expect(sent?.get("text")).toBe("결제 시스템을 개편했습니다");
-    expect(sent?.get("file")).toBeNull();
+    expect(await screen.findByText(RESUME_MESSAGES.fileRequired)).toBeInTheDocument();
+    expect(requested).toBe(false);
   });
 
-  it("[REQ-RES-01] PDF 양식에는 파일만 담고, 텍스트 양식에는 텍스트만 담는다", () => {
+  it("[REQ-RES-01] 업로드 양식에는 PDF와 제목만 담는다", () => {
     const file = pdf(16);
-    const withFile = buildResumeForm({ file, text: "무시되는 텍스트", title: "  " });
-    expect(withFile.get("file")).toBe(file);
-    expect(withFile.get("text")).toBeNull();
-    expect(withFile.get("title")).toBeNull();
+    const blankTitle = buildResumeForm({ file, title: "  " });
+    expect(blankTitle.get("file")).toBe(file);
+    expect(blankTitle.get("text")).toBeNull();
+    expect(blankTitle.get("title")).toBeNull();
 
-    const withText = buildResumeForm({ text: "경력 3년", title: " 내 이력서 " });
-    expect(withText.get("file")).toBeNull();
-    expect(withText.get("text")).toBe("경력 3년");
-    expect(withText.get("title")).toBe("내 이력서");
+    expect(buildResumeForm({ file, title: " 내 이력서 " }).get("title")).toBe("내 이력서");
+  });
+
+  it("[REQ-RES-05] 공용 데모 계정으로 올리면 다른 사람도 원본을 볼 수 있다고 미리 알린다", async () => {
+    server.use(http.get("*/api/me", () => HttpResponse.json({ ...TEST_ME, isDemo: true })));
+    render(<ResumeForm />);
+
+    expect(await screen.findByRole("note", { name: "공용 계정 안내" })).toHaveTextContent(RESUME_FORM_MESSAGES.demoShared);
+  });
+
+  it("[REQ-RES-05] 내 계정에는 공용 계정 안내를 보이지 않는다", async () => {
+    render(<ResumeForm />);
+    await screen.findByLabelText("이력서 PDF");
+
+    expect(screen.queryByRole("note", { name: "공용 계정 안내" })).not.toBeInTheDocument();
   });
 
   it("[REQ-RES-01] PDF를 골라 등록하면 multipart로 보내고 상세 화면으로 간다", async () => {
@@ -173,20 +186,13 @@ describe("이력서 등록", () => {
     }
   });
 
-  it("[REQ-RES-01] PDF가 아닌 파일과 20,000자를 넘는 텍스트는 보내기 전에 막는다", async () => {
+  it("[REQ-RES-01] PDF가 아닌 파일은 보내기 전에 막는다", async () => {
     render(<ResumeForm />);
     const user = userEvent.setup({ applyAccept: false });
 
     await user.upload(await screen.findByLabelText("이력서 PDF"), pdf(100, "resume.docx", "application/msword"));
     await user.click(screen.getByRole("button", { name: "등록하고 경험 추출" }));
     expect(await screen.findByText(RESUME_MESSAGES.fileType)).toBeInTheDocument();
-
-    await user.click(screen.getByRole("radio", { name: "텍스트 붙여 넣기" }));
-    const textarea = screen.getByLabelText("이력서 텍스트");
-    await user.click(textarea);
-    await user.paste("가".repeat(20_001));
-    await user.click(screen.getByRole("button", { name: "등록하고 경험 추출" }));
-    expect(await screen.findByText(RESUME_MESSAGES.textLength)).toBeInTheDocument();
   });
 
   it("[REQ-RES-01] 텍스트를 추출할 수 없는 PDF는 서버의 안내를 그대로 보여 준다", async () => {
@@ -200,6 +206,47 @@ describe("이력서 등록", () => {
     await user.click(screen.getByRole("button", { name: "등록하고 경험 추출" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent("텍스트를 추출할 수 없는 PDF입니다");
+  });
+});
+
+describe("이력서 원본 보기", () => {
+  function serveDetail(d: ResumeDetail) {
+    server.use(
+      http.get("*/api/resumes/9", () => HttpResponse.json(d)),
+      http.get("*/api/job-postings", () => HttpResponse.json(POSTINGS)),
+      http.get("*/api/resumes/9/gap-analyses/2", () => problem(404, "NOT_FOUND")),
+    );
+  }
+
+  it("[REQ-RES-05] PDF로 올린 이력서는 원본을 화면 안에 그대로 보여 주고, 새 탭에서 열기와 내려받기를 준다", async () => {
+    serveDetail(detail({ sourceType: "PDF", fileName: "내 이력서.pdf", originalAvailable: true }));
+    render(<ResumeDetailView id={9} />);
+
+    const viewer = await screen.findByTitle("이력서 원본 PDF");
+    expect(viewer).toHaveAttribute("src", "/api/resumes/9/original");
+    expect(screen.getByRole("link", { name: "새 탭에서 열기" })).toHaveAttribute("href", "/api/resumes/9/original");
+    expect(screen.getByRole("link", { name: "새 탭에서 열기" })).toHaveAttribute("target", "_blank");
+    const download = screen.getByRole("link", { name: "내려받기" });
+    expect(download).toHaveAttribute("href", "/api/resumes/9/original");
+    expect(download).toHaveAttribute("download", "내 이력서.pdf");
+  });
+
+  it("[REQ-RES-05][REQ-RET-01] 보관 기간이 지나 원본을 지웠으면 원본 대신 안내를 보여 준다", async () => {
+    serveDetail(detail({ sourceType: "PDF", fileName: "내 이력서.pdf", originalAvailable: false, originalPurgedAt: "2027-01-04T00:00:00Z" }));
+    render(<ResumeDetailView id={9} />);
+
+    expect(await screen.findByText(RESUME_DETAIL_MESSAGES.originalPurged)).toBeInTheDocument();
+    expect(screen.queryByTitle("이력서 원본 PDF")).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "내려받기" })).not.toBeInTheDocument();
+  });
+
+  it("[REQ-RES-05] 예전에 글로 올린 이력서는 원본 보기를 보이지 않는다", async () => {
+    serveDetail(detail({ sourceType: "TEXT", originalAvailable: false }));
+    render(<ResumeDetailView id={9} />);
+
+    await screen.findByLabelText("마스킹된 이력서");
+    expect(screen.queryByTitle("이력서 원본 PDF")).not.toBeInTheDocument();
+    expect(screen.queryByText(RESUME_DETAIL_MESSAGES.originalPurged)).not.toBeInTheDocument();
   });
 });
 

@@ -58,9 +58,10 @@ test("[REQ-CRD-06][REQ-CRD-07] 운영자가 부여하면 사용자 잔액이 늘
   await page.goto("/credits");
   await expect(page.getByLabel("이용권 잔액")).toContainText("8개");
   const rows = page.getByRole("table", { name: "이용권 내역" }).getByRole("row");
-  await expect(rows.nth(2)).toContainText("운영자 지급");
-  await expect(rows.nth(2)).toContainText("이벤트 보상");
-  await expect(rows.nth(2)).toContainText("+5");
+  // 최신 내역이 맨 위(머리글 다음)에 온다
+  await expect(rows.nth(1)).toContainText("운영자 지급");
+  await expect(rows.nth(1)).toContainText("이벤트 보상");
+  await expect(rows.nth(1)).toContainText("+5");
 
   await panel.getByLabel("처리", { exact: true }).selectOption("REVOKE");
   await panel.getByLabel("수량", { exact: true }).fill("2");
@@ -76,6 +77,8 @@ test("[REQ-CRD-06][REQ-CRD-07] 운영자가 부여하면 사용자 잔액이 늘
 
   await page.reload();
   await expect(page.getByLabel("이용권 잔액")).toContainText("6개");
-  await expect(rows.nth(3)).toContainText("운영자 회수");
-  await expect(rows.nth(3)).toContainText("-2");
+  // 회수가 가장 최신이라 맨 위, 그 아래에 앞서 받은 운영자 지급
+  await expect(rows.nth(1)).toContainText("운영자 회수");
+  await expect(rows.nth(1)).toContainText("-2");
+  await expect(rows.nth(2)).toContainText("운영자 지급");
 });

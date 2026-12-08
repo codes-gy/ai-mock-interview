@@ -26,6 +26,8 @@ import org.springframework.http.MediaType
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.multipart
 import org.springframework.test.web.servlet.post
+import com.mockinterview.resume.infra.TestPdfs
+import org.springframework.mock.web.MockMultipartFile
 
 /**
  * AI 문장의 화면 문구 규칙 (REQ-LLM-07, Issue #87). 실제 Claude 응답에서 역량 설명에 가운뎃점이 들어간 결함을
@@ -91,7 +93,8 @@ class PlainTextOutputIntegrationTest : IntegrationTest() {
         // 이력서 분석 (경험 추출), 부족 역량 분석
         val resumeId = mockMvc.multipart("/api/resumes") {
             cookie(user.accessCookie)
-            param("text", resumeNote)
+            // 이력서는 PDF로만 받는다(ADR-016). 사용자 글은 그 문장을 담은 한글 PDF로 올린다
+            file(MockMultipartFile("file", "resume.pdf", "application/pdf", TestPdfs.korean(resumeNote)))
             param("title", "내 이력서") // 제목을 비우면 본문 앞부분(사용자 글)으로 정해진다
         }.andReturn().response.json()["id"].longValue()
         val resume = mockMvc.get("/api/resumes/$resumeId") { cookie(user.accessCookie) }.andReturn().response

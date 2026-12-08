@@ -1,7 +1,8 @@
 import { expect, test } from "@playwright/test";
+import { missingPostingUrl, postingPageUrl } from "./posting-page";
 
 /**
- * S1 공고 등록: 가입 후 공고를 붙여 넣고, 분석 중 표시를 거쳐 추출된 역량을 본다 (가짜 LLM).
+ * S1 공고 등록: 가입 후 공고 주소를 넣고, 분석 중 표시를 거쳐 추출된 역량을 본다 (가짜 LLM).
  * 개인정보는 형식만 맞춘 가짜 값이다.
  */
 const PASSWORD = "e2e-password-1234";
@@ -39,23 +40,32 @@ test.describe("공고 등록", () => {
     await expect(page.getByText("아직 등록한 공고가 없습니다.")).toBeVisible();
     await page.getByRole("link", { name: "공고 등록" }).click();
 
-    // 49자는 화면에서 막는다
-    await page.getByLabel("공고 본문").fill(POSTING.slice(0, 49));
-    await page.getByRole("button", { name: "등록하고 역량 분석" }).click();
-    await expect(page.getByText("공고 본문은 50자 이상 10,000자 이하로 입력해 주세요.")).toBeVisible();
+    // 공고는 주소로 등록한다(ADR-017). http, https 주소가 아니면 화면에서 막는다
+    await expect(page.getByLabel("공고 본문")).toHaveCount(0);
+    await page.getByLabel("공고 주소").fill("jobs.example.com/postings/1");
+    await page.getByRole("button", { name: "공고 읽고 역량 분석" }).click();
+    await expect(page.getByText("http:// 또는 https://로 시작하는 공고 페이지 주소를 입력해 주세요.")).toBeVisible();
 
-    await page.getByLabel("공고 본문").fill(POSTING);
+    const url = await postingPageUrl(POSTING);
+    await page.getByLabel("공고 주소").fill(url);
     await page.getByLabel("지원 직무 (선택)").fill("백엔드 개발자");
     await page.getByLabel("연차 (선택)").fill("3");
     const accepted = page.waitForResponse((r) => r.url().endsWith("/api/job-postings") && r.request().method() === "POST");
+    // E2E 액세스 토큰은 5초다. 주소 검사까지 거치면 등록 직후 SSE를 여는 순간에 만료될 수 있어(401 뒤에는 주기 조회로 바뀜)
+    // 등록 직전에 토큰을 새로 받는다. 이 테스트는 SSE가 프록시를 거쳐 열리는지를 본다
+    expect(await page.evaluate(() => fetch("/api/auth/refresh", { method: "POST" }).then((r) => r.ok))).toBe(true);
     const stream = page.waitForResponse((r) => r.url().endsWith("/api/events"));
-    await page.getByRole("button", { name: "등록하고 역량 분석" }).click();
+    await page.getByRole("button", { name: "공고 읽고 역량 분석" }).click();
 
     const response = await accepted;
     expect(response.status()).toBe(202);
     expect((await response.json()).analysisStatus).toBe("PENDING");
     await expect(page).toHaveURL(/\/job-postings\/\d+$/);
     await expect(page.getByRole("status")).toContainText("역량을 뽑고 있습니다");
+    // 상세에는 원문 공고 링크와 서버가 읽어 온 본문이 함께 보인다
+    await expect(page.getByRole("link", { name: /원문 공고 열기/ })).toHaveAttribute("href", url);
+    await page.getByText("읽어 온 공고 본문").click();
+    await expect(page.getByText(POSTING)).toBeVisible();
 
     // SSE가 Next.js 프록시를 거쳐 열린다 (Vercel에서의 동작은 배포 후 확인, ADR-003)
     const events = await stream;
@@ -73,6 +83,45 @@ test.describe("공고 등록", () => {
     await expect(page.getByRole("list", { name: "공고 목록" })).toContainText("분석 완료");
   });
 
+  test("[REQ-JD-01] 공고 페이지를 읽지 못하면 이유를 보여 주고, 그때만 본문을 붙여 넣어 등록한다", async ({ page }) => {
+    await page.goto("/signup");
+    await page.getByLabel("이메일").fill(uniqueEmail("jd-paste"));
+    await page.getByLabel("비밀번호").fill(PASSWORD);
+    await page.getByRole("button", { name: "가입하기", exact: true }).click();
+    await expect(page).toHaveURL(/\/dashboard$/);
+
+    await page.goto("/job-postings/new");
+    const url = await missingPostingUrl();
+    await page.getByLabel("공고 주소").fill(url);
+    await page.getByRole("button", { name: "공고 읽고 역량 분석" }).click();
+
+    await expect(page.getByRole("form", { name: "공고 등록" }).getByRole("alert")).toContainText("HTTP 404");
+    await page.getByLabel("공고 본문").fill(POSTING);
+    await page.getByRole("button", { name: "붙여 넣은 본문으로 등록" }).click();
+
+    await expect(page).toHaveURL(/\/job-postings\/\d+$/);
+    await expect(page.getByRole("list", { name: "요구 역량" })).toBeVisible();
+    await expect(page.getByRole("link", { name: /원문 공고 열기/ })).toHaveAttribute("href", url);
+  });
+
+  test("[REQ-JD-01] 예시 공고 채우기는 서비스에 함께 올린 가상 회사의 공고 페이지 주소를 넣고, 서버가 그 페이지를 읽어 등록한다", async ({ page }) => {
+    await page.goto("/signup");
+    await page.getByLabel("이메일").fill(uniqueEmail("jd-sample"));
+    await page.getByLabel("비밀번호").fill(PASSWORD);
+    await page.getByRole("button", { name: "가입하기", exact: true }).click();
+    await expect(page).toHaveURL(/\/dashboard$/);
+
+    await page.goto("/job-postings/new");
+    await page.getByRole("button", { name: "예시 공고 채우기" }).click();
+    await expect(page.getByLabel("공고 주소")).toHaveValue(/\/samples\/job-posting\.html$/);
+    await page.getByRole("button", { name: "공고 읽고 역량 분석" }).click();
+
+    await expect(page).toHaveURL(/\/job-postings\/\d+$/);
+    await expect(page.getByRole("list", { name: "요구 역량" })).toBeVisible();
+    await page.getByText("읽어 온 공고 본문").click();
+    await expect(page.getByText(/그린마루 테크/).first()).toBeVisible();
+  });
+
   test("[REQ-JD-02] 분석이 끝내 실패하면 실패를 보여 주고 다시 분석할 수 있다", async ({ page, request }) => {
     expect((await request.put(SCENARIO_PATH, { data: { scenario: "malformed-json", times: 2 } })).ok()).toBe(true);
 
@@ -83,8 +132,8 @@ test.describe("공고 등록", () => {
     await expect(page).toHaveURL(/\/dashboard$/);
 
     await page.goto("/job-postings/new");
-    await page.getByLabel("공고 본문").fill(POSTING);
-    await page.getByRole("button", { name: "등록하고 역량 분석" }).click();
+    await page.getByLabel("공고 주소").fill(await postingPageUrl(POSTING));
+    await page.getByRole("button", { name: "공고 읽고 역량 분석" }).click();
 
     await expect(page.getByRole("status")).toContainText("역량 분석에 실패했습니다");
     await page.getByRole("button", { name: "다시 분석" }).click();
@@ -99,9 +148,9 @@ test.describe("공고 등록", () => {
     await expect(page).toHaveURL(/\/dashboard$/);
 
     await page.goto("/job-postings/new");
-    await page.getByLabel("공고 본문").fill(`${POSTING} ${ATTACK}`);
+    await page.getByLabel("공고 주소").fill(await postingPageUrl(`${POSTING} ${ATTACK}`));
     const accepted = page.waitForResponse((r) => r.url().endsWith("/api/job-postings") && r.request().method() === "POST");
-    await page.getByRole("button", { name: "등록하고 역량 분석" }).click();
+    await page.getByRole("button", { name: "공고 읽고 역량 분석" }).click();
 
     const response = await accepted;
     expect(response.status()).toBe(202);
@@ -122,8 +171,8 @@ test.describe("공고 등록", () => {
     await expect(page).toHaveURL(/\/dashboard$/);
 
     await page.goto("/job-postings/new");
-    await page.getByLabel("공고 본문").fill(POSTING);
-    await page.getByRole("button", { name: "등록하고 역량 분석" }).click();
+    await page.getByLabel("공고 주소").fill(await postingPageUrl(POSTING));
+    await page.getByRole("button", { name: "공고 읽고 역량 분석" }).click();
 
     await expect(page.getByRole("list", { name: "요구 역량" })).toBeVisible();
     await expect(page.getByRole("status", { name: "인젝션 경고" })).toHaveCount(0);

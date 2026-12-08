@@ -30,6 +30,7 @@ import org.springframework.test.web.servlet.multipart
 import org.springframework.test.web.servlet.post
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.json.JsonMapper
+import com.mockinterview.support.AuthSupport.demoSession
 
 /** REQ-RES-01–04 이력서 업로드, 경험 추출, 부족 역량, 맞춤 질문. 실제 PostgreSQL과 가짜 LLM */
 class ResumeIntegrationTest : IntegrationTest() {
@@ -55,13 +56,26 @@ class ResumeIntegrationTest : IntegrationTest() {
 
     private fun MockHttpServletResponse.json(): JsonNode = jsonMapper.readTree(contentAsString)
 
-    private fun upload(session: Session, text: String? = null, file: ByteArray? = null, fileName: String = "resume.pdf", title: String? = null) =
-        mockMvc.multipart("/api/resumes") {
-            cookie(session.accessCookie)
-            file?.let { file(MockMultipartFile("file", fileName, "application/pdf", it)) }
-            text?.let { param("text", it) }
-            title?.let { param("title", it) }
-        }.andReturn().response
+    /**
+     * 이력서를 올린다. 이력서는 PDF로만 받으므로(ADR-016) [text]는 그 문장을 담은 한글 PDF로 올린다.
+     * [pasted]는 예전처럼 글을 그대로 보내는 요청이고, 이제는 거부되어야 한다.
+     */
+    private fun upload(
+        session: Session,
+        text: String? = null,
+        file: ByteArray? = null,
+        fileName: String = "resume.pdf",
+        title: String? = null,
+        pasted: String? = null,
+    ) = mockMvc.multipart("/api/resumes") {
+        cookie(session.accessCookie)
+        (file ?: text?.let { TestPdfs.korean(it) })?.let { file(MockMultipartFile("file", fileName, "application/pdf", it)) }
+        pasted?.let { param("text", it) }
+        title?.let { param("title", it) }
+    }.andReturn().response
+
+    private fun original(session: Session, id: Long) =
+        mockMvc.get("/api/resumes/$id/original") { cookie(session.accessCookie) }.andReturn().response
 
     private fun detail(session: Session, id: Long): JsonNode =
         mockMvc.get("/api/resumes/$id") { cookie(session.accessCookie) }.andReturn().response.also { it.status shouldBe 200 }.json()
@@ -90,7 +104,7 @@ class ResumeIntegrationTest : IntegrationTest() {
     // ── REQ-RES-01 업로드 ─────────────────────────────────────────────
 
     @Test
-    fun `REQ-RES-01 텍스트를 붙여 넣으면 202로 받고 원본은 DB에, 화면과 LLM에는 마스킹본을 쓴다`() {
+    fun `REQ-RES-01 한글 PDF를 올리면 202로 받고 원본은 DB에, 화면과 LLM에는 마스킹본을 쓴다`() {
         val user = mockMvc.signupSession("user@example.com")
         jobExecutor.hold()
 
@@ -100,7 +114,7 @@ class ResumeIntegrationTest : IntegrationTest() {
         val id = response.json()["id"].longValue()
         response.json()["analysisStatus"].stringValue() shouldBe "PENDING"
         val body = detail(user, id)
-        body["sourceType"].stringValue() shouldBe "TEXT"
+        body["sourceType"].stringValue() shouldBe "PDF"
         body["maskedText"].stringValue() shouldContain "[전화번호]"
         body["maskedText"].stringValue() shouldNotContain phone
         body["maskedText"].stringValue() shouldNotContain "박민수"
@@ -148,11 +162,10 @@ class ResumeIntegrationTest : IntegrationTest() {
     }
 
     @Test
-    fun `REQ-RES-01 경계 추출 텍스트는 20,000자까지 받고 넘으면 400이다`() {
+    fun `REQ-RES-01 경계 PDF에서 추출한 텍스트가 20,000자를 넘으면 400이다`() {
         val user = mockMvc.signupSession("long@example.com")
 
-        upload(user, text = "가".repeat(20_000)).status shouldBe 202
-        upload(user, text = "가".repeat(20_001)).status shouldBe 400
+        // 정확한 경계(20,000자는 받음)는 ResumePolicyTest가 본다. PDF 추출에는 줄바꿈이 섞여 글자 수를 정확히 맞출 수 없다
         upload(user, file = TestPdfs.textOfLength(20_001)).also {
             it.status shouldBe 400
             it.json()["detail"].stringValue() shouldContain "20,000자"
@@ -172,19 +185,82 @@ class ResumeIntegrationTest : IntegrationTest() {
     }
 
     @ParameterizedTest(name = "{0}")
-    @ValueSource(strings = ["none", "both", "not-pdf", "blank"])
-    fun `REQ-RES-01 파일과 텍스트 중 하나만 있어야 하고 PDF가 아니거나 빈 텍스트면 400이다`(case: String) {
+    @ValueSource(strings = ["none", "pasted-text", "pdf-and-text", "not-pdf"])
+    fun `REQ-RES-01 이력서는 PDF로만 받는다 파일이 없거나 글만 보내거나 PDF가 아니면 400이다`(case: String) {
         val user = mockMvc.signupSession("bad@example.com")
 
         val response = when (case) {
             "none" -> upload(user)
-            "both" -> upload(user, text = resumeText, file = TestPdfs.text("x"))
-            "not-pdf" -> upload(user, file = "plain text".toByteArray(), fileName = "resume.txt")
-            else -> upload(user, text = "  \n ")
+            "pasted-text" -> upload(user, pasted = resumeText)
+            "pdf-and-text" -> upload(user, file = TestPdfs.text("x"), pasted = resumeText)
+            else -> upload(user, file = "plain text".toByteArray(), fileName = "resume.txt")
         }
 
         response.status shouldBe 400
         response.json()["code"].stringValue() shouldBe "VALIDATION_FAILED"
+        if (case != "not-pdf") response.json()["detail"].stringValue() shouldContain "PDF"
+        jdbc.queryForObject("SELECT COUNT(*) FROM resumes", Int::class.java) shouldBe 0
+    }
+
+    // ── REQ-RES-05 원본 보기 ──────────────────────────────────────────
+
+    @Test
+    fun `REQ-RES-05 내가 올린 PDF 원본을 그대로 받는다 (브라우저 안 보기, 저장하지 않음, 같은 사이트 안에서만 프레임 허용)`() {
+        val user = mockMvc.signupSession("original@example.com")
+        val pdf = TestPdfs.korean(resumeText)
+        val id = upload(user, file = pdf, fileName = "내 이력서.pdf").json()["id"].longValue()
+
+        val response = original(user, id)
+
+        response.status shouldBe 200
+        response.contentType shouldBe "application/pdf"
+        response.contentAsByteArray shouldBe pdf
+        response.getHeader("Content-Disposition")!! shouldContain "inline"
+        response.getHeader("Content-Disposition")!! shouldContain "filename*=UTF-8''"
+        response.getHeader("Cache-Control")!! shouldContain "no-store"
+        response.getHeader("X-Content-Type-Options") shouldBe "nosniff"
+        // 이력서 화면 안에 띄우려면 같은 사이트의 프레임은 허용해야 한다. 다른 사이트가 감싸는 것은 막는다
+        response.getHeader("X-Frame-Options") shouldBe "SAMEORIGIN"
+    }
+
+    @Test
+    fun `REQ-RES-05 REQ-AUTH-03 다른 사용자의 이력서 원본은 404이고, 로그인하지 않으면 401이다`() {
+        val owner = mockMvc.signupSession("owner@example.com")
+        val other = mockMvc.signupSession("other@example.com")
+        val id = upload(owner, text = resumeText).json()["id"].longValue()
+
+        original(other, id).also {
+            it.status shouldBe 404
+            it.json()["code"].stringValue() shouldBe "NOT_FOUND"
+        }
+        mockMvc.get("/api/resumes/$id/original").andReturn().response.status shouldBe 401
+    }
+
+    @Test
+    fun `REQ-RES-05 공용 데모 계정도 원본을 볼 수 있다 (사용자 결정)`() {
+        val demo = mockMvc.demoSession()
+        val pdf = TestPdfs.korean(resumeText)
+        val id = upload(demo, file = pdf).json()["id"].longValue()
+
+        original(demo, id).also {
+            it.status shouldBe 200
+            it.contentAsByteArray shouldBe pdf
+        }
+    }
+
+    @Test
+    fun `REQ-RES-05 예전에 글로 올린 이력서는 원본 파일이 없어 404다`() {
+        val user = mockMvc.signupSession("legacy@example.com")
+        val id = upload(user, text = resumeText).json()["id"].longValue()
+        // 글 붙여 넣기를 없애기 전에 올린 이력서와 같은 상태로 만든다
+        jdbc.update("UPDATE resumes SET source_type = 'TEXT', file_name = NULL WHERE id = ?", id)
+        jdbc.update("UPDATE resume_originals SET original_file = NULL WHERE resume_id = ?", id)
+
+        original(user, id).also {
+            it.status shouldBe 404
+            it.json()["detail"].stringValue() shouldContain "원본 파일"
+        }
+        detail(user, id)["originalAvailable"].booleanValue() shouldBe false
     }
 
     @Test

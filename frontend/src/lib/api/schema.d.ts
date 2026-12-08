@@ -417,7 +417,7 @@ export interface paths {
         /** 내 공고 목록 (최신순) */
         get: operations["list_1"];
         put?: never;
-        /** 공고 등록 (REQ-JD-01). 202로 바로 응답하고 역량 추출은 비동기로 진행한다 (상태 변화는 /api/events) */
+        /** 공고 등록 (REQ-JD-01). 주소의 페이지를 읽어 본문을 얻고 202로 응답한다. 역량 추출은 비동기로 진행한다 (상태 변화는 /api/events). 페이지를 읽지 못하면 422 `JOB_POSTING_FETCH_FAILED`이고, 그때는 본문을 붙여 넣어 다시 보낸다 (ADR-017) */
         post: operations["register"];
         delete?: never;
         options?: never;
@@ -532,8 +532,8 @@ export interface paths {
         get: operations["list"];
         put?: never;
         /**
-         * 이력서 업로드 (REQ-RES-01). PDF 또는 텍스트. 202로 바로 응답하고 경험 추출은 비동기로 진행한다 (상태 변화는 /api/events)
-         * @description PDF 5MB 초과, 텍스트 20,000자 초과, 텍스트를 추출할 수 없는 PDF(이미지 스캔본), 파일과 텍스트를 함께 보내거나 둘 다 없으면 400
+         * 이력서 업로드 (REQ-RES-01). PDF만 받는다. 202로 바로 응답하고 경험 추출은 비동기로 진행한다 (상태 변화는 /api/events)
+         * @description PDF가 없거나 PDF가 아닌 파일, 5MB 초과, 추출 텍스트 20,000자 초과, 텍스트를 추출할 수 없는 PDF(이미지 스캔본)면 400
          */
         post: operations["upload"];
         delete?: never;
@@ -606,6 +606,26 @@ export interface paths {
         };
         /** 부족 역량 분석 결과 (REQ-RES-03). 공고 역량마다 근거 유무와 부족 역량 목록. 요청한 적 없으면 404 */
         get: operations["gapAnalysis"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/resumes/{id}/original": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 내가 올린 PDF 원본 (REQ-RES-05). 브라우저 안에서 보도록 inline으로 보내고 저장하지 않게 한다
+         * @description 남의 이력서나 원본 파일이 없는 이력서(예전에 글로 올린 것)는 404, 보관 기간(30일)이 지나 지웠으면 410
+         */
+        get: operations["original"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1008,6 +1028,7 @@ export interface components {
             injectionWarning: components["schemas"]["InjectionWarningView"];
             jobRole?: string | null;
             rawText: string;
+            sourceUrl?: string | null;
             /** Format: int32 */
             yearsOfExperience?: number | null;
         };
@@ -1144,8 +1165,10 @@ export interface components {
         RegisterJobPostingRequest: {
             /** @description 지원 직무 (선택) */
             jobRole?: string | null;
-            /** @description 공고 본문. 앞뒤 공백을 뺀 길이가 50자 이상 10000자 이하 */
-            rawText: string;
+            /** @description 공고 본문 (선택). 페이지를 읽지 못해 422 `JOB_POSTING_FETCH_FAILED`를 받았을 때만 붙여 넣어 보낸다. 보내면 페이지를 읽지 않는다. 앞뒤 공백을 뺀 길이가 50자 이상 10000자 이하 */
+            rawText?: string | null;
+            /** @description 공고 주소(http, https). 서버가 이 페이지를 읽어 본문을 얻는다 (ADR-017) */
+            url: string | null;
             /**
              * Format: int32
              * @description 연차 (선택)
@@ -1200,6 +1223,9 @@ export interface components {
             id: number;
             injectionWarning: components["schemas"]["ResumeInjectionWarning"];
             maskedText: string;
+            originalAvailable: boolean;
+            /** Format: date-time */
+            originalPurgedAt?: string | null;
             /** @enum {string} */
             sourceType: "PDF" | "TEXT";
             title: string;
@@ -1227,8 +1253,6 @@ export interface components {
              * @description 이력서 PDF (5MB 이하)
              */
             file?: string | null;
-            /** @description 붙여 넣은 이력서 텍스트 (20,000자 이하) */
-            text?: string | null;
             /** @description 제목 (선택). 없으면 파일 이름이나 본문 첫 줄 */
             title?: string | null;
         };
@@ -2252,6 +2276,28 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["GapAnalysisView"];
+                };
+            };
+        };
+    };
+    original: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
                 };
             };
         };

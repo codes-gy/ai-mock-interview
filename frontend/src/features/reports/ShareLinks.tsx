@@ -1,5 +1,6 @@
 "use client";
 
+import { buttonClass } from "@/lib/ui";
 import { useCallback, useEffect, useId, useLayoutEffect, useState } from "react";
 import { toUserMessage } from "@/lib/errors";
 import {
@@ -90,11 +91,11 @@ export function ShareLinks({ interviewId }: { interviewId: number }) {
 
   const url = created ? `${window.location.origin}${created.path}` : null;
   return (
-    <section aria-labelledby={`${periodId}-title`} className="flex flex-col gap-3 rounded-xl border border-zinc-200 p-4 dark:border-zinc-800">
+    <section aria-labelledby={`${periodId}-title`} className="card flex flex-col gap-3 p-5">
       <h2 id={`${periodId}-title`} className="text-lg font-semibold">
         리포트 공유
       </h2>
-      <p className="text-sm text-zinc-500">{SHARE_MESSAGES.intro}</p>
+      <p className="text-sm text-muted">{SHARE_MESSAGES.intro}</p>
       <div className="flex flex-wrap items-end gap-3">
         <div className="flex flex-col gap-1">
           <label htmlFor={periodId} className="text-sm font-medium">
@@ -104,7 +105,7 @@ export function ShareLinks({ interviewId }: { interviewId: number }) {
             id={periodId}
             value={days}
             onChange={(e) => setDays(Number(e.target.value))}
-            className="rounded-lg border border-zinc-300 p-2 text-sm dark:border-zinc-700 dark:bg-zinc-900"
+            className="rounded-xl border-zinc-200 bg-zinc-50 focus:border-primary focus:bg-white focus:outline-none dark:focus:bg-zinc-900 border p-2 text-sm dark:border-zinc-700 dark:bg-zinc-900"
           >
             {SHARE_PERIODS.map((d) => (
               <option key={d} value={d}>
@@ -117,18 +118,18 @@ export function ShareLinks({ interviewId }: { interviewId: number }) {
           type="button"
           onClick={onCreate}
           disabled={pending}
-          className="rounded-lg bg-zinc-900 px-3 py-2 text-sm font-semibold text-white disabled:opacity-60 dark:bg-zinc-100 dark:text-zinc-900"
+          className={buttonClass("primary", "sm")}
         >
           {pending ? "만드는 중…" : "공유 링크 만들기"}
         </button>
       </div>
 
       {url && (
-        <div className="flex flex-col gap-2 rounded-lg bg-emerald-50 p-3 text-sm dark:bg-emerald-950">
+        <div className="flex flex-col gap-2 rounded-xl bg-primary-50 p-3 text-sm dark:bg-primary-950">
           <p>{SHARE_MESSAGES.onlyOnce}</p>
           <div className="flex flex-wrap items-center gap-2">
             <input aria-label="새 공유 링크" readOnly value={url} className="min-w-0 flex-1 rounded border border-zinc-300 bg-white p-1.5 dark:border-zinc-700 dark:bg-zinc-900" />
-            <button type="button" onClick={() => onCopy(url)} className="rounded-lg border border-zinc-300 px-3 py-1.5 dark:border-zinc-700">
+            <button type="button" onClick={() => onCopy(url)} className={buttonClass("secondary", "md")}>
               복사
             </button>
           </div>
@@ -147,11 +148,11 @@ export function ShareLinks({ interviewId }: { interviewId: number }) {
 
       {links !== null &&
         (links.length === 0 ? (
-          <p className="text-sm text-zinc-500">{SHARE_MESSAGES.empty}</p>
+          <p className="text-sm text-muted">{SHARE_MESSAGES.empty}</p>
         ) : (
           <ul aria-label="공유 링크 목록" className="flex flex-col gap-2 text-sm">
             {links.map((l) => (
-              <li key={l.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-zinc-200 p-2 dark:border-zinc-800">
+              <li key={l.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line p-2">
                 <span>
                   {STATE_LABEL[l.state]}, {formatTime(l.expiresAt)}까지, 열람 {l.viewCount}회, 마지막 열람 {formatTime(l.lastViewedAt)}
                 </span>

@@ -10,7 +10,7 @@ export const metadata: Metadata = { title: "공고 상세 | AI 모의면접" };
  */
 export default function JobPostingDetailPage() {
   return (
-    <Suspense fallback={<p className="p-8 text-zinc-500">공고를 불러오고 있습니다…</p>}>
+    <Suspense fallback={<p className="p-8 text-muted">공고를 불러오고 있습니다…</p>}>
       <JobPostingDetailRoute />
     </Suspense>
   );

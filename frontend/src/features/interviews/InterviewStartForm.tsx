@@ -1,5 +1,6 @@
 "use client";
 
+import { GuideCard, Page, PageHeader, SplitLayout } from "@/features/layout/Page";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useEffect, useId, useLayoutEffect, useState } from "react";
@@ -8,6 +9,7 @@ import { listJobPostings, type JobPostingSummary } from "@/features/job-postings
 import { listResumes, type ResumeSummary } from "@/features/resumes/api";
 import { toUserMessage } from "@/lib/errors";
 import { listInterviews, QUESTION_COUNT_DEFAULT, QUESTION_COUNT_MAX, QUESTION_COUNT_MIN, startInterview } from "./api";
+import { buttonClass } from "@/lib/ui";
 
 export const START_MESSAGES = {
   noPosting: "역량 분석이 끝난 공고가 없습니다. 먼저 공고를 등록해 주세요.",
@@ -98,138 +100,152 @@ function FormContent() {
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-4 py-12">
-      <header className="flex flex-col gap-2">
-        <Link href="/dashboard" className="text-sm text-zinc-500 underline">
-          대시보드
-        </Link>
-        <h1 className="text-2xl font-bold">면접 시작</h1>
-        <p className="text-sm text-zinc-500">시작하면 이용권 1개를 씁니다. 질문을 만들지 못하면 자동으로 돌려드립니다.</p>
-      </header>
+    <Page>
+      <PageHeader
+        title="면접 시작"
+        back={{ href: "/dashboard", label: "대시보드" }}
+        description="시작하면 이용권 1개를 씁니다. 질문을 만들지 못하면 자동으로 돌려드립니다."
+      />
+      <SplitLayout
+        asideLabel="면접 진행 안내"
+        sticky
+        aside={
+          <GuideCard
+            title="면접은 이렇게 진행됩니다"
+            items={[
+              { title: "질문 만들기", body: "고른 공고의 역량과 이력서 경험으로 질문을 만듭니다. 질문은 글과 음성으로 함께 나옵니다." },
+              { title: "음성으로 답하기", body: "질문을 읽어 준 뒤 녹음이 시작됩니다. 필요하면 글로 답할 수도 있습니다. 질문마다 3분 안에 답합니다." },
+              { title: "꼬리 질문", body: "답변에 따라 질문마다 꼬리 질문이 최대 2개 이어집니다." },
+              { title: "리포트", body: "끝나면 역량별 점수와 질문별 피드백을 리포트로 받습니다." },
+            ]}
+          />
+        }
+      >
 
-      {loadError && (
-        <p role="alert" className="text-red-600">
-          {loadError}
-        </p>
-      )}
-      {postings === null && !loadError && <p className="text-zinc-500">공고를 불러오고 있습니다…</p>}
-      {postings !== null && postings.length === 0 && (
-        <div className="flex flex-col gap-2 rounded-lg bg-zinc-50 p-4 dark:bg-zinc-900">
-          <p>{START_MESSAGES.noPosting}</p>
-          <Link href="/job-postings/new" className="text-sm font-semibold underline">
-            공고 등록
-          </Link>
-        </div>
-      )}
-
-      {postings !== null && postings.length > 0 && (
-        <form onSubmit={onSubmit} noValidate className="flex flex-col gap-5">
-          <div className="flex flex-col gap-1">
-            <label htmlFor={ids.posting} className="font-medium">
-              공고
-            </label>
-            <select
-              id={ids.posting}
-              value={postingId}
-              onChange={(e) => setPostingId(e.target.value)}
-              aria-invalid={fieldError.posting ? true : undefined}
-              className="rounded-lg border border-zinc-300 p-2 dark:border-zinc-700 dark:bg-zinc-900"
-            >
-              {postings.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.excerpt}
-                  {p.jobRole ? ` (${p.jobRole})` : ""}
-                </option>
-              ))}
-            </select>
-            {fieldError.posting && <p className="text-sm text-red-600">{fieldError.posting}</p>}
+        {loadError && (
+          <p role="alert" className="text-red-600">
+            {loadError}
+          </p>
+        )}
+        {postings === null && !loadError && <p className="text-muted">공고를 불러오고 있습니다…</p>}
+        {postings !== null && postings.length === 0 && (
+          <div className="flex flex-col gap-2 rounded-xl bg-zinc-50 p-4 dark:bg-zinc-900">
+            <p>{START_MESSAGES.noPosting}</p>
+            <Link href="/job-postings/new" className="text-sm font-semibold text-primary-700 hover:underline">
+              공고 등록
+            </Link>
           </div>
+        )}
 
-          {resumes.length > 0 && (
+        {postings !== null && postings.length > 0 && (
+          <form onSubmit={onSubmit} noValidate className="card flex flex-col gap-5 p-6 sm:p-8">
             <div className="flex flex-col gap-1">
-              <label htmlFor={ids.resume} className="font-medium">
-                이력서 (선택)
+              <label htmlFor={ids.posting} className="font-medium">
+                공고
               </label>
               <select
-                id={ids.resume}
-                value={resumeId}
-                onChange={(e) => setResumeId(e.target.value)}
-                aria-describedby={`${ids.resume}-hint`}
-                className="rounded-lg border border-zinc-300 p-2 dark:border-zinc-700 dark:bg-zinc-900"
+                id={ids.posting}
+                value={postingId}
+                onChange={(e) => setPostingId(e.target.value)}
+                aria-invalid={fieldError.posting ? true : undefined}
+                className="rounded-xl border border-zinc-200 bg-zinc-50 px-4 py-3 focus:border-primary focus:bg-white focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:focus:bg-zinc-900"
               >
-                <option value="">이력서 없이</option>
-                {resumes.map((r) => (
-                  <option key={r.id} value={r.id}>
-                    {r.title}
+                {postings.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.excerpt}
+                    {p.jobRole ? ` (${p.jobRole})` : ""}
                   </option>
                 ))}
               </select>
-              <p id={`${ids.resume}-hint`} className="text-sm text-zinc-500">
-                이력서를 고르면 질문의 40% 이상을 이력서 경험에서, 1개 이상을 이력서에 없는 공고 역량에서 묻습니다.
-              </p>
+              {fieldError.posting && <p className="text-sm text-red-600">{fieldError.posting}</p>}
             </div>
-          )}
 
-          <div className="flex flex-col gap-1">
-            <label htmlFor={ids.count} className="font-medium">
-              질문 수
-            </label>
-            <input
-              id={ids.count}
-              type="number"
-              inputMode="numeric"
-              min={QUESTION_COUNT_MIN}
-              max={QUESTION_COUNT_MAX}
-              value={count}
-              onChange={(e) => setCount(e.target.value)}
-              aria-invalid={fieldError.count ? true : undefined}
-              aria-describedby={fieldError.count ? `${ids.count}-error` : `${ids.count}-hint`}
-              className="w-32 rounded-lg border border-zinc-300 p-2 dark:border-zinc-700 dark:bg-zinc-900"
-            />
-            {fieldError.count ? (
-              <p id={`${ids.count}-error`} className="text-sm text-red-600">
-                {fieldError.count}
-              </p>
-            ) : (
-              <p id={`${ids.count}-hint`} className="text-sm text-zinc-500">
-                {QUESTION_COUNT_MIN}–{QUESTION_COUNT_MAX}개, 질문마다 꼬리 질문이 최대 2개 붙습니다.
-              </p>
+            {resumes.length > 0 && (
+              <div className="flex flex-col gap-1">
+                <label htmlFor={ids.resume} className="font-medium">
+                  이력서 (선택)
+                </label>
+                <select
+                  id={ids.resume}
+                  value={resumeId}
+                  onChange={(e) => setResumeId(e.target.value)}
+                  aria-describedby={`${ids.resume}-hint`}
+                  className="rounded-xl border border-zinc-200 bg-zinc-50 px-4 py-3 focus:border-primary focus:bg-white focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:focus:bg-zinc-900"
+                >
+                  <option value="">이력서 없이</option>
+                  {resumes.map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {r.title}
+                    </option>
+                  ))}
+                </select>
+                <p id={`${ids.resume}-hint`} className="text-sm text-muted">
+                  이력서를 고르면 질문의 40% 이상을 이력서 경험에서, 1개 이상을 이력서에 없는 공고 역량에서 묻습니다.
+                </p>
+              </div>
             )}
-          </div>
 
-          {failure && (
-            <div role="alert" className="flex flex-col gap-2 rounded-lg bg-red-50 p-4 text-red-800 dark:bg-red-950 dark:text-red-200">
-              {failure.kind === "credit" && (
-                <>
-                  <p>{START_MESSAGES.noCredit}</p>
-                  <Link href="/credits" className="text-sm font-semibold underline">
-                    이용권 보기
-                  </Link>
-                </>
+            <div className="flex flex-col gap-1">
+              <label htmlFor={ids.count} className="font-medium">
+                질문 수
+              </label>
+              <input
+                id={ids.count}
+                type="number"
+                inputMode="numeric"
+                min={QUESTION_COUNT_MIN}
+                max={QUESTION_COUNT_MAX}
+                value={count}
+                onChange={(e) => setCount(e.target.value)}
+                aria-invalid={fieldError.count ? true : undefined}
+                aria-describedby={fieldError.count ? `${ids.count}-error` : `${ids.count}-hint`}
+                className="w-32 rounded-xl border border-zinc-200 bg-zinc-50 px-4 py-3 focus:border-primary focus:bg-white focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:focus:bg-zinc-900"
+              />
+              {fieldError.count ? (
+                <p id={`${ids.count}-error`} className="text-sm text-red-600">
+                  {fieldError.count}
+                </p>
+              ) : (
+                <p id={`${ids.count}-hint`} className="text-sm text-muted">
+                  {QUESTION_COUNT_MIN}–{QUESTION_COUNT_MAX}개, 질문마다 꼬리 질문이 최대 2개 붙습니다.
+                </p>
               )}
-              {failure.kind === "inProgress" && (
-                <>
-                  <p>{START_MESSAGES.inProgress}</p>
-                  {failure.interviewId && (
-                    <Link href={`/interviews/${failure.interviewId}`} className="text-sm font-semibold underline">
-                      진행 중인 면접 이어하기
-                    </Link>
-                  )}
-                </>
-              )}
-              {failure.kind === "other" && <p>{failure.message}</p>}
             </div>
-          )}
 
-          <button
-            type="submit"
-            disabled={pending}
-            className="self-start rounded-lg bg-zinc-900 px-4 py-2 font-semibold text-white disabled:opacity-60 dark:bg-zinc-100 dark:text-zinc-900"
-          >
-            {pending ? "시작하는 중…" : "면접 시작"}
-          </button>
-        </form>
-      )}
-    </main>
+            {failure && (
+              <div role="alert" className="flex flex-col gap-2 rounded-xl bg-red-50 p-4 text-red-800 dark:bg-red-950 dark:text-red-200">
+                {failure.kind === "credit" && (
+                  <>
+                    <p>{START_MESSAGES.noCredit}</p>
+                    <Link href="/credits" className="text-sm font-semibold text-primary-700 hover:underline">
+                      이용권 보기
+                    </Link>
+                  </>
+                )}
+                {failure.kind === "inProgress" && (
+                  <>
+                    <p>{START_MESSAGES.inProgress}</p>
+                    {failure.interviewId && (
+                      <Link href={`/interviews/${failure.interviewId}`} className="text-sm font-semibold text-primary-700 hover:underline">
+                        진행 중인 면접 이어하기
+                      </Link>
+                    )}
+                  </>
+                )}
+                {failure.kind === "other" && <p>{failure.message}</p>}
+              </div>
+            )}
+
+            <button
+              type="submit"
+              disabled={pending}
+              className={buttonClass("primary", "md", "self-start")}
+            >
+              {pending ? "시작하는 중…" : "면접 시작"}
+            </button>
+          </form>
+        )}
+      </SplitLayout>
+    </Page>
   );
 }

@@ -14,6 +14,7 @@ import com.mockinterview.support.IntegrationTest
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotContain
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -41,8 +42,8 @@ class ResumePurgeIntegrationTest : IntegrationTest() {
     private fun upload(session: Session, text: String? = original, pdf: ByteArray? = null): Long {
         val response = mockMvc.multipart("/api/resumes") {
             cookie(session.accessCookie)
-            pdf?.let { file(MockMultipartFile("file", "resume.pdf", "application/pdf", it)) }
-            if (pdf == null) text?.let { param("text", it) }
+            // 이력서는 PDF로만 받는다(ADR-016). 글은 그 문장을 담은 한글 PDF로 올린다
+            (pdf ?: text?.let { TestPdfs.korean(it) })?.let { file(MockMultipartFile("file", "resume.pdf", "application/pdf", it)) }
         }.andReturn().response
         check(response.status == 202) { "업로드 실패: ${response.status} ${response.contentAsString}" }
         return jsonMapper.readTree(response.contentAsString)["id"].longValue()
@@ -183,7 +184,14 @@ class ResumePurgeIntegrationTest : IntegrationTest() {
             body shouldNotContain "박민수"
         }
         jdbc.queryForList("SELECT resume_id FROM resume_originals", Long::class.java).shouldBeEmpty()
-        // 원본을 돌려주는 API는 없다: 공개 API 문서에 원본 필드가 없다
+        // 원본 PDF 보기(REQ-RES-05)도 파기 뒤에는 410이고 원본을 돌려주지 않는다
+        mockMvc.get("/api/resumes/$id/original") { cookie(again.accessCookie) }.andReturn().response.let {
+            it.status shouldBe 410
+            it.contentType shouldBe "application/problem+json"
+            it.contentAsString shouldContain "RESUME_ORIGINAL_PURGED"
+        }
+        mockMvc.get("/api/resumes/$id") { cookie(again.accessCookie) }.andReturn().response.contentAsString shouldContain "\"originalAvailable\":false"
+        // 원문 텍스트를 돌려주는 필드는 없다
         mockMvc.get("/api/openapi.json").andReturn().response.contentAsString.let {
             it shouldNotContain "originalText"
             it shouldNotContain "originalFile"

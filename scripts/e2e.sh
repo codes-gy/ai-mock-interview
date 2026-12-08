@@ -96,12 +96,13 @@ compose up -d --wait db
 echo "▶ 백엔드 빌드, 실행"
 (cd "$ROOT/backend" && ./gradlew --no-daemon -q bootJar)
 # 인증: 로컬 http이므로 Secure 쿠키를 끄고, 토큰 자동 갱신을 검증하도록 액세스 토큰 만료를 짧게(기본 5초) 둔다.
-# ADMIN_EMAILS는 운영자 권한 E2E용 가짜 주소다.
+# ADMIN_EMAILS는 운영자 권한 E2E용 가짜 주소다. 공고 주소 E2E는 같은 컴퓨터의 예시 공고 페이지를 읽으므로 내부 주소를 허용한다(ADR-017).
 SPRING_DATASOURCE_URL="jdbc:postgresql://localhost:$DB_PORT/mockinterview" \
   LLM_PROVIDER=fake LLM_FAKE_CONTROL_ENABLED=true PAYMENT_FAKE_CONTROL_ENABLED=true PORT=$BACKEND_PORT \
   JWT_SECRET="e2e-only-jwt-secret-not-for-production-use" \
   APP_AUTH_COOKIE_SECURE=false ACCESS_TOKEN_TTL="${E2E_ACCESS_TOKEN_TTL:-5s}" \
   DEMO_ACCOUNT_ENABLED=true ADMIN_EMAILS="e2e-admin@example.test" \
+  JOB_POSTING_FETCH_ALLOW_PRIVATE_HOSTS=true \
   APP_FRONTEND_ORIGIN="http://localhost:$FRONTEND_PORT" \
   java -jar "$ROOT/backend/build/libs/app.jar" >"$LOGS/backend.log" 2>&1 &
 BACKEND_PID=$!

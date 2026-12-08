@@ -37,7 +37,7 @@ export function RecentInterviews() {
   }, []);
 
   return (
-    <section aria-labelledby="recent-interviews" className="flex flex-col gap-2 rounded-xl border border-zinc-200 p-4 dark:border-zinc-800">
+    <section aria-labelledby="recent-interviews" className="card flex flex-col gap-2 p-5">
       <h2 id="recent-interviews" className="text-lg font-semibold">
         최근 면접
       </h2>
@@ -46,10 +46,10 @@ export function RecentInterviews() {
           {error}
         </p>
       )}
-      {!items && !error && <p className="text-sm text-zinc-500">불러오고 있습니다…</p>}
-      {items && items.length === 0 && <p className="text-sm text-zinc-500">{RECENT_MESSAGES.empty}</p>}
+      {!items && !error && <p className="text-sm text-muted">불러오고 있습니다…</p>}
+      {items && items.length === 0 && <p className="text-sm text-muted">{RECENT_MESSAGES.empty}</p>}
       {items && items.length > 0 && (
-        <ul aria-label="최근 면접 목록" className="flex flex-col divide-y divide-zinc-100 text-sm dark:divide-zinc-800">
+        <ul aria-label="최근 면접 목록" className="flex flex-col divide-y divide-line text-sm">
           {items.map((i) => (
             <li key={i.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
               <span>
@@ -57,12 +57,12 @@ export function RecentInterviews() {
                 <span className="font-medium">{STATUS_LABEL[i.status]}</span>
               </span>
               {i.status === "IN_PROGRESS" && (
-                <Link href={`/interviews/${i.id}`} className="font-semibold underline">
+                <Link href={`/interviews/${i.id}`} className="font-semibold text-primary-700 hover:underline">
                   이어서 답하기
                 </Link>
               )}
               {HAS_REPORT.includes(i.status) && (
-                <Link href={`/interviews/${i.id}/report`} className="font-semibold underline">
+                <Link href={`/interviews/${i.id}/report`} className="font-semibold text-primary-700 hover:underline">
                   리포트 열기
                 </Link>
               )}

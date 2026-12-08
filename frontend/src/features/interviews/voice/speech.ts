@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext } from "react";
+import { pickKoreanVoice, splitSentences } from "./spokenText";
 
 /**
  * 음성 면접 (REQ-VOI-01–03, Issue #21). 브라우저 음성 인식(Web Speech API)과 음성 합성을 이 인터페이스 뒤에 둔다.
@@ -29,7 +30,10 @@ export interface SpeechEngine {
   /** 마이크 권한을 확인한 뒤 인식을 시작한다 */
   listen: (handlers: ListenHandlers) => Listening;
   readonly synthesisSupported: boolean;
-  speak: (text: string) => void;
+  /** 읽기가 끝나면(중간에 끊겨도) [onEnd]를 부른다. 음성 합성이 없으면 바로 부른다 */
+  speak: (text: string, onEnd?: () => void) => void;
+  /** 아직 읽고 있거나 읽을 문장이 남았는지 */
+  speaking: () => boolean;
   cancelSpeech: () => void;
 }
 
@@ -77,10 +81,16 @@ async function checkMicrophone(): Promise<VoiceFailure | null> {
   }
 }
 
+/** 읽기 속도. 1이 브라우저 기본이고, 면접 질문은 또렷하게 들리도록 조금 느리게 읽는다 */
+const SPEECH_RATE = 0.95;
+
 /** 실제 브라우저 구현 */
 export function browserSpeechEngine(): SpeechEngine {
   const Recognition = recognitionConstructor();
   const synthesis = typeof window !== "undefined" && "speechSynthesis" in window ? window.speechSynthesis : undefined;
+  // Chrome은 음성 목록을 늦게 채운다. 미리 불러 두어 첫 질문부터 고른 음성으로 읽게 한다
+  synthesis?.getVoices();
+  synthesis?.addEventListener?.("voiceschanged", () => synthesis.getVoices());
   return {
     recognitionSupported: Recognition !== undefined,
     listen(handlers) {
@@ -133,12 +143,39 @@ export function browserSpeechEngine(): SpeechEngine {
       };
     },
     synthesisSupported: synthesis !== undefined,
-    speak(text) {
-      if (!synthesis) return;
+    speak(text, onEnd) {
+      if (!synthesis) {
+        if (onEnd) queueMicrotask(onEnd);
+        return;
+      }
       synthesis.cancel();
-      const utterance = new SpeechSynthesisUtterance(text);
-      utterance.lang = "ko-KR";
-      synthesis.speak(utterance);
+      // 문장마다 따로 읽어 사이에 쉼을 두고, 가장 자연스러운 한국어 음성을 조금 느리게 쓴다 (또렷하게)
+      const voice = pickKoreanVoice(synthesis.getVoices());
+      const sentences = splitSentences(text);
+      if (sentences.length === 0) {
+        if (onEnd) queueMicrotask(onEnd);
+        return;
+      }
+      let called = false;
+      const done = () => {
+        if (called) return;
+        called = true;
+        onEnd?.();
+      };
+      sentences.forEach((sentence, i) => {
+        const utterance = new SpeechSynthesisUtterance(sentence);
+        utterance.lang = "ko-KR";
+        if (voice) utterance.voice = voice;
+        utterance.rate = SPEECH_RATE;
+        utterance.pitch = 1;
+        // 중간 문장에서 오류가 나면(취소 포함) 거기서 끝난 것으로 본다. 정상이면 마지막 문장이 끝날 때 끝이다
+        utterance.onerror = done;
+        if (i === sentences.length - 1) utterance.onend = done;
+        synthesis.speak(utterance);
+      });
+    },
+    speaking() {
+      return synthesis ? synthesis.speaking || synthesis.pending : false;
     },
     cancelSpeech() {
       synthesis?.cancel();

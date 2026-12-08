@@ -1,7 +1,9 @@
 import { expect, type Page, test } from "@playwright/test";
+import { postingPageUrl } from "./posting-page";
 
 /**
- * S6 음성 면접 (REQ-VOI-01, 02). 지원자가 음성으로 답하려다 쓸 수 없으면 텍스트 입력으로 바뀌고 안내를 받는다.
+ * S6 음성 면접 (REQ-VOI-01, 02, 03). 면접은 질문을 읽은 뒤 자동으로 음성 답변을 듣기 시작한다.
+ * 음성을 쓸 수 없으면 텍스트 입력으로 바뀌고 안내를 받는다.
  * Playwright의 가짜 미디어 장치(--use-fake-device-for-media-stream)로 마이크를 흉내 낸다.
  * 브라우저의 실제 음성 인식 결과(말을 텍스트로 바꾼 내용)는 자동화할 수 없어 프론트 테스트(가짜 엔진)로 검증한다 (docs/03-testing.md 10장).
  * 개인정보는 형식만 맞춘 가짜 값이다.
@@ -25,8 +27,8 @@ async function startInterview(page: Page, prefix: string) {
   await page.getByRole("button", { name: "가입하기", exact: true }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
   await page.goto("/job-postings/new");
-  await page.getByLabel("공고 본문").fill(POSTING);
-  await page.getByRole("button", { name: "등록하고 역량 분석" }).click();
+  await page.getByLabel("공고 주소").fill(await postingPageUrl(POSTING));
+  await page.getByRole("button", { name: "공고 읽고 역량 분석" }).click();
   await expect(page.getByRole("list", { name: "요구 역량" })).toBeVisible();
   await page.goto("/interviews/new");
   await page.getByLabel("질문 수").fill("3");
@@ -36,7 +38,7 @@ async function startInterview(page: Page, prefix: string) {
 
 /** 텍스트로 답해 다음 단계(꼬리 질문)로 넘어간다 */
 async function answerByText(page: Page) {
-  const answer = page.getByLabel("답변");
+  const answer = page.getByLabel("답변", { exact: true });
   await answer.fill(ANSWER);
   await page.getByRole("button", { name: "답변 제출" }).click();
   await expect(page.getByText("꼬리 질문 1")).toBeVisible();
@@ -62,28 +64,32 @@ test.describe("음성 면접", () => {
     await page.addInitScript(() => {
       navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException("Permission denied", "NotAllowedError"));
     });
+    test.setTimeout(90_000);
     await startInterview(page, "voice-denied");
 
-    await page.getByRole("button", { name: "음성으로 답하기" }).click();
-
-    await expect(page.getByText(DENIED, { exact: false })).toBeVisible();
+    // 아무 버튼도 누르지 않는다. 질문을 다 읽으면 자동으로 마이크를 요청하고, 거부되면 글 입력으로 바뀐다.
+    // 읽기가 끝나는 시점은 브라우저마다 달라서(리눅스 헤드리스는 바로, 윈도우는 정해 둔 시간 뒤) 중간 상태는 확인하지 않는다
+    await expect(page.getByText(DENIED, { exact: false })).toBeVisible({ timeout: 60_000 });
     await expect(page.getByRole("button", { name: "음성으로 답하기" })).toHaveCount(0);
-    await expect(page.getByLabel("답변")).toBeFocused();
+    await expect(page.getByLabel("답변", { exact: true })).toBeFocused();
     await answerByText(page);
   });
 
   test("[S6][REQ-VOI-01][REQ-VOI-02] 마이크를 허용해도 음성 인식이 실패하면 텍스트 입력으로 바뀌고 안내와 다시 시도를 보여 준다", async ({ page, context }) => {
+    test.setTimeout(90_000);
     await context.grantPermissions(["microphone"]);
     await startInterview(page, "voice-granted");
 
-    await page.getByRole("button", { name: "음성으로 답하기" }).click();
+    // 질문 읽어 주기는 기본으로 켜져 있고, 다 읽으면 버튼을 누르지 않아도 자동으로 듣기 시작한다.
+    // 읽기와 듣기가 끝나는 시점은 브라우저마다 달라서 중간 상태(듣는 중)는 확인하지 않는다
+    await expect(page.getByRole("checkbox", { name: "질문 읽어 주기" })).toBeChecked();
 
     // 가짜 마이크 소리(삐 소리)는 말이 아니고, Playwright의 Chromium에는 음성 인식 서비스가 없어 인식은 결과 없이 실패한다.
     // 실패하면 텍스트 입력으로 바뀌고 안내와 다시 시도 버튼이 나온다
-    await expect(page.getByText(FAILED, { exact: false })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText(FAILED, { exact: false })).toBeVisible({ timeout: 60_000 });
     await expect(page.getByText("듣고 있습니다.", { exact: false })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "음성으로 다시 시도" })).toBeVisible();
-    await expect(page.getByLabel("답변")).toBeFocused();
+    await expect(page.getByLabel("답변", { exact: true })).toBeFocused();
     await answerByText(page);
   });
 });

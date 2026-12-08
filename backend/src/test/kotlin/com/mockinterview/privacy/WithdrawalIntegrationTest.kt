@@ -5,6 +5,7 @@ import com.mockinterview.interview.InterviewSupport.interview
 import com.mockinterview.interview.InterviewSupport.startInterview
 import com.mockinterview.jobposting.JobPostingSupport.postingId
 import com.mockinterview.jobposting.JobPostingSupport.registerPosting
+import com.mockinterview.resume.infra.TestPdfs
 import com.mockinterview.support.AuthSupport.ACCESS_COOKIE
 import com.mockinterview.support.AuthSupport.REFRESH_COOKIE
 import com.mockinterview.support.AuthSupport.Session
@@ -16,6 +17,7 @@ import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.mock.web.MockMultipartFile
 import org.springframework.test.web.servlet.delete
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.multipart
@@ -35,7 +37,8 @@ class WithdrawalIntegrationTest : IntegrationTest() {
     private fun uploadResume(session: Session): Long {
         val response = mockMvc.multipart("/api/resumes") {
             cookie(session.accessCookie)
-            param("text", "이름: 박민수\n연락처 010-2345-6789\n경력: 결제 시스템 개편")
+            // 이력서는 PDF로만 받는다(ADR-016). 글은 그 문장을 담은 한글 PDF로 올린다
+            file(MockMultipartFile("file", "resume.pdf", "application/pdf", TestPdfs.korean("이름: 박민수\n연락처 010-2345-6789\n경력: 결제 시스템 개편")))
         }.andReturn().response
         return jsonMapper.readTree(response.contentAsString)["id"].longValue()
     }

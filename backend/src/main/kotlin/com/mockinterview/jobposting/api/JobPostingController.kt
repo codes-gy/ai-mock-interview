@@ -7,6 +7,7 @@ import com.mockinterview.jobposting.application.JobPostingService
 import com.mockinterview.jobposting.application.JobPostingSummary
 import com.mockinterview.jobposting.application.RegisterJobPostingCommand
 import com.mockinterview.jobposting.domain.JobPostingPolicy
+import com.mockinterview.jobposting.domain.PostingUrlPolicy
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.media.Schema
 import jakarta.validation.Valid
@@ -25,11 +26,18 @@ import java.net.URI
 
 data class RegisterJobPostingRequest(
     @field:Schema(
-        description = "공고 본문. 앞뒤 공백을 뺀 길이가 ${JobPostingPolicy.MIN_TEXT_LENGTH}자 이상 ${JobPostingPolicy.MAX_TEXT_LENGTH}자 이하",
+        description = "공고 주소(http, https). 서버가 이 페이지를 읽어 본문을 얻는다 (ADR-017)",
+        maxLength = PostingUrlPolicy.MAX_LENGTH,
+        requiredMode = Schema.RequiredMode.REQUIRED,
+    )
+    val url: String? = null,
+    @field:Schema(
+        description = "공고 본문 (선택). 페이지를 읽지 못해 422 `JOB_POSTING_FETCH_FAILED`를 받았을 때만 붙여 넣어 보낸다. " +
+            "보내면 페이지를 읽지 않는다. 앞뒤 공백을 뺀 길이가 ${JobPostingPolicy.MIN_TEXT_LENGTH}자 이상 ${JobPostingPolicy.MAX_TEXT_LENGTH}자 이하",
         minLength = JobPostingPolicy.MIN_TEXT_LENGTH,
         maxLength = JobPostingPolicy.MAX_TEXT_LENGTH,
     )
-    val rawText: String,
+    val rawText: String? = null,
     @field:Schema(description = "지원 직무 (선택)", maxLength = JobPostingPolicy.MAX_JOB_ROLE_LENGTH)
     val jobRole: String? = null,
     @field:Schema(description = "연차 (선택)", minimum = "0", maximum = "50")
@@ -40,13 +48,16 @@ data class RegisterJobPostingRequest(
 @RequestMapping("/api/job-postings")
 class JobPostingController(private val service: JobPostingService) {
 
-    @Operation(summary = "공고 등록 (REQ-JD-01). 202로 바로 응답하고 역량 추출은 비동기로 진행한다 (상태 변화는 /api/events)")
+    @Operation(
+        summary = "공고 등록 (REQ-JD-01). 주소의 페이지를 읽어 본문을 얻고 202로 응답한다. 역량 추출은 비동기로 진행한다 (상태 변화는 /api/events). " +
+            "페이지를 읽지 못하면 422 `JOB_POSTING_FETCH_FAILED`이고, 그때는 본문을 붙여 넣어 다시 보낸다 (ADR-017)",
+    )
     @PostMapping
     fun register(
         @AuthenticationPrincipal user: CurrentUser,
         @Valid @RequestBody request: RegisterJobPostingRequest,
     ): ResponseEntity<JobPostingAccepted> {
-        val accepted = service.register(user, RegisterJobPostingCommand(request.rawText, request.jobRole, request.yearsOfExperience))
+        val accepted = service.register(user, RegisterJobPostingCommand(request.url, request.rawText, request.jobRole, request.yearsOfExperience))
         return ResponseEntity.accepted().location(URI.create("/api/job-postings/${accepted.id}")).body(accepted)
     }
 

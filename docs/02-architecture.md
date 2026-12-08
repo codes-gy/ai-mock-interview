@@ -205,6 +205,7 @@ data:{"type":"STATUS_CHANGED","resourceType":"JOB_POSTING","resourceId":12,"stat
 - 하루 시작 상한은 한국 시간(`app.interview.daily-limit-zone`) 자정 기준이다. 시스템 실패(`FAILED`)한 면접은 세지 않고 포기, 만료는 센다
 - 포기, 만료 환불의 "답변 0개"는 건너뛰기 답변도 답변으로 센다
 - 조회, 답변, 포기 요청은 먼저 별도 트랜잭션에서 만료를 판단한다. 뒤의 요청이 409로 롤백되어도 만료와 환불은 남는다
+- 공고 주소 등록(ADR-017): `POST /api/job-postings`는 `url`(필수)과 `rawText`(선택)를 받는다. `rawText`가 없으면 `JobPostingService`가 트랜잭션 밖에서 포트 `PostingPageReader`로 페이지를 읽고, 저장만 `TransactionTemplate`으로 묶는다. 구현은 `jobposting.infra`의 `PostingPageFetcher`(HTTP)와 `PostingTextExtractor`(Jsoup, JSON-LD `JobPosting`을 먼저 보고 없으면 메뉴, 머리말, 바닥글을 뺀 화면 글자)다. 내부망 주소(루프백, 사설망, 링크 로컬, 공유 주소, IPv6 고유 로컬)로는 요청하지 않고, 넘겨주기는 주소마다 다시 검사하며 3번까지, 응답은 HTML만 2MB까지, 연결과 머리말 대기 10초, 넘겨주기와 본문 받기를 합친 한 번의 읽기 30초다(`app.job-posting.fetch`). IPv4를 품은 IPv6(NAT64, 6to4, IPv4 호환)는 품은 IPv4로 다시 검사하고 Teredo는 막는다. 페이지 읽기는 `PostingFetchLimiter`가 사용자마다 1분에 5번, 한 번에 1건으로 제한한다(`app.job-posting.rate-limit`, 서버 메모리, 넘으면 429 `RATE_LIMITED`). 로컬 실행과 E2E, 통합 테스트만 `allow-private-hosts`로 내부 주소를 허용한다. 읽지 못하면 422 `JOB_POSTING_FETCH_FAILED`이고 아무것도 저장하지 않는다. 그때 화면이 본문 붙여 넣기 칸을 열고 `url`과 `rawText`를 함께 보내면 페이지를 읽지 않는다. 주소는 `job_postings.source_url`에 두고 상세 응답의 `sourceUrl`로 준다
 - 공고 삭제: 공고 모듈의 포트 `JobPostingUsage`를 면접 모듈이 구현한다. 면접에 쓴 공고는 `deleted_at`만 채워 목록, 상세, 새 면접 선택에서 숨기고, 면접 화면은 `JobPostingService.findForInterview`로 내용을 계속 보여 준다
 
 ### 3.3.3 평가와 리포트 (Issue #10)
@@ -229,13 +230,14 @@ data:{"type":"STATUS_CHANGED","resourceType":"JOB_POSTING","resourceId":12,"stat
 
 | 단계 | 하는 일 |
 |------|---------|
-| 업로드 | `POST /api/resumes`(multipart) PDF 또는 텍스트 중 하나. PDF 5MB, 텍스트 20,000자(앞뒤 공백 제외, 코드 포인트 기준)를 넘으면 400. PDF 텍스트는 Apache PDFBox 3으로 추출하고, 글자가 없는 PDF(이미지 스캔본), PDF가 아닌 파일, 암호가 걸린 PDF는 안내와 함께 400. 원본 파일과 원문은 `resumes`에 저장(ADR-008)하고 화면과 LLM에는 `PiiMaskingService`로 가린 `masked_text`만 쓴다 |
+| 업로드 | `POST /api/resumes`(multipart) PDF만 받는다(ADR-016). PDF가 없거나 글만 보내면 400. PDF 5MB, 추출 텍스트 20,000자(앞뒤 공백 제외, 코드 포인트 기준)를 넘으면 400. PDF 텍스트는 Apache PDFBox 3으로 추출하고, 글자가 없는 PDF(이미지 스캔본), PDF가 아닌 파일, 암호가 걸린 PDF는 안내와 함께 400. 원본 파일과 원문은 `resumes`에 저장(ADR-008)하고 화면과 LLM에는 `PiiMaskingService`로 가린 `masked_text`만 쓴다 |
+| 원본 보기 | `GET /api/resumes/{id}/original`(REQ-RES-05) 본인 이력서의 PDF 원본을 `inline`으로 보낸다. `Cache-Control: no-store, private`로 저장하지 않게 하고, 화면 안에 띄우려고 프레임은 같은 사이트만 허용한다(`X-Frame-Options: SAMEORIGIN`, 다른 사이트가 감싸는 것은 막음). 남의 것과 원본 파일이 없는 예전 글 이력서는 404, 파기 뒤에는 410 `RESUME_ORIGINAL_PURGED`. 상세 응답의 `originalAvailable`, `originalPurgedAt`으로 화면이 보기와 안내를 고른다 |
 | 경험 추출 | 업로드가 커밋된 뒤 작업 실행기에서 `ExperienceExtractionTask`(0–15개). 경험을 하나도 찾지 못해도 `DONE`이고 화면에 "경험을 찾지 못했습니다"를 보여 주며, 그 이력서로 면접을 시작하면 부족 역량 분석 없이 공고 기반 질문으로 진행한다. `PENDING`에서 `DONE`/`FAILED`, 바뀌면 SSE `RESUME` 이벤트. 실패하면 `POST /api/resumes/{id}/analysis`로 다시 분석 |
 | 부족 역량 | `POST /api/resumes/{id}/gap-analyses`(202) 이력서와 공고 한 쌍마다 `GapAnalysisTask`로 공고 역량마다 근거 유무를 판단해 `resume_gap_analyses`, `resume_competency_evidence`에 남긴다. 근거가 없는 역량이 부족 역량 |
 | 면접 질문 | 면접 시작 요청의 `resumeId`(선택, 경험 추출이 끝난 내 이력서, 아니면 404/409). 질문 생성 작업 안에서 그 공고의 부족 역량 분석이 없으면 먼저 하고, `QuestionGenerationTask`에 경험과 부족 역량, 최소 개수(경험 기반 40% 올림, 부족 역량 1개 이상, `QuestionSetPolicy`)를 넘긴다. 질문마다 출처(`questions.source`: JD, RESUME, GAP)를 저장하고 화면에 표시한다. 부족 역량 분석이 끝내 실패하면 질문 생성 실패와 같게 `FAILED`와 환불 |
 | 인젝션 경고 | 공고와 같은 방식(#39): 응답할 때마다 `InjectionGuard.inspect(masked_text)`의 차단 문장 수를 `injectionWarning`으로 싣는다 |
 
-PDF 추출 라이브러리로 PDFBox 3.0.8을 고른 이유: 순수 자바라 네이티브 의존성이 없어 Heroku 컨테이너와 CI에서 그대로 돌고, JDK 8 이상만 요구해 JDK 17, Spring Boot 4.2와 충돌하지 않으며, Apache 2.0 라이선스다. 글자 인식(OCR)은 하지 않는다(이미지 스캔본은 텍스트 붙여 넣기로 안내).
+PDF 추출 라이브러리로 PDFBox 3.0.8을 고른 이유: 순수 자바라 네이티브 의존성이 없어 Heroku 컨테이너와 CI에서 그대로 돌고, JDK 8 이상만 요구해 JDK 17, Spring Boot 4.2와 충돌하지 않으며, Apache 2.0 라이선스다. 글자 인식(OCR)은 하지 않는다(이미지 스캔본은 글자를 고를 수 있는 PDF로 다시 저장하도록 안내).
 
 업로드 한도는 `spring.servlet.multipart.max-file-size` 10MB로 넉넉히 두고(넘으면 Problem Details 400), 5MB 규칙은 서비스가 검사한다.
 
@@ -290,8 +292,8 @@ PDF 추출 라이브러리로 PDFBox 3.0.8을 고른 이유: 순수 자바라 �
 | 구성 요소 | 위치 | 역할 |
 |-----------|------|------|
 | `SpeechEngine` | `frontend/src/features/interviews/voice/speech.ts` | 음성 인식(Web Speech API, `ko-KR`)과 음성 합성을 감춘 인터페이스. 실제 구현은 마이크 권한(`getUserMedia`)을 먼저 확인한 뒤 인식을 시작한다. 테스트는 `SpeechEngineContext`로 가짜 구현을 넣는다 |
-| `useVoiceAnswer` | `voice/voice.tsx` | 확정된 인식 결과를 답변 칸에 덧붙인다. 사용자가 고친 뒤 제출한다 (REQ-VOI-01). 권한 거부(`denied`), 미지원(`unsupported`), 인식 실패(`failed`)면 텍스트 입력으로 바꾸고 이유를 알린다 (REQ-VOI-02). 실패는 다시 시도할 수 있고, 거부와 미지원은 음성 버튼을 숨긴다 |
-| `useReadAloud` | `voice/voice.tsx` | 질문이 바뀔 때 음성 합성으로 읽는다 (REQ-VOI-03). 기본은 꺼짐, 설정은 `localStorage`(`mockinterview.voice.readAloud`, 읽기와 쓰기 모두 try/catch)에 기억한다. 음성 답변을 시작하면 읽던 것을 멈춘다 |
+| `useVoiceAnswer` | `voice/voice.tsx` | 확정된 인식 결과를 답변 칸에 덧붙인다. 사용자가 고친 뒤 제출한다 (REQ-VOI-01). 면접 화면의 기본 답변 방식이고, 글 입력 칸은 글로 답할 때와 받아 적은 내용이 생겼을 때만 보인다. 권한 거부(`denied`), 미지원(`unsupported`), 인식 실패(`failed`)면 텍스트 입력으로 바꾸고 이유를 알린다 (REQ-VOI-02). 실패는 다시 시도할 수 있고, 거부와 미지원은 음성 버튼을 숨긴다 |
+| `useReadAloudSetting`, `useQuestionReading` | `voice/voice.tsx` | 질문이 나오면 글과 함께 음성 합성으로 읽고, 다 읽으면 음성 답변 듣기를 자동으로 시작한다 (REQ-VOI-03, 01). 기본은 켜짐, 끈 설정은 `localStorage`(`mockinterview.voice.readAloud`, 읽기와 쓰기 모두 try/catch)에 기억한다. 음성 합성이 없거나 끝 알림이 오지 않으면(질문 길이에 비례한 시간이 지나면) 끝난 것으로 본다 |
 
 - 음성 인식을 쓸 수 있을 때 "브라우저에 따라 말한 소리가 브라우저 회사의 서버로 전송될 수 있다"는 안내를 버튼 옆에 보인다(Chrome의 Web Speech API는 음성을 Google 서버에서 인식한다)
 - 읽어 주기를 기본으로 끈 이유: 브라우저는 사용자 동작 없이 소리를 내는 것을 막을 수 있고, 처음 들어온 사용자에게 갑자기 소리가 나지 않게 한다
@@ -326,7 +328,7 @@ PDF 추출 라이브러리로 PDFBox 3.0.8을 고른 이유: 순수 자바라 �
   "status": 402, "code": "CREDIT_INSUFFICIENT", "detail": "잔여 이용권 0개", "instance": "/api/interviews" }
 ```
 
-프론트엔드는 `code` 값으로 화면 메시지를 고른다. 주요 코드: `VALIDATION_FAILED`(400), `UNAUTHENTICATED`(401), `CREDIT_INSUFFICIENT`(402), `FORBIDDEN`(403), `NOT_FOUND`(404), `INVALID_STATE`(409), `DUPLICATE`(409), `SHARE_EXPIRED`(410), `RATE_LIMITED`(429), `LLM_UNAVAILABLE`(503), `PAYMENT_DECLINED`(402, 결제 거절), `PAYMENT_TIMEOUT`(504, 결제 응답 시간 초과).
+프론트엔드는 `code` 값으로 화면 메시지를 고른다. 주요 코드: `VALIDATION_FAILED`(400), `UNAUTHENTICATED`(401), `CREDIT_INSUFFICIENT`(402), `FORBIDDEN`(403), `NOT_FOUND`(404), `INVALID_STATE`(409), `DUPLICATE`(409), `SHARE_EXPIRED`(410), `RESUME_ORIGINAL_PURGED`(410, 보관 기간이 지나 이력서 원본을 지움), `JOB_POSTING_FETCH_FAILED`(422, 공고 페이지를 읽지 못함. `detail`에 이유), `RATE_LIMITED`(429), `LLM_UNAVAILABLE`(503), `PAYMENT_DECLINED`(402, 결제 거절), `PAYMENT_TIMEOUT`(504, 결제 응답 시간 초과).
 
 ## 4. API 개요
 
@@ -345,7 +347,7 @@ PDF 추출 라이브러리로 PDFBox 3.0.8을 고른 이유: 순수 자바라 �
 | POST | `/admin/credits/adjustments` | 이용권 부여, 회수 (ADMIN, `Idempotency-Key` 필수, 수량 1–100, 사유 필수, 잔액보다 많이 회수하면 409) | CRD-06, 07 |
 | GET | `/admin/credits/adjustments` | 운영자 부여, 회수 최근 내역 (사용자 번호, 운영자 번호만) | CRD-06 |
 | POST, GET | `/admin/purge-runs` | 이력서 원본 파기 작업 수동 실행과 실행 기록 (ADMIN) | RET-04 |
-| POST, GET | `/job-postings` | 공고 등록(202, 역량 추출은 비동기)과 목록 | JD-01, 02 |
+| POST, GET | `/job-postings` | 공고 등록(주소의 페이지를 읽어 본문을 얻고 202, 역량 추출은 비동기, 읽지 못하면 422 `JOB_POSTING_FETCH_FAILED`)과 목록 | JD-01, 02 |
 | GET, DELETE | `/job-postings/{id}` | 공고 상세, 삭제 | JD-02 |
 | POST | `/job-postings/{id}/analysis` | 분석에 실패한 공고 다시 분석 (202, 그 외 상태는 409) | JD-02 |
 | GET | `/events` | 내 작업 상태 변화 스트림 (SSE, 15초 heartbeat) | ADR-012 |
@@ -409,7 +411,7 @@ PDF 추출 라이브러리로 PDFBox 3.0.8을 고른 이유: 순수 자바라 �
 | `/` | 소개, 데모 로그인 버튼 | | S1 |
 | `/signup`, `/login` | 가입, 로그인 | 입력 오류, 서버 오류 | S1 |
 | `/dashboard` | 최근 면접, 이용권 잔액, 점수 추이 | 빈 상태, 로딩, 오류 | S1, GRW |
-| `/job-postings`, `/job-postings/new`, `/job-postings/[id]` | 공고 목록, 등록, 역량 보기 | 길이 검증, 분석 중 | S1 |
+| `/job-postings`, `/job-postings/new`, `/job-postings/[id]` | 공고 목록, 주소로 등록(읽지 못하면 본문 붙여 넣기), 원문 링크와 역량 보기 | 주소 검증, 읽기 실패, 분석 중 | S1 |
 | `/resumes`, `/resumes/new`, `/resumes/[id]` | 이력서 목록, 업로드, 마스킹본과 부족 역량 | 파일 크기 오류, 추출 실패, 인젝션 경고 | S1, S4 |
 | `/interviews/new` | 공고, 이력서, 질문 수 선택 | 이용권 부족(402), 진행 중 면접 있음(409) | S1 |
 | `/interviews/[id]` | 면접 진행: 질문 스트리밍, 타이머, 답변 입력, 음성 답변 | 시간 초과, 연결 끊김, 실패(환불 안내) | S1, S2, S6 |

@@ -27,6 +27,7 @@ const COMPETENCIES = [
 function detail(overrides: Partial<Detail> = {}): Detail {
   return {
     id: 7,
+    sourceUrl: "https://jobs.example.com/postings/7",
     rawText: "백엔드 개발자를 찾습니다. ".repeat(10),
     jobRole: "백엔드 개발자",
     yearsOfExperience: 3,
@@ -86,77 +87,134 @@ describe("공고 목록", () => {
 });
 
 describe("공고 등록", () => {
-  async function typeText(value: string) {
+  const URL = "https://jobs.example.com/postings/1";
+  const accepted = () => HttpResponse.json({ id: 7, analysisStatus: "PENDING", injectionWarning: { blockedCount: 0 } }, { status: 202 });
+
+  async function typeUrl(value: string) {
     const user = userEvent.setup();
-    const textarea = await screen.findByLabelText("공고 본문");
-    // 긴 본문은 붙여 넣기로 입력한다 (한 글자씩 치면 느리다)
-    await user.click(textarea);
-    await user.paste(value);
+    await user.type(await screen.findByLabelText("공고 주소"), value);
     return user;
   }
 
-  it("[REQ-JD-01] 49자는 서버에 보내지 않고 길이 규칙을 안내한다", async () => {
-    let requested = false;
-    server.use(http.post("*/api/job-postings", () => ((requested = true), HttpResponse.json({}))));
+  it("[REQ-JD-01] 처음에는 공고 주소만 받고 본문 입력 칸은 보이지 않는다", async () => {
     render(<JobPostingForm />);
 
-    const user = await typeText("가".repeat(49));
-    await user.click(screen.getByRole("button", { name: "등록하고 역량 분석" }));
+    expect(await screen.findByLabelText("공고 주소")).toHaveAttribute("type", "url");
+    expect(screen.queryByLabelText("공고 본문")).not.toBeInTheDocument();
+  });
 
-    expect(await screen.findByText(JOB_POSTING_MESSAGES.textLength)).toBeInTheDocument();
-    expect(screen.getByLabelText("공고 본문")).toHaveAttribute("aria-invalid", "true");
+  it("[REQ-JD-01] 주소가 비었거나 http, https 주소가 아니면 서버에 보내지 않고 안내한다", async () => {
+    let requested = false;
+    server.use(http.post("*/api/job-postings", () => ((requested = true), accepted())));
+    render(<JobPostingForm />);
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole("button", { name: "공고 읽고 역량 분석" }));
+    expect(await screen.findByText(JOB_POSTING_MESSAGES.urlRequired)).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText("공고 주소"), "jobs.example.com/postings/1");
+    await user.click(screen.getByRole("button", { name: "공고 읽고 역량 분석" }));
+    expect(await screen.findByText(JOB_POSTING_MESSAGES.urlFormat)).toBeInTheDocument();
+    expect(screen.getByLabelText("공고 주소")).toHaveAttribute("aria-invalid", "true");
     expect(requested).toBe(false);
   });
 
-  it("[REQ-JD-01] 10,001자는 서버에 보내지 않는다", async () => {
-    let requested = false;
-    server.use(http.post("*/api/job-postings", () => ((requested = true), HttpResponse.json({}))));
-    render(<JobPostingForm />);
-
-    const user = await typeText("가".repeat(10_001));
-    await user.click(screen.getByRole("button", { name: "등록하고 역량 분석" }));
-
-    expect(await screen.findByText(JOB_POSTING_MESSAGES.textLength)).toBeInTheDocument();
-    expect(requested).toBe(false);
-  });
-
-  it("[REQ-JD-01] 공백만 입력하면 본문을 입력하라고 안내한다", async () => {
-    render(<JobPostingForm />);
-
-    const user = await typeText("   \n   ".repeat(20));
-    await user.click(screen.getByRole("button", { name: "등록하고 역량 분석" }));
-
-    expect(await screen.findByText(JOB_POSTING_MESSAGES.textRequired)).toBeInTheDocument();
-  });
-
-  it("[REQ-JD-01][REQ-JD-04] 50자 본문과 직무, 연차를 보내고 상세 화면으로 이동한다", async () => {
+  it("[REQ-JD-01][REQ-JD-04] 주소와 직무, 연차만 보내고(본문 없음) 상세 화면으로 이동한다", async () => {
     let body: unknown;
     server.use(
       http.post("*/api/job-postings", async ({ request }) => {
         body = await request.json();
-        return HttpResponse.json({ id: 7, analysisStatus: "PENDING", injectionWarning: { blockedCount: 0 } }, { status: 202 });
+        return accepted();
       }),
     );
     render(<JobPostingForm />);
 
-    const user = await typeText("가".repeat(50));
-    expect(screen.getByText("50자")).toBeInTheDocument();
+    const user = await typeUrl(URL);
     await user.type(screen.getByLabelText("지원 직무 (선택)"), "백엔드 개발자");
     await user.type(screen.getByLabelText("연차 (선택)"), "3");
-    await user.click(screen.getByRole("button", { name: "등록하고 역량 분석" }));
+    await user.click(screen.getByRole("button", { name: "공고 읽고 역량 분석" }));
 
     await vi.waitFor(() => expect(router.push).toHaveBeenCalledWith("/job-postings/7"));
-    expect(body).toEqual({ rawText: "가".repeat(50), jobRole: "백엔드 개발자", yearsOfExperience: 3 });
+    expect(body).toEqual({ url: URL, rawText: null, jobRole: "백엔드 개발자", yearsOfExperience: 3 });
+  });
+
+  it("[REQ-JD-01] 페이지를 읽지 못하면 이유를 보여 주고, 그때만 본문 붙여 넣기 칸을 열어 주소와 본문을 함께 보낸다", async () => {
+    const bodies: unknown[] = [];
+    server.use(
+      http.post("*/api/job-postings", async ({ request }) => {
+        const body = (await request.json()) as { rawText: string | null };
+        bodies.push(body);
+        return body.rawText === null
+          ? HttpResponse.json(
+              { type: "about:blank", title: "공고 페이지를 읽지 못했습니다", status: 422, code: "JOB_POSTING_FETCH_FAILED", detail: "공고 페이지가 오류로 응답했습니다(HTTP 403)" },
+              { status: 422 },
+            )
+          : accepted();
+      }),
+    );
+    render(<JobPostingForm />);
+
+    const user = await typeUrl(URL);
+    await user.click(screen.getByRole("button", { name: "공고 읽고 역량 분석" }));
+
+    const notice = await screen.findByRole("alert");
+    expect(notice).toHaveTextContent("공고 페이지가 오류로 응답했습니다(HTTP 403)");
+    expect(notice).toHaveTextContent(JOB_POSTING_MESSAGES.fetchFallback);
+    const textarea = screen.getByLabelText("공고 본문");
+    expect(router.push).not.toHaveBeenCalled();
+
+    await user.click(textarea);
+    await user.paste("가".repeat(50));
+    expect(screen.getByText("50자")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "붙여 넣은 본문으로 등록" }));
+
+    await vi.waitFor(() => expect(router.push).toHaveBeenCalledWith("/job-postings/7"));
+    expect(bodies[1]).toEqual({ url: URL, rawText: "가".repeat(50), jobRole: null, yearsOfExperience: null });
+  });
+
+  it("[REQ-JD-01] 붙여 넣은 본문도 길이 규칙(50자 이상 10,000자 이하)을 지켜야 보낸다", async () => {
+    let calls = 0;
+    server.use(
+      http.post("*/api/job-postings", () => {
+        calls += 1;
+        return problem(422, "JOB_POSTING_FETCH_FAILED");
+      }),
+    );
+    render(<JobPostingForm />);
+
+    const user = await typeUrl(URL);
+    await user.click(screen.getByRole("button", { name: "공고 읽고 역량 분석" }));
+    await user.click(await screen.findByLabelText("공고 본문"));
+    await user.paste("가".repeat(49));
+    await user.click(screen.getByRole("button", { name: "붙여 넣은 본문으로 등록" }));
+
+    expect(await screen.findByText(JOB_POSTING_MESSAGES.textLength)).toBeInTheDocument();
+    expect(calls).toBe(1);
+  });
+
+  it("[REQ-JD-01] 주소를 고치면 본문 칸을 닫고 새 주소를 다시 읽는다", async () => {
+    server.use(http.post("*/api/job-postings", () => problem(422, "JOB_POSTING_FETCH_FAILED")));
+    render(<JobPostingForm />);
+
+    const user = await typeUrl(URL);
+    await user.click(screen.getByRole("button", { name: "공고 읽고 역량 분석" }));
+    expect(await screen.findByLabelText("공고 본문")).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText("공고 주소"), "2");
+
+    expect(screen.queryByLabelText("공고 본문")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "공고 읽고 역량 분석" })).toBeInTheDocument();
   });
 
   it("[REQ-JD-01] 서버가 400을 돌려주면 입력을 다시 확인하라고 알려 준다", async () => {
     server.use(http.post("*/api/job-postings", () => problem(400, "VALIDATION_FAILED")));
     render(<JobPostingForm />);
 
-    const user = await typeText("가".repeat(60));
-    await user.click(screen.getByRole("button", { name: "등록하고 역량 분석" }));
+    const user = await typeUrl(URL);
+    await user.click(screen.getByRole("button", { name: "공고 읽고 역량 분석" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent("입력한 내용을 다시 확인해 주세요.");
+    expect(screen.queryByLabelText("공고 본문")).not.toBeInTheDocument();
     expect(router.push).not.toHaveBeenCalled();
   });
 });
@@ -202,6 +260,27 @@ describe("공고 상세", () => {
     expect(list).toHaveTextContent("중요도 40");
     expect(screen.queryByText(DETAIL_MESSAGES.pending)).not.toBeInTheDocument();
     await waitFor(() => expect(source.closed).toBe(true)); // 끝나면 스트림을 닫는다
+  });
+
+  it("[REQ-JD-01] 상세 화면에 원문 공고 링크(새 탭)와 서버가 읽어 온 본문을 함께 보여 준다", async () => {
+    serve(detail({ analysisStatus: "DONE", competencies: COMPETENCIES }));
+    render(<JobPostingDetail id={7} />);
+
+    const source = await screen.findByRole("link", { name: /원문 공고 열기/ });
+    expect(source).toHaveAttribute("href", "https://jobs.example.com/postings/7");
+    expect(source).toHaveAttribute("target", "_blank");
+    expect(source).toHaveAttribute("rel", expect.stringContaining("noopener"));
+    expect(screen.getByText("jobs.example.com")).toBeInTheDocument();
+    expect(screen.getByText("읽어 온 공고 본문")).toBeInTheDocument();
+    expect(screen.getByText(/백엔드 개발자를 찾습니다\./)).toBeInTheDocument();
+  });
+
+  it("[REQ-JD-01] 주소 없이 본문으로 등록한 예전 공고는 원문 링크 없이 본문만 보여 준다", async () => {
+    serve(detail({ analysisStatus: "DONE", competencies: COMPETENCIES, sourceUrl: null }));
+    render(<JobPostingDetail id={7} />);
+
+    expect(await screen.findByText("공고 본문")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /원문 공고 열기/ })).not.toBeInTheDocument();
   });
 
   it("[REQ-INJ-02] 공고 본문에서 지시문처럼 보이는 문장을 뺐으면 상세 화면에 경고를 보여 준다", async () => {

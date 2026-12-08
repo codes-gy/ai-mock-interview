@@ -1,3 +1,4 @@
+import path from "node:path";
 import { expect, test } from "@playwright/test";
 
 /**
@@ -15,8 +16,8 @@ test("[REQ-RET-02] 가입하고 이력서를 올린 뒤 탈퇴하면 로그인�
   await expect(page).toHaveURL(/\/dashboard$/);
 
   await page.goto("/resumes/new");
-  await page.getByRole("radio", { name: "텍스트 붙여 넣기" }).check();
-  await page.getByLabel("이력서 텍스트").fill("이름: 김가나\n연락처 010-2345-6789\n경력: 결제 시스템 개편");
+  // 이력서는 PDF로만 올린다(ADR-016). 연락처가 든 한글 예시 PDF(가상 인물, scripts/fixtures/make_resume_pdfs.py)
+  await page.getByLabel("이력서 PDF").setInputFiles(path.join(__dirname, "..", "fixtures", "resume-with-contact.pdf"));
   await page.getByRole("button", { name: "등록하고 경험 추출" }).click();
   await expect(page).toHaveURL(/\/resumes\/\d+$/);
 

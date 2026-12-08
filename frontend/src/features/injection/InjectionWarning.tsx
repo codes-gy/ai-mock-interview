@@ -27,7 +27,7 @@ export function InjectionWarning({ source, warning }: Props) {
     <div
       role="status"
       aria-label="인젝션 경고"
-      className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200"
+      className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200"
     >
       <p className="font-semibold">AI에게 내리는 지시처럼 보이는 문장을 찾았습니다</p>
       <p className="mt-1">

@@ -1,11 +1,12 @@
 "use client";
 
-import Link from "next/link";
+import { Page, PageHeader } from "@/features/layout/Page";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { RequireAuth } from "@/features/auth/RequireAuth";
 import { api } from "@/lib/api/client";
 import { toUserMessage } from "@/lib/errors";
+import { buttonClass } from "@/lib/ui";
 
 export const SETTINGS_MESSAGES = {
   retention: "올린 이력서의 원본(파일과 원문)은 30일이 지나면 자동으로 지웁니다. 개인정보를 가린 내용과 추출한 경험은 남습니다.",
@@ -68,66 +69,63 @@ function SettingsContent({ isDemo }: { isDemo: boolean }) {
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-4 py-12">
-      <header className="flex flex-col gap-1">
-        <Link href="/dashboard" className="text-sm text-zinc-500 underline">
-          대시보드
-        </Link>
-        <h1 className="text-2xl font-bold">설정</h1>
-      </header>
+    <Page>
+      <PageHeader title="설정" back={{ href: "/dashboard", label: "대시보드" }} description="개인정보 보관 기간을 확인하고 내 데이터를 지우거나 탈퇴할 수 있습니다." />
 
-      <section aria-labelledby="privacy-title" className="flex flex-col gap-2 rounded-xl border border-zinc-200 p-4 dark:border-zinc-800">
-        <h2 id="privacy-title" className="font-semibold">
-          개인정보 보관
-        </h2>
-        <p className="text-sm text-zinc-600 dark:text-zinc-400">{SETTINGS_MESSAGES.retention}</p>
-      </section>
+      <div className="grid items-stretch gap-6 md:grid-cols-2 2xl:grid-cols-3">
+        <section aria-labelledby="privacy-title" className="card flex flex-col gap-2 p-5">
+          <h2 id="privacy-title" className="font-semibold">
+            개인정보 보관
+          </h2>
+          <p className="text-sm text-muted">{SETTINGS_MESSAGES.retention}</p>
+        </section>
 
-      <section aria-labelledby="data-title" className="flex flex-col gap-3 rounded-xl border border-zinc-200 p-4 dark:border-zinc-800">
-        <h2 id="data-title" className="font-semibold">
-          내 데이터 삭제
-        </h2>
-        <p className="text-sm text-zinc-600 dark:text-zinc-400">
-          이력서, 공고, 면접 기록(답변과 리포트 포함)을 모두 지웁니다. 계정과 이용권은 남습니다. 하나씩 지우려면 각 화면의 삭제를 쓰세요.
-        </p>
-        <button
-          type="button"
-          onClick={() => setConfirm("data")}
-          disabled={busy}
-          className="self-start rounded-lg border border-red-300 px-3 py-1.5 text-sm font-semibold text-red-700 disabled:opacity-60 dark:border-red-800 dark:text-red-300"
-        >
-          내 데이터 삭제
-        </button>
-        {done && (
-          <p role="status" className="text-sm text-emerald-700">
-            {done}
+        <section aria-labelledby="data-title" className="card flex flex-col gap-3 p-5">
+          <h2 id="data-title" className="font-semibold">
+            내 데이터 삭제
+          </h2>
+          <p className="text-sm text-muted">
+            이력서, 공고, 면접 기록(답변과 리포트 포함)을 모두 지웁니다. 계정과 이용권은 남습니다. 하나씩 지우려면 각 화면의 삭제를 쓰세요.
           </p>
-        )}
-      </section>
+          <button
+            type="button"
+            onClick={() => setConfirm("data")}
+            disabled={busy}
+            className={buttonClass("dangerOutline", "sm", "self-start")}
+          >
+            내 데이터 삭제
+          </button>
+          {done && (
+            <p role="status" className="text-sm text-primary-700">
+              {done}
+            </p>
+          )}
+        </section>
 
-      <section aria-labelledby="withdraw-title" className="flex flex-col gap-3 rounded-xl border border-red-200 p-4 dark:border-red-900">
-        <h2 id="withdraw-title" className="font-semibold">
-          회원 탈퇴
-        </h2>
-        {isDemo ? (
-          <p className="text-sm text-zinc-600 dark:text-zinc-400">{SETTINGS_MESSAGES.demoCannotWithdraw}</p>
-        ) : (
-          <>
-            <p className="text-sm text-zinc-600 dark:text-zinc-400">탈퇴하면 계정과 모든 데이터를 바로 지우며 되돌릴 수 없습니다.</p>
-            <button
-              type="button"
-              onClick={() => setConfirm("withdraw")}
-              disabled={busy}
-              className="self-start rounded-lg bg-red-700 px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-60"
-            >
-              회원 탈퇴
-            </button>
-          </>
-        )}
-      </section>
+        <section aria-labelledby="withdraw-title" className="card flex flex-col gap-3 p-5 ring-1 ring-red-100 md:col-span-2 2xl:col-span-1 dark:ring-red-950">
+          <h2 id="withdraw-title" className="font-semibold">
+            회원 탈퇴
+          </h2>
+          {isDemo ? (
+            <p className="text-sm text-muted">{SETTINGS_MESSAGES.demoCannotWithdraw}</p>
+          ) : (
+            <>
+              <p className="text-sm text-muted">탈퇴하면 계정과 모든 데이터를 바로 지우며 되돌릴 수 없습니다.</p>
+              <button
+                type="button"
+                onClick={() => setConfirm("withdraw")}
+                disabled={busy}
+                className={buttonClass("danger", "sm", "self-start")}
+              >
+                회원 탈퇴
+              </button>
+            </>
+          )}
+        </section>
+      </div>
 
       {error && (
-        <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">
+        <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">
           {error}
         </p>
       )}
@@ -152,7 +150,7 @@ function SettingsContent({ isDemo }: { isDemo: boolean }) {
           onCancel={() => setConfirm(null)}
         />
       )}
-    </main>
+    </Page>
   );
 }
 
@@ -187,14 +185,14 @@ function ConfirmDialog(props: {
         <h2 id={titleId} className="text-lg font-semibold">
           {props.title}
         </h2>
-        <p className="text-sm text-zinc-600 dark:text-zinc-400">{props.body}</p>
+        <p className="text-sm text-muted">{props.body}</p>
         <div className="flex justify-end gap-2">
           <button
             ref={cancelRef}
             type="button"
             onClick={props.onCancel}
             disabled={props.busy}
-            className="rounded-lg border border-zinc-300 px-3 py-1.5 text-sm dark:border-zinc-700"
+            className={buttonClass("secondary", "sm")}
           >
             취소
           </button>
@@ -202,7 +200,7 @@ function ConfirmDialog(props: {
             type="button"
             onClick={props.onConfirm}
             disabled={props.busy}
-            className="rounded-lg bg-red-700 px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-60"
+            className={buttonClass("danger", "sm")}
           >
             {props.confirmLabel}
           </button>

@@ -12,6 +12,8 @@ export const ERROR_MESSAGES = {
   INVALID_STATE: "지금은 할 수 없는 작업입니다. 화면을 새로고침해 주세요.",
   DUPLICATE: "이미 처리된 요청입니다.",
   SHARE_EXPIRED: "만료되었거나 취소된 링크입니다.",
+  RESUME_ORIGINAL_PURGED: "보관 기간이 지나 이력서 원본을 지웠습니다.",
+  JOB_POSTING_FETCH_FAILED: "공고 페이지를 읽지 못했습니다. 공고 본문을 직접 붙여 넣어 주세요.",
   RATE_LIMITED: "요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.",
   LLM_UNAVAILABLE: "AI 응답이 지연되고 있습니다. 잠시 후 다시 시도해 주세요.",
   PAYMENT_TIMEOUT: "결제 응답이 늦어 충전되지 않았습니다. 다시 시도해도 두 번 결제되지 않습니다.",

@@ -38,7 +38,7 @@ class PdfBoxTextExtractor : ResumeTextExtractor {
 
     companion object {
         const val NOT_PDF_MESSAGE = "PDF 파일이 아니거나 손상된 파일입니다"
-        const val ENCRYPTED_MESSAGE = "암호가 걸린 PDF는 읽을 수 없습니다. 암호를 풀어 다시 올리거나 텍스트를 붙여 넣어 주세요"
-        const val NO_TEXT_MESSAGE = "텍스트를 추출할 수 없는 PDF입니다(이미지로 스캔한 파일 등). 이력서 내용을 텍스트로 붙여 넣어 주세요"
+        const val ENCRYPTED_MESSAGE = "암호가 걸린 PDF는 읽을 수 없습니다. 암호를 풀어 다시 올려 주세요"
+        const val NO_TEXT_MESSAGE = "텍스트를 추출할 수 없는 PDF입니다(이미지로 스캔한 파일 등). 문서 프로그램에서 PDF로 저장해 글자를 고를 수 있는 파일로 올려 주세요"
     }
 }

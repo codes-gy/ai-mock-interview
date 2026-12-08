@@ -90,17 +90,23 @@ DB_PORT="$DB_PORT" docker compose -f "$ROOT/docker-compose.yml" up -d --wait db
 echo "백엔드 빌드"
 (cd "$ROOT/backend" && ./gradlew --no-daemon -q bootJar)
 
+# 빌드 결과를 그대로 실행하면 E2E(scripts/e2e.sh)가 같은 jar를 다시 빌드할 때 실행 중인 백엔드가 클래스를 읽지 못한다.
+# 실행용 사본을 .local에 두고 그 사본을 실행한다
+cp "$ROOT/backend/build/libs/app.jar" "$LOGS/app.jar"
+
 echo "백엔드 실행 (AI: $PROVIDER)"
 SPRING_PROFILES_ACTIVE=local \
   SPRING_DATASOURCE_URL="jdbc:postgresql://localhost:$DB_PORT/mockinterview" \
   PORT=$BACKEND_PORT LLM_PROVIDER=$PROVIDER \
   APP_FRONTEND_ORIGIN="http://localhost:$FRONTEND_PORT" \
   ADMIN_EMAILS="${ADMIN_EMAILS:-}" \
-  java -jar "$ROOT/backend/build/libs/app.jar" >"$LOGS/backend.log" 2>&1 &
+  java -jar "$LOGS/app.jar" >"$LOGS/backend.log" 2>&1 &
 BACKEND_PID=$!
 wait_for "http://localhost:$BACKEND_PORT/api/health" "백엔드" 180
 
 echo "프론트 빌드와 실행"
+# 프론트도 E2E와 다른 빌드 폴더(.next-local)를 쓴다. E2E가 .next를 다시 빌드해도 이 서버는 그대로다
+export NEXT_DIST_DIR=.next-local
 (cd "$ROOT/frontend" && BACKEND_URL="http://localhost:$BACKEND_PORT" npm run build >"$LOGS/frontend-build.log" 2>&1) \
   || { tail -n 40 "$LOGS/frontend-build.log"; exit 1; }
 (cd "$ROOT/frontend" && BACKEND_URL="http://localhost:$BACKEND_PORT" \

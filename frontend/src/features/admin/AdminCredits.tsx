@@ -3,6 +3,8 @@
 import { type FormEvent, useCallback, useEffect, useId, useRef, useState } from "react";
 import { api, type Schemas } from "@/lib/api/client";
 import { toUserMessage } from "@/lib/errors";
+import { Search, Ticket, UserRound } from "lucide-react";
+import { badgeClass, buttonClass } from "@/lib/ui";
 
 type FoundUser = Schemas["AdminCreditUserView"];
 type Adjustment = Schemas["AdminAdjustmentView"];
@@ -61,13 +63,17 @@ export function AdminCredits() {
   }
 
   return (
-    <section aria-labelledby="admin-credits-title" className="flex flex-col gap-4 rounded-xl border border-zinc-200 p-4 dark:border-zinc-800">
-      <h2 id="admin-credits-title" className="text-lg font-semibold">
-        이용권 관리
-      </h2>
+    <section aria-labelledby="admin-credits-title" className="card flex flex-col gap-5 p-6">
+      <div className="flex flex-col gap-1">
+        <h2 id="admin-credits-title" className="flex items-center gap-2 text-base font-bold">
+          <Ticket aria-hidden="true" className="size-4 text-muted" />
+          이용권 관리
+        </h2>
+        <p className="text-sm text-muted">이메일로 사용자를 찾아 이용권을 부여하거나 회수합니다. 화면에는 이메일 대신 사용자 번호만 남깁니다.</p>
+      </div>
       <form onSubmit={onLookup} className="flex flex-wrap items-end gap-2">
-        <div className="flex flex-col gap-1">
-          <label htmlFor={ids.email} className="text-sm font-medium">
+        <div className="flex min-w-60 flex-1 flex-col gap-1">
+          <label htmlFor={ids.email} className="text-xs font-semibold text-muted">
             사용자 이메일
           </label>
           <input
@@ -76,10 +82,11 @@ export function AdminCredits() {
             required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className="rounded-lg border border-zinc-300 px-3 py-1.5 dark:border-zinc-700 dark:bg-zinc-900"
+            className="rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2.5 text-sm focus:border-primary focus:bg-white focus:outline-none dark:border-zinc-700 dark:bg-zinc-900"
           />
         </div>
-        <button type="submit" className="rounded-lg border border-zinc-300 px-3 py-1.5 text-sm dark:border-zinc-700">
+        <button type="submit" className={buttonClass("secondary", "sm", "py-2.5")}>
+          <Search aria-hidden="true" className="size-4" />
           찾기
         </button>
       </form>
@@ -142,32 +149,35 @@ function AdjustForm({ email, user, onDone }: { email: string; user: FoundUser; o
   }
 
   return (
-    <div className="flex flex-col gap-3">
-      <section aria-label="찾은 사용자" className="flex flex-wrap gap-4 text-sm">
-        <span>사용자 #{user.userId}</span>
-        {user.demo && <span className="rounded bg-amber-100 px-2 text-amber-900">공용 데모 계정</span>}
-        <span>
-          현재 잔액 <span className="font-semibold">{user.balance}개</span>
+    <div className="flex flex-col gap-4 rounded-2xl bg-zinc-50 p-5 dark:bg-zinc-800/60">
+      <section aria-label="찾은 사용자" className="flex flex-wrap items-center gap-3 text-sm">
+        <span aria-hidden="true" className="grid size-10 place-items-center rounded-full bg-primary-soft text-primary-700 dark:bg-primary-950 dark:text-primary-300">
+          <UserRound className="size-5" />
+        </span>
+        <span className="font-semibold">사용자 #{user.userId}</span>
+        {user.demo && <span className={badgeClass("neutral")}>공용 데모 계정</span>}
+        <span className="ml-auto text-muted">
+          현재 잔액 <span className="text-lg font-extrabold text-zinc-900 tabular-nums dark:text-zinc-100">{user.balance}개</span>
         </span>
       </section>
-      <form onSubmit={onSubmit} noValidate className="flex flex-col gap-2">
+      <form onSubmit={onSubmit} noValidate className="flex flex-col gap-3">
         <div className="flex flex-wrap gap-3">
           <div className="flex flex-col gap-1">
-            <label htmlFor={ids.action} className="text-sm font-medium">
+            <label htmlFor={ids.action} className="text-xs font-semibold text-muted">
               처리
             </label>
             <select
               id={ids.action}
               value={action}
               onChange={(e) => setAction(e.target.value as Action)}
-              className="rounded-lg border border-zinc-300 px-2 py-1.5 dark:border-zinc-700 dark:bg-zinc-900"
+              className="rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2.5 text-sm focus:border-primary focus:bg-white focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 bg-white"
             >
               <option value="GRANT">부여</option>
               <option value="REVOKE">회수</option>
             </select>
           </div>
           <div className="flex flex-col gap-1">
-            <label htmlFor={ids.amount} className="text-sm font-medium">
+            <label htmlFor={ids.amount} className="text-xs font-semibold text-muted">
               수량
             </label>
             <input
@@ -177,11 +187,11 @@ function AdjustForm({ email, user, onDone }: { email: string; user: FoundUser; o
               max={ADMIN_CREDIT_MAX}
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
-              className="w-24 rounded-lg border border-zinc-300 px-2 py-1.5 dark:border-zinc-700 dark:bg-zinc-900"
+              className="rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2.5 text-sm focus:border-primary focus:bg-white focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 w-28 bg-white"
             />
           </div>
         </div>
-        <label htmlFor={ids.reason} className="text-sm font-medium">
+        <label htmlFor={ids.reason} className="text-xs font-semibold text-muted">
           사유
         </label>
         <textarea
@@ -190,23 +200,23 @@ function AdjustForm({ email, user, onDone }: { email: string; user: FoundUser; o
           maxLength={ADMIN_REASON_MAX}
           value={reason}
           onChange={(e) => setReason(e.target.value)}
-          className="rounded-lg border border-zinc-300 p-2 dark:border-zinc-700 dark:bg-zinc-900"
+          className="rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2.5 text-sm focus:border-primary focus:bg-white focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 bg-white"
         />
-        <p className="text-xs text-zinc-500">사유는 사용자의 이용권 내역에도 보입니다. 연락처 같은 개인정보는 가려서 저장합니다.</p>
+        <p className="text-xs text-muted">사유는 사용자의 이용권 내역에도 보입니다. 연락처 같은 개인정보는 가려서 저장합니다.</p>
         {error && (
           <p role="alert" className="text-sm text-red-600">
             {error}
           </p>
         )}
         {done && (
-          <p role="status" className="text-sm text-emerald-700">
+          <p role="status" className="text-sm text-primary-700">
             {done}
           </p>
         )}
         <button
           type="submit"
           disabled={pending}
-          className="self-start rounded-lg bg-zinc-900 px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-60 dark:bg-zinc-100 dark:text-zinc-900"
+          className={buttonClass("primary", "sm", "self-start")}
         >
           {pending ? "처리하는 중…" : `${ACTION_LABEL[action]}하기`}
         </button>
@@ -217,33 +227,38 @@ function AdjustForm({ email, user, onDone }: { email: string; user: FoundUser; o
 
 function RecentTable({ recent }: { recent: Adjustment[] | null }) {
   if (recent === null) return null;
-  if (recent.length === 0) return <p className="text-sm text-zinc-500">{ADMIN_CREDIT_MESSAGES.noRecent}</p>;
+  if (recent.length === 0) return <p className="text-sm text-muted">{ADMIN_CREDIT_MESSAGES.noRecent}</p>;
   return (
-    <table aria-label="최근 이용권 처리" className="w-full text-left text-sm">
-      <thead className="text-zinc-500">
+    <div className="flex flex-col gap-2">
+    <h3 className="text-sm font-bold">최근 처리</h3>
+    <div className="overflow-x-auto rounded-xl ring-1 ring-line">
+    <table aria-label="최근 이용권 처리" className="data-table w-full text-left text-sm tabular-nums">
+      <thead>
         <tr>
-          <th className="py-1 font-medium">시각</th>
-          <th className="py-1 font-medium">처리</th>
-          <th className="py-1 font-medium">사용자</th>
-          <th className="py-1 text-right font-medium">수량</th>
-          <th className="py-1 font-medium">사유</th>
-          <th className="py-1 font-medium">운영자</th>
+          <th>시각</th>
+          <th>처리</th>
+          <th>사용자</th>
+          <th className="text-right">수량</th>
+          <th>사유</th>
+          <th>운영자</th>
         </tr>
       </thead>
       <tbody>
         {recent.map((r) => (
-          <tr key={r.id} className="border-t border-zinc-200 dark:border-zinc-800">
-            <td className="py-1">{timeFormat.format(new Date(r.createdAt))}</td>
-            <td className="py-1">{ACTION_LABEL[r.action as Action]}</td>
-            <td className="py-1">{r.userId == null ? "탈퇴" : `#${r.userId}`}</td>
-            <td className={`py-1 text-right font-semibold ${r.action === "REVOKE" ? "text-red-600" : "text-emerald-700"}`}>
+          <tr key={r.id}>
+            <td>{timeFormat.format(new Date(r.createdAt))}</td>
+            <td>{ACTION_LABEL[r.action as Action]}</td>
+            <td>{r.userId == null ? "탈퇴" : `#${r.userId}`}</td>
+            <td className={`text-right font-semibold ${r.action === "REVOKE" ? "text-red-600" : "text-primary-700"}`}>
               {r.action === "REVOKE" ? `-${r.amount}` : `+${r.amount}`}
             </td>
-            <td className="py-1">{r.reason}</td>
-            <td className="py-1">#{r.adminId}</td>
+            <td>{r.reason}</td>
+            <td>#{r.adminId}</td>
           </tr>
         ))}
       </tbody>
     </table>
+    </div>
+    </div>
   );
 }

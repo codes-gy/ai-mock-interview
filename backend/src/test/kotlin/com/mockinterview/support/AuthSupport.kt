@@ -38,6 +38,13 @@ object AuthSupport {
         return response.session()
     }
 
+    /** 공용 데모 계정으로 로그인한다 (DEMO_ACCOUNT_ENABLED) */
+    fun MockMvc.demoSession(): Session {
+        val response = post("/api/auth/demo").andReturn().response
+        check(response.status == 200) { "데모 로그인 실패: ${response.status} ${response.contentAsString}" }
+        return response.session()
+    }
+
     fun MockHttpServletResponse.session() = Session(
         access = requireNotNull(getCookie(ACCESS_COOKIE)?.value) { "액세스 쿠키 없음" },
         refresh = requireNotNull(getCookie(REFRESH_COOKIE)?.value) { "리프레시 쿠키 없음" },

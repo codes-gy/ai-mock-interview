@@ -128,7 +128,7 @@ describe("대시보드", () => {
 });
 
 describe("시연용 예시 채우기", () => {
-  it("[REQ-JD-01] 예시 공고 채우기를 누르면 가상 회사의 공고와 직무, 연차를 입력 칸에 채운다 (서버에는 아직 보내지 않음)", async () => {
+  it("[REQ-JD-01] 예시 공고 채우기를 누르면 가상 회사의 예시 공고 페이지 주소와 직무, 연차를 입력 칸에 채운다 (서버에는 아직 보내지 않음)", async () => {
     asUser();
     let posted = false;
     server.use(http.post("*/api/job-postings", () => ((posted = true), HttpResponse.json({}))));
@@ -137,22 +137,37 @@ describe("시연용 예시 채우기", () => {
 
     await user.click(await screen.findByRole("button", { name: "예시 공고 채우기" }));
 
-    expect(screen.getByLabelText("공고 본문")).toHaveValue(SAMPLE_JOB_POSTING.rawText);
+    expect(screen.getByLabelText("공고 주소")).toHaveValue(`${window.location.origin}${SAMPLE_JOB_POSTING.pagePath}`);
     expect(SAMPLE_JOB_POSTING.rawText).toContain("가상 회사");
     expect(screen.getByLabelText("지원 직무 (선택)")).toHaveValue(SAMPLE_JOB_POSTING.jobRole);
     expect(screen.getByLabelText("연차 (선택)")).toHaveValue(SAMPLE_JOB_POSTING.years);
     expect(posted).toBe(false);
   });
 
-  it("[REQ-RES-01] 예시 이력서 채우기를 누르면 텍스트 입력으로 바꾸고 가상 인물의 이력서를 채운다", async () => {
+  it("[REQ-RES-01] 예시 이력서 넣기를 누르면 가상 인물의 예시 PDF를 받아 고른 파일로 넣고, 아직 올리지는 않는다", async () => {
     asUser();
+    // 예시 PDF는 public 폴더의 정적 파일이다. jsdom의 파일 본문은 MSW가 읽지 못하므로 fetch를 대신 받는다
+    const original = globalThis.fetch;
+    const requested: string[] = [];
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+      // 앱은 상대 경로("/samples/...")로 부르므로 Request를 만들지 않고 주소와 방식만 읽는다
+      const url = input instanceof Request ? input.url : input.toString();
+      const method = input instanceof Request ? input.method : (init?.method ?? "GET");
+      const path = new URL(url, "http://localhost").pathname;
+      requested.push(`${method} ${path}`);
+      if (path === SAMPLE_RESUME.fileUrl) return new Response(new Blob(["%PDF-1.7 sample"], { type: "application/pdf" }));
+      return original(input, init);
+    });
     render(<ResumeForm />);
     const user = userEvent.setup();
 
-    await user.click(await screen.findByRole("button", { name: "예시 이력서 채우기" }));
+    await user.click(await screen.findByRole("button", { name: "예시 이력서 넣기" }));
 
-    expect(screen.getByRole("radio", { name: /텍스트/ })).toBeChecked();
-    expect(screen.getByLabelText("이력서 텍스트")).toHaveValue(SAMPLE_RESUME.text);
-    expect(SAMPLE_RESUME.text).toContain("가상 인물");
+    expect(await screen.findByText(`고른 파일: ${SAMPLE_RESUME.fileName}`)).toBeInTheDocument();
+    expect(SAMPLE_RESUME.fileName).toContain("가상 인물");
+    expect(screen.getByLabelText("제목 (선택)")).toHaveValue(SAMPLE_RESUME.title);
+    expect(requested).toContain(`GET ${SAMPLE_RESUME.fileUrl}`);
+    expect(requested.some((r) => r.startsWith("POST /api/resumes"))).toBe(false);
+    vi.unstubAllGlobals();
   });
 });

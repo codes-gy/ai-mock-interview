@@ -1,4 +1,5 @@
 import { type APIResponse, expect, type Page, test } from "@playwright/test";
+import { postingPageUrl } from "./posting-page";
 
 /**
  * 모의 결제 충전 (REQ-CRD-02): 이용권을 다 쓴 사용자가 충전한 뒤 다시 면접을 시작한다.
@@ -58,8 +59,8 @@ test.describe("이용권 충전", () => {
     await page.getByRole("button", { name: "가입하기", exact: true }).click();
     await expect(page).toHaveURL(/\/dashboard$/);
     await page.goto("/job-postings/new");
-    await page.getByLabel("공고 본문").fill(POSTING);
-    await page.getByRole("button", { name: "등록하고 역량 분석" }).click();
+    await page.getByLabel("공고 주소").fill(await postingPageUrl(POSTING));
+    await page.getByRole("button", { name: "공고 읽고 역량 분석" }).click();
     await expect(page.getByRole("list", { name: "요구 역량" })).toBeVisible();
     const jobPostingId = Number(new URL(page.url()).pathname.split("/").pop());
 
@@ -90,8 +91,9 @@ test.describe("이용권 충전", () => {
     await expect(purchase.getByText("이용권 5개를 충전했습니다.")).toBeVisible();
     await expect(page.getByLabel("이용권 잔액")).toContainText("5개");
     const rows = page.getByRole("table", { name: "이용권 내역" }).getByRole("row");
-    await expect(rows.last()).toContainText("충전");
-    await expect(rows.last()).toContainText("+5");
+    // 방금 충전한 내역이 맨 위(머리글 다음)에 온다
+    await expect(rows.nth(1)).toContainText("충전");
+    await expect(rows.nth(1)).toContainText("+5");
 
     // 충전한 이용권으로 면접을 시작한다
     await page.goto("/interviews/new");

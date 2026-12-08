@@ -1,19 +1,24 @@
 "use client";
 
-import Link from "next/link";
+import { FileUp, Info } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useRef, useState } from "react";
 import { RequireAuth } from "@/features/auth/RequireAuth";
-import { toUserMessage } from "@/lib/errors";
 import { SAMPLE_RESUME } from "@/features/demo/samples";
+import { GuideCard, Page, PageHeader, SplitLayout } from "@/features/layout/Page";
+import { toUserMessage } from "@/lib/errors";
+import { buttonClass } from "@/lib/ui";
 import { uploadResume } from "./api";
-import { countChars, MAX_FILE_BYTES, TEXT_MAX_LENGTH, validateFile, validateText } from "./validation";
+import { MAX_FILE_BYTES, validateFile } from "./validation";
 
-type Mode = "pdf" | "text";
+export const RESUME_FORM_MESSAGES = {
+  demoShared: "공용 데모 계정입니다. 올린 이력서 원본은 이 계정을 쓰는 다른 사람도 볼 수 있으니 실제 개인정보가 담긴 이력서는 올리지 마세요.",
+  sampleFailed: "예시 이력서를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.",
+} as const;
 
-/** 이력서 등록 (/resumes/new, REQ-RES-01). PDF 업로드나 텍스트 붙여 넣기 중 하나 */
+/** 이력서 등록 (/resumes/new, REQ-RES-01). 이력서는 PDF로만 받는다(ADR-016) */
 export function ResumeForm() {
-  return <RequireAuth>{() => <FormContent />}</RequireAuth>;
+  return <RequireAuth>{(me) => <FormContent isDemo={me.isDemo} />}</RequireAuth>;
 }
 
 /** 서버의 Problem Details detail(추출 실패 안내 등)이 있으면 그대로, 없으면 코드별 공통 메시지 */
@@ -23,26 +28,25 @@ function messageOf(error: unknown): string {
   return toUserMessage(error);
 }
 
-function FormContent() {
+function FormContent({ isDemo }: { isDemo: boolean }) {
   const router = useRouter();
-  const [mode, setMode] = useState<Mode>("pdf");
   const [file, setFile] = useState<File | null>(null);
-  const [text, setText] = useState("");
   const [title, setTitle] = useState("");
   const [fieldError, setFieldError] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const fileInput = useRef<HTMLInputElement>(null);
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const error = mode === "pdf" ? validateFile(file) : validateText(text);
+    const error = validateFile(file);
     setFieldError(error);
     setFormError(null);
-    if (error) return;
+    if (error || !file) return;
 
     setPending(true);
     try {
-      const accepted = await uploadResume(mode === "pdf" ? { file: file!, title } : { text, title });
+      const accepted = await uploadResume({ file, title });
       router.push(`/resumes/${accepted.id}`);
     } catch (e) {
       setFormError(messageOf(e));
@@ -50,122 +54,125 @@ function FormContent() {
     }
   }
 
-  function choose(next: Mode) {
-    setMode(next);
-    setFieldError(null);
+  /** 가상 인물의 예시 PDF를 받아 고른 파일로 넣는다. 올리기는 사용자가 누른다 */
+  async function fillSample() {
+    setFormError(null);
+    try {
+      const response = await fetch(SAMPLE_RESUME.fileUrl);
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const blob = await response.blob();
+      setFile(new File([blob], SAMPLE_RESUME.fileName, { type: "application/pdf" }));
+      setTitle(SAMPLE_RESUME.title);
+      setFieldError(null);
+    } catch {
+      setFormError(RESUME_FORM_MESSAGES.sampleFailed);
+    }
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-4 py-12">
-      <header className="flex flex-col gap-1">
-        <Link href="/resumes" className="text-sm text-zinc-500 underline">
-          이력서 목록
-        </Link>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h1 className="text-2xl font-bold">이력서 등록</h1>
-          <button
-            type="button"
-            onClick={() => {
-              choose("text");
-              setText(SAMPLE_RESUME.text);
-              setTitle(SAMPLE_RESUME.title);
-            }}
-            className="rounded-lg border border-zinc-300 px-3 py-1.5 text-sm hover:bg-zinc-50 dark:border-zinc-700 dark:hover:bg-zinc-900"
-          >
-            예시 이력서 채우기
+    <Page>
+      <PageHeader
+        title="이력서 등록"
+        back={{ href: "/resumes", label: "이력서 목록" }}
+        description="연락처, 이메일, 주민번호, 주소, 이름 항목은 가려서 저장하고 AI에도 가린 내용만 보냅니다."
+        actions={
+          <button type="button" onClick={() => void fillSample()} className={buttonClass("secondary", "md")}>
+            예시 이력서 넣기
           </button>
-        </div>
-        <p className="text-sm text-zinc-500">연락처, 이메일, 주민번호, 주소, 이름 항목은 가려서 저장하고 AI에도 가린 내용만 보냅니다.</p>
-      </header>
-      <form noValidate onSubmit={onSubmit} aria-label="이력서 등록" className="flex flex-col gap-5">
-        <div role="radiogroup" aria-label="등록 방식" className="flex gap-2">
-          {(
-            [
-              ["pdf", "PDF 올리기"],
-              ["text", "텍스트 붙여 넣기"],
-            ] as const
-          ).map(([value, label]) => (
-            <label
-              key={value}
-              className="flex cursor-pointer items-center gap-2 rounded-lg border border-zinc-300 px-3 py-1.5 text-sm has-[:checked]:border-zinc-900 dark:border-zinc-700 dark:has-[:checked]:border-zinc-100"
-            >
-              <input type="radio" name="mode" value={value} checked={mode === value} onChange={() => choose(value)} />
-              {label}
-            </label>
-          ))}
-        </div>
+        }
+      />
+      <SplitLayout
+        asideLabel="이력서 등록 안내"
+        sticky
+        aside={
+          <GuideCard
+            title="이렇게 진행됩니다"
+            items={[
+              { title: "PDF 올리기", body: "글자를 고를 수 있는 PDF만 받습니다. 올린 원본은 이력서 화면에서 그대로 다시 볼 수 있습니다." },
+              { title: "개인정보 가리기", body: "연락처와 이메일 같은 항목을 가린 뒤 저장하고, AI에도 가린 내용만 보냅니다." },
+              { title: "경험 추출", body: "프로젝트와 성과를 뽑아 면접 질문의 40% 이상을 내 경험에서 만듭니다." },
+            ]}
+          >
+            <p className="rounded-xl bg-zinc-50 p-3 text-xs leading-relaxed text-muted dark:bg-zinc-900">
+              원본 PDF는 올린 뒤 30일이 지나면 지웁니다. 뽑아 둔 경험은 그대로 남습니다.
+            </p>
+          </GuideCard>
+        }
+      >
 
-        {mode === "pdf" ? (
-          <div className="flex flex-col gap-1">
-            <label htmlFor="resume-file" className="text-sm font-medium">
+        {isDemo && (
+          <p role="note" aria-label="공용 계정 안내" className="flex gap-2 rounded-xl bg-caution-soft p-4 text-sm leading-relaxed text-caution dark:bg-zinc-800 dark:text-amber-300">
+            <Info aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+            {RESUME_FORM_MESSAGES.demoShared}
+          </p>
+        )}
+
+        <form noValidate onSubmit={onSubmit} aria-label="이력서 등록" className="card flex flex-col gap-5 p-6 sm:p-8">
+          <div className="flex flex-col gap-2">
+            <label htmlFor="resume-file" className="text-sm font-semibold text-zinc-700 dark:text-zinc-300">
               이력서 PDF
             </label>
+            {/* 파일 고르기 영역. 입력 칸은 화면 밖에 두고 이 버튼이 대신 연다(입력 칸의 이름은 위 label 하나) */}
+            <button
+              type="button"
+              onClick={() => fileInput.current?.click()}
+              aria-describedby="resume-file-hint"
+              className="flex cursor-pointer flex-col items-center gap-2 rounded-2xl border-2 border-dashed border-zinc-300 px-5 py-12 text-center hover:border-primary hover:bg-primary-soft/40 dark:border-zinc-700 dark:hover:bg-primary-950/40"
+            >
+              <span aria-hidden="true" className="grid size-12 place-items-center rounded-2xl bg-primary-soft text-primary-700 dark:bg-primary-950 dark:text-primary-300">
+                <FileUp className="size-6" />
+              </span>
+              <span className="font-semibold">{file ? "다른 파일 고르기" : "PDF 파일 고르기"}</span>
+              <span id="resume-file-hint" className="text-xs text-muted">
+                {MAX_FILE_BYTES / 1024 / 1024}MB 이하. 글자를 고를 수 있는 PDF여야 합니다(이미지로 스캔한 파일은 읽을 수 없습니다).
+              </span>
+            </button>
             <input
+              ref={fileInput}
+              tabIndex={-1}
               id="resume-file"
               type="file"
               accept="application/pdf,.pdf"
-              onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+              onChange={(e) => {
+                setFile(e.target.files?.[0] ?? null);
+                setFieldError(null);
+              }}
               aria-invalid={fieldError ? true : undefined}
               aria-describedby={fieldError ? "resume-error" : "resume-file-hint"}
-              className="text-sm"
+              className="sr-only"
             />
-            <p id="resume-file-hint" className="text-xs text-zinc-500">
-              {MAX_FILE_BYTES / 1024 / 1024}MB 이하. 이미지로 스캔한 PDF는 글자를 읽을 수 없으니 텍스트로 붙여 넣어 주세요.
-            </p>
+            {file && <p className="text-sm font-medium">고른 파일: {file.name}</p>}
+            {fieldError && (
+              <p id="resume-error" className="text-sm text-red-600">
+                {fieldError}
+              </p>
+            )}
           </div>
-        ) : (
+
           <div className="flex flex-col gap-1">
-            <label htmlFor="resume-text" className="text-sm font-medium">
-              이력서 텍스트
+            <label htmlFor="resume-title" className="text-sm font-semibold text-zinc-700 dark:text-zinc-300">
+              제목 (선택)
             </label>
-            <textarea
-              id="resume-text"
-              rows={14}
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-              aria-invalid={fieldError ? true : undefined}
-              aria-describedby={fieldError ? "resume-error" : "resume-text-hint"}
-              className="rounded-lg border border-zinc-300 px-3 py-2 dark:border-zinc-700 dark:bg-zinc-900"
+            <input
+              id="resume-title"
+              value={title}
+              maxLength={100}
+              placeholder="예: 백엔드 개발자 이력서"
+              onChange={(e) => setTitle(e.target.value)}
+              className="rounded-xl border border-zinc-200 bg-zinc-50 px-4 py-3 focus:border-primary focus:bg-white focus:outline-none dark:border-zinc-700 dark:bg-zinc-900"
             />
-            <p className="flex justify-between gap-2 text-xs text-zinc-500">
-              <span id="resume-text-hint">{TEXT_MAX_LENGTH.toLocaleString("ko-KR")}자 이하</span>
-              <span aria-live="polite">{countChars(text).toLocaleString("ko-KR")}자</span>
-            </p>
           </div>
-        )}
-        {fieldError && (
-          <p id="resume-error" className="text-sm text-red-600">
-            {fieldError}
-          </p>
-        )}
 
-        <div className="flex flex-col gap-1">
-          <label htmlFor="resume-title" className="text-sm font-medium">
-            제목 (선택)
-          </label>
-          <input
-            id="resume-title"
-            value={title}
-            maxLength={100}
-            placeholder="예: 백엔드 개발자 이력서"
-            onChange={(e) => setTitle(e.target.value)}
-            className="rounded-lg border border-zinc-300 px-3 py-2 dark:border-zinc-700 dark:bg-zinc-900"
-          />
-        </div>
-
-        {formError && (
-          <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">
-            {formError}
-          </p>
-        )}
-        <button
-          type="submit"
-          disabled={pending}
-          className="self-start rounded-lg bg-zinc-900 px-4 py-2 font-semibold text-white disabled:opacity-60 dark:bg-zinc-100 dark:text-zinc-900"
-        >
-          {pending ? "올리는 중…" : "등록하고 경험 추출"}
-        </button>
-      </form>
-    </main>
+          {formError && (
+            <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">
+              {formError}
+            </p>
+          )}
+          <button type="submit" disabled={pending} className={buttonClass("primary", "md", "self-start")}>
+            {pending ? "올리는 중…" : "등록하고 경험 추출"}
+          </button>
+        </form>
+      </SplitLayout>
+    </Page>
   );
 }

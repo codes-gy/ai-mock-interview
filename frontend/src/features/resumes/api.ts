@@ -23,16 +23,14 @@ export function getResume(id: number) {
 }
 
 export interface UploadInput {
-  file?: File;
-  text?: string;
+  file: File;
   title?: string;
 }
 
-/** 업로드 양식: PDF와 텍스트 중 하나만 담는다. 제목은 비어 있으면 넣지 않는다 */
+/** 업로드 양식: PDF와 제목만 담는다(이력서는 PDF로만 받는다, ADR-016). 제목은 비어 있으면 넣지 않는다 */
 export function buildResumeForm(input: UploadInput): FormData {
   const form = new FormData();
-  if (input.file) form.append("file", input.file);
-  else if (input.text !== undefined) form.append("text", input.text);
+  form.append("file", input.file);
   if (input.title?.trim()) form.append("title", input.title.trim());
   return form;
 }
@@ -47,6 +45,11 @@ export function uploadResume(input: UploadInput) {
       bodySerializer: (body) => body as unknown as FormData,
     }),
   );
+}
+
+/** 원본 PDF 주소 (REQ-RES-05). 같은 사이트의 /api 프록시를 거쳐 로그인 쿠키로 받는다 */
+export function resumeOriginalUrl(id: number): string {
+  return `/api/resumes/${id}/original`;
 }
 
 export async function deleteResume(id: number): Promise<void> {

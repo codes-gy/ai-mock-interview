@@ -15,16 +15,25 @@ object JobPostingSupport {
         return base.repeat(length / base.length + 1).take(length)
     }
 
+    /** 테스트용 공고 주소. 본문을 함께 보내면 서버가 이 주소를 읽지 않는다 (ADR-017) */
+    const val POSTING_URL = "https://jobs.example.com/postings/1"
+
+    /**
+     * 공고 등록. 기본은 주소와 본문을 함께 보내는 경로(페이지를 읽지 못했을 때 붙여 넣기)라서 서버가 페이지를 읽지 않는다.
+     * 주소만 보내려면 [rawText]를 null로 둔다.
+     */
     fun MockMvc.registerPosting(
         session: Session,
-        rawText: String = postingText(),
+        rawText: String? = postingText(),
         jobRole: String? = null,
         years: Int? = null,
+        url: String? = POSTING_URL,
     ): MockHttpServletResponse = post("/api/job-postings") {
         cookie(session.accessCookie)
         contentType = MediaType.APPLICATION_JSON
         content = buildString {
-            append("""{"rawText":${json(rawText)}""")
+            append("{")
+            append(listOfNotNull(url?.let { """"url":${json(it)}""" }, rawText?.let { """"rawText":${json(it)}""" }).joinToString(","))
             jobRole?.let { append(""","jobRole":${json(it)}""") }
             years?.let { append(""","yearsOfExperience":$it""") }
             append("}")
