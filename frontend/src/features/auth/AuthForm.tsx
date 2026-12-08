@@ -1,5 +1,6 @@
 "use client";
 
+import { Notice } from "@/features/layout/Notice";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useState } from "react";
@@ -74,9 +75,9 @@ export function AuthForm({ mode }: { mode: Mode }) {
           hint={mode === "signup" ? "8자 이상 72자 이하" : undefined}
         />
         {formError && (
-          <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">
+          <Notice tone="critical" role="alert">
             {formError}
-          </p>
+          </Notice>
         )}
         <button
           type="submit"
@@ -125,7 +126,7 @@ function Field(props: {
         className="rounded-xl border-zinc-200 bg-zinc-50 focus:border-primary focus:bg-white focus:outline-none dark:focus:bg-zinc-900 border px-4 py-3 dark:border-zinc-700 dark:bg-zinc-900"
       />
       {props.error ? (
-        <p id={`${props.id}-error`} className="text-sm text-red-600">
+        <p id={`${props.id}-error`} className="text-sm text-danger">
           {props.error}
         </p>
       ) : (

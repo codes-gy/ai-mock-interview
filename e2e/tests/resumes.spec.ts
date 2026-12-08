@@ -92,6 +92,8 @@ test.describe("이력서", () => {
     await expect(page.getByRole("link", { name: "내려받기" })).toHaveAttribute("href", `/api/resumes/${id}/original`);
 
     // 받은 원본은 올린 파일과 바이트까지 같다. 개인정보가 든 원본이라 저장하지 않게 하고, 같은 사이트 프레임만 허용한다
+    // E2E 액세스 토큰은 5초라 직접 보내는 요청 전에 새로 받는다(page.request는 만료돼도 스스로 갱신하지 않는다, 개발 기록 사례 30)
+    expect(await page.evaluate(() => fetch("/api/auth/refresh", { method: "POST" }).then((r) => r.ok))).toBe(true);
     const response = await page.request.get(`/api/resumes/${id}/original`);
     expect(response.status()).toBe(200);
     expect(response.headers()["content-type"]).toContain("application/pdf");

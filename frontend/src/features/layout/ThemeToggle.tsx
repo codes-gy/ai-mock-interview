@@ -19,7 +19,7 @@ export function ThemeToggle() {
   }, []);
 
   if (theme === null) {
-    return <span aria-hidden="true" className="size-9 shrink-0" />;
+    return <span aria-hidden="true" className="size-8 shrink-0 sm:size-9" />;
   }
   const next: Theme = theme === "dark" ? "light" : "dark";
   return (
@@ -28,7 +28,7 @@ export function ThemeToggle() {
       onClick={() => applyTheme(next)}
       aria-label={next === "dark" ? "다크 모드로 전환" : "라이트 모드로 전환"}
       title={next === "dark" ? "다크 모드로 전환" : "라이트 모드로 전환"}
-      className="grid size-9 shrink-0 place-items-center rounded-xl text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+      className="grid size-8 shrink-0 place-items-center rounded-xl sm:size-9 text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
     >
       {theme === "dark" ? <Sun aria-hidden="true" className="size-[18px]" /> : <Moon aria-hidden="true" className="size-[18px]" />}
     </button>

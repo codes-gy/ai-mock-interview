@@ -1,26 +1,27 @@
-@import "tailwindcss";
-
 /*
- * 다크 모드: html의 data-theme이 "dark"면 다크, "light"면 라이트, 없으면 운영체제 설정을 따른다.
- * 머리말의 전환 버튼(ThemeToggle)이 data-theme을 정한다.
+ * 디자인 시스템: 당근 SEED Design (Apache-2.0, frontend/DESIGN.md, ADR-018).
+ * SEED의 토큰과 부품을 쓰되 당근의 브랜드 색(주황)과 로고는 쓰지 않는다. 브랜드 색은 SEED의 파랑 팔레트로 바꿔 쓴다.
+ * 층 순서: Tailwind 기본, SEED 기본 토큰, 우리 부품, SEED 부품, Tailwind 유틸리티
  */
-@custom-variant dark {
-  &:where([data-theme="dark"], [data-theme="dark"] *) {
-    @slot;
-  }
-  @media (prefers-color-scheme: dark) {
-    &:where(:root:not([data-theme="light"]), :root:not([data-theme="light"]) *) {
-      @slot;
-    }
-  }
-}
+@layer theme, base, seed-base, components, seed-components, utilities;
+@import "@seed-design/css/base.layered.css";
+@import "tailwindcss";
+@import "@seed-design/tailwind4-theme";
 
 /*
- * 디자인 방향: 밝고 깔끔한 서비스형.
- * 연회색 바탕 위에 흰 카드, 파란 강조색 하나, Pretendard 한 가지 글꼴.
+ * 다크 모드: html의 data-seed-user-color-scheme이 "dark"면 다크다(SEED 토큰과 같은 기준).
+ * 첫 화면 전 스크립트와 머리말의 전환 버튼(features/layout/theme.ts)이 저장한 테마나 운영체제 설정으로 이 값을 정한다.
+ */
+@custom-variant dark (&:where([data-seed-user-color-scheme="dark"], [data-seed-user-color-scheme="dark"] *));
+
+/*
+ * 디자인 방향: 밝고 깔끔한 서비스형. 연회색 바탕 위에 흰 카드, 파란 강조색 하나, Pretendard 한 가지 글꼴.
  *
- * 색 이름: zinc는 회색, primary는 강조색, good과 caution은 상태색이다.
- * 다크 모드에서 값이 바뀌는 색은 의미 이름(page, surface, muted, line)으로 쓴다.
+ * 색 이름은 SEED의 의미 토큰을 가리킨다(다크 모드 값도 SEED가 바꾼다).
+ * - page, surface, muted, line: 바탕, 카드, 보조 글자, 구분선
+ * - primary: 브랜드(파랑). primary-700은 글자용, primary-soft는 연한 바탕
+ * - good, caution, danger, info: 상태 글자색과 연한 바탕(-soft). 글자에는 SEED의 *-contrast 토큰을 써서 4.5:1을 넘긴다
+ * zinc는 아직 옮기지 않은 화면을 위한 고정 회색이다. 새 화면은 SEED 토큰(bg-bg-*, text-fg-*)이나 위 의미 이름을 쓴다.
  */
 @theme {
   /* 회색. 500은 보조 문구라 흰 카드와 회색 바탕 모두에서 4.5:1을 넘긴다 */
@@ -36,26 +37,32 @@
   --color-zinc-900: #191f28;
   --color-zinc-950: #101318;
 
-  /* 강조색(파랑). 작은 글자에는 700 이상을 쓴다 (흰 바탕 5.8:1, 연한 파랑 바탕 5.2:1) */
-  --color-primary: #2f6bff;
+  /* 강조색(파랑). SEED 브랜드 토큰을 가리킨다. 50~400, 800~950은 dark: 보정용 고정값 */
+  --color-primary: var(--seed-color-bg-brand-solid);
   --color-primary-50: #edf3ff;
   --color-primary-100: #dbe7ff;
   --color-primary-200: #b8cfff;
   --color-primary-300: #8db0ff;
   --color-primary-400: #6693ff;
-  --color-primary-600: #2f6bff;
-  --color-primary-700: #1f58e6;
+  --color-primary-600: var(--seed-color-bg-brand-solid);
+  --color-primary-700: var(--seed-color-fg-brand);
   --color-primary-800: #1a48bd;
   --color-primary-900: #173c99;
   --color-primary-950: #0f2252;
-  --color-primary-strong: #1f58e6;
-  --color-primary-soft: #edf3ff;
+  --color-primary-strong: var(--seed-color-bg-brand-solid-pressed);
+  --color-primary-soft: var(--seed-color-bg-brand-weak);
 
-  /* 상태색. 글자는 연한 바탕에서도 4.5:1을 넘긴다. 주황은 시간 경고와 약점에만 쓴다 */
-  --color-good: #007a48;
-  --color-good-soft: #e6f8ef;
-  --color-caution: #a84f00;
-  --color-caution-soft: #fff3e5;
+  /* 상태색. 글자는 연한 바탕에서도 4.5:1을 넘긴다(SEED *-contrast). caution(노랑)은 시간 경고와 약점에만 쓴다 */
+  --color-good: var(--seed-color-fg-positive-contrast);
+  --color-good-soft: var(--seed-color-bg-positive-weak);
+  --color-caution: var(--seed-color-fg-warning-contrast);
+  --color-caution-soft: var(--seed-color-bg-warning-weak);
+  --color-danger: var(--seed-color-fg-critical-contrast);
+  --color-danger-soft: var(--seed-color-bg-critical-weak);
+  --color-danger-solid: var(--seed-color-bg-critical-solid);
+  --color-danger-line: var(--seed-color-stroke-critical-weak);
+  --color-info: var(--seed-color-fg-informative-contrast);
+  --color-info-soft: var(--seed-color-bg-informative-weak);
 
   /* 다크 모드에서 값이 바뀌는 의미 이름. 같은 뜻의 dark: 클래스를 따로 붙이지 않는다 */
   --color-page: var(--page);
@@ -70,40 +77,49 @@
   --font-sans: var(--font-pretendard), "Pretendard", "Malgun Gothic", system-ui, sans-serif;
 }
 
+/* 바탕, 카드, 글자, 보조 글자, 구분선: SEED 의미 토큰. 다크 모드는 html의 data-seed-user-color-scheme을 보고 SEED가 바꾼다 */
 :root {
-  --page: #f2f4f6;
-  --surface: #ffffff;
-  --text: #191f28;
-  --muted: #5f6977;
-  --line: #e5e8eb;
-}
-
-:root {
+  --page: var(--seed-color-bg-layer-basement);
+  --surface: var(--seed-color-bg-layer-default);
+  --text: var(--seed-color-fg-neutral);
+  --muted: var(--seed-color-fg-neutral-muted);
+  --line: var(--seed-color-stroke-neutral-muted);
+  --seed-font-family: var(--font-sans);
   color-scheme: light;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    color-scheme: dark;
-    --page: #101318;
-    --surface: #1b2028;
-    --text: #e8ebee;
-    --muted: #a3adb9;
-    --line: #333d4b;
-  }
+:root[data-seed-user-color-scheme="dark"] {
+  color-scheme: dark;
 }
 
-:root[data-theme="dark"] {
-  color-scheme: dark;
-  --page: #101318;
-  --surface: #1b2028;
-  --text: #e8ebee;
-  --muted: #a3adb9;
-  --line: #333d4b;
+/*
+ * 브랜드 색: 당근 주황 대신 SEED의 파랑 팔레트를 쓴다(당근 서비스로 오인되지 않게).
+ * 흰 글자가 4.5:1을 넘는 단계를 골랐다(라이트 blue-800 5.9:1, 다크 blue-500 5.5:1). 팔레트 값은 모드마다 SEED가 바꾼다
+ */
+:root[data-seed][data-seed-user-color-scheme="light"] {
+  --seed-color-bg-brand-solid: var(--seed-color-palette-blue-800);
+  --seed-color-bg-brand-solid-pressed: var(--seed-color-palette-blue-900);
+  --seed-color-bg-brand-weak: var(--seed-color-palette-blue-100);
+  --seed-color-bg-brand-weak-pressed: var(--seed-color-palette-blue-200);
+  --seed-color-fg-brand: var(--seed-color-palette-blue-800);
+  --seed-color-fg-brand-contrast: var(--seed-color-palette-blue-900);
+  --seed-color-stroke-brand-solid: var(--seed-color-palette-blue-800);
+  --seed-color-stroke-brand-weak: var(--seed-color-palette-blue-300);
+}
+
+:root[data-seed][data-seed-user-color-scheme="dark"] {
+  --seed-color-bg-brand-solid: var(--seed-color-palette-blue-500);
+  --seed-color-bg-brand-solid-pressed: var(--seed-color-palette-blue-400);
+  --seed-color-bg-brand-weak: var(--seed-color-palette-blue-100);
+  --seed-color-bg-brand-weak-pressed: var(--seed-color-palette-blue-200);
+  --seed-color-fg-brand: var(--seed-color-palette-blue-700);
+  --seed-color-fg-brand-contrast: var(--seed-color-palette-blue-800);
+  --seed-color-stroke-brand-solid: var(--seed-color-palette-blue-700);
+  --seed-color-stroke-brand-weak: var(--seed-color-palette-blue-300);
 }
 
 ::placeholder {
-  color: #6b7583;
+  color: var(--seed-color-fg-placeholder, var(--muted));
 }
 
 body {
@@ -129,6 +145,18 @@ body {
     box-shadow:
       0 1px 2px rgb(16 24 40 / 0.04),
       0 1px 3px rgb(16 24 40 / 0.04);
+  }
+}
+
+/* 잠깐 뜨는 알림이 나타날 때 (움직임 줄이기 설정이면 쓰지 않는다: motion-safe:) */
+@keyframes fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.5rem);
+  }
+  to {
+    opacity: 1;
+    transform: none;
   }
 }
 

@@ -1420,6 +1420,74 @@
         ],
         "type": "object"
       },
+      "NotificationList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/NotificationView"
+            },
+            "type": "array"
+          },
+          "unreadCount": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "unreadCount"
+        ],
+        "type": "object"
+      },
+      "NotificationView": {
+        "properties": {
+          "body": {
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "POSTING_ANALYZED",
+              "POSTING_ANALYSIS_FAILED",
+              "RESUME_ANALYZED",
+              "RESUME_ANALYSIS_FAILED",
+              "REPORT_READY",
+              "REPORT_FAILED",
+              "CREDIT_PURCHASED",
+              "CREDIT_REFUNDED",
+              "CREDIT_GRANTED",
+              "CREDIT_REVOKED"
+            ],
+            "type": "string"
+          },
+          "link": {
+            "type": "string"
+          },
+          "read": {
+            "type": "boolean"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "body",
+          "createdAt",
+          "id",
+          "kind",
+          "link",
+          "read",
+          "title"
+        ],
+        "type": "object"
+      },
       "PricingView": {
         "properties": {
           "inputPerMillionUsd": {
@@ -3241,6 +3309,66 @@
         "summary": "내 데이터 삭제 (REQ-RET-03). 이력서, 공고, 면접 기록을 모두 지운다. 계정과 이용권은 남는다",
         "tags": [
           "user-data-controller"
+        ]
+      }
+    },
+    "/api/notifications": {
+      "get": {
+        "operationId": "list_4",
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationList"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "내 알림 최신 30개와 안 읽은 알림 수 (REQ-NTF-02). 새 알림은 SSE NOTIFICATION 이벤트로 알린다",
+        "tags": [
+          "notification-controller"
+        ]
+      }
+    },
+    "/api/notifications/read-all": {
+      "post": {
+        "operationId": "markAllRead",
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "summary": "내 알림을 모두 읽음으로",
+        "tags": [
+          "notification-controller"
+        ]
+      }
+    },
+    "/api/notifications/{id}/read": {
+      "post": {
+        "operationId": "markRead",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "summary": "알림 하나를 읽음으로 (남의 알림은 404)",
+        "tags": [
+          "notification-controller"
         ]
       }
     },

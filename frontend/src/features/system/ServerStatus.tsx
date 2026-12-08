@@ -56,7 +56,7 @@ export function ServerStatus() {
       )}
       {state.kind === "error" && (
         <div role="alert" className="flex items-center justify-between gap-4">
-          <p className="text-red-600">{state.message}</p>
+          <p className="text-danger">{state.message}</p>
           <button
             type="button"
             onClick={() => void load()}

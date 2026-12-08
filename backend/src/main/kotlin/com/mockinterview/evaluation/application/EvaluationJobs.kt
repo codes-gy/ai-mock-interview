@@ -1,11 +1,15 @@
 package com.mockinterview.evaluation.application
 
+import org.springframework.context.ApplicationEventPublisher
+import com.mockinterview.common.events.UserNotice
+import com.mockinterview.common.events.NoticeKind
 import com.mockinterview.auth.application.AuthService
 import com.mockinterview.auth.application.toCurrentUser
 import com.mockinterview.common.async.BackgroundJobs
 import com.mockinterview.common.async.StaleJobHandler
 import com.mockinterview.common.events.UserEvent
 import com.mockinterview.common.events.UserEventHub
+import com.mockinterview.evaluation.domain.EvaluationStatus
 import com.mockinterview.evaluation.domain.CompetencyWeight
 import com.mockinterview.evaluation.domain.Evaluation
 import com.mockinterview.evaluation.domain.EvaluationResult
@@ -135,6 +139,7 @@ class MissingEvaluationHandler(
  */
 @Component
 class EvaluationScorer(
+    private val notices: ApplicationEventPublisher,
     private val evaluations: EvaluationRepository,
     private val interviews: InterviewEvaluationPort,
     private val jobPostings: JobPostingService,
@@ -183,7 +188,11 @@ class EvaluationScorer(
             } else {
                 evaluation.fail(requestedAt, now).also { if (it) interviews.markEvaluationFailed(interviewId, now) }
             }
-            if (changed) events.publish(evaluation.userId, UserEvent.statusChanged(REPORT_RESOURCE, interviewId, evaluation.status.name))
+            if (changed) {
+                events.publish(evaluation.userId, UserEvent.statusChanged(REPORT_RESOURCE, interviewId, evaluation.status.name))
+                val kind = if (evaluation.status == EvaluationStatus.EVALUATED) NoticeKind.REPORT_READY else NoticeKind.REPORT_FAILED
+                notices.publishEvent(UserNotice(evaluation.userId, kind, interviewId)) // 알림 (REQ-NTF-01)
+            }
             // 저장한 피드백만 커밋 뒤에 조각으로 보낸다 (REQ-RT-01, 03)
             if (changed && result != null) feedbackStreamer.announce(interviewId, result.questions.map { it.seq to it.feedback })
         }
@@ -252,6 +261,7 @@ class EvaluationScorer(
 /** 5분 넘게 PENDING인 채점은 EVAL_FAILED로 바꾼다 (ADR-012 5단계). 재평가로 다시 시도할 수 있다 */
 @Component
 class EvaluationStaleJobHandler(
+    private val notices: ApplicationEventPublisher,
     private val evaluations: EvaluationRepository,
     private val interviews: InterviewEvaluationPort,
     private val events: UserEventHub,
@@ -269,6 +279,7 @@ class EvaluationStaleJobHandler(
                 if (!evaluation.fail(null, now)) return@execute false
                 interviews.markEvaluationFailed(interviewId, now)
                 events.publish(evaluation.userId, UserEvent.statusChanged(REPORT_RESOURCE, interviewId, evaluation.status.name))
+                notices.publishEvent(UserNotice(evaluation.userId, NoticeKind.REPORT_FAILED, interviewId))
                 true
             } ?: false
         }

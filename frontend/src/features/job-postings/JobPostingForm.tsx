@@ -1,5 +1,6 @@
 "use client";
 
+import { Notice } from "@/features/layout/Notice";
 import { GuideCard, Page, PageHeader, SplitLayout } from "@/features/layout/Page";
 import { buttonClass } from "@/lib/ui";
 import { CircleAlert } from "lucide-react";
@@ -154,7 +155,7 @@ function FormContent() {
               채용 사이트의 공고 페이지 주소를 붙여 넣으면 서버가 페이지를 읽어 본문을 가져옵니다.
             </p>
             {errors.url && (
-              <p id="url-error" className="text-sm text-red-600">
+              <p id="url-error" className="text-sm text-danger">
                 {errors.url}
               </p>
             )}
@@ -162,7 +163,7 @@ function FormContent() {
 
           {pasting && (
             <div className="flex flex-col gap-3">
-              <div role="alert" className="flex gap-2 rounded-xl bg-caution-soft p-3 text-sm text-caution dark:bg-zinc-800 dark:text-amber-300">
+              <div role="alert" className="flex gap-2 rounded-xl bg-caution-soft p-3 text-sm text-caution">
                 <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
                 <p>
                   {fetchFailure && <span className="block">{fetchFailure}</span>}
@@ -190,7 +191,7 @@ function FormContent() {
                   <span aria-live="polite">{length.toLocaleString("ko-KR")}자</span>
                 </p>
                 {errors.rawText && (
-                  <p id="rawText-error" className="text-sm text-red-600">
+                  <p id="rawText-error" className="text-sm text-danger">
                     {errors.rawText}
                   </p>
                 )}
@@ -215,7 +216,7 @@ function FormContent() {
                 className={INPUT_CLASS}
               />
               {errors.jobRole && (
-                <p id="jobRole-error" className="text-sm text-red-600">
+                <p id="jobRole-error" className="text-sm text-danger">
                   {errors.jobRole}
                 </p>
               )}
@@ -236,16 +237,16 @@ function FormContent() {
                 className={INPUT_CLASS}
               />
               {errors.years && (
-                <p id="years-error" className="text-sm text-red-600">
+                <p id="years-error" className="text-sm text-danger">
                   {errors.years}
                 </p>
               )}
             </div>
           </div>
           {formError && (
-            <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">
+            <Notice tone="critical" role="alert">
               {formError}
-            </p>
+            </Notice>
           )}
           <button type="submit" disabled={pending} className={buttonClass("primary", "md", "self-start")}>
             {submitLabel}

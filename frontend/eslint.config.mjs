@@ -16,6 +16,8 @@ const eslintConfig = defineConfig([
     // 생성물
     "coverage/**",
     "src/lib/api/schema.d.ts",
+    // SEED 디자인 시스템 CLI가 복사한 부품 원본(Apache-2.0, 고치지 않고 받은 그대로 둔다)
+    "src/seed-design/**",
   ]),
 ]);
 

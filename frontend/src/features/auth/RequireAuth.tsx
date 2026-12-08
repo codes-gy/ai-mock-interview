@@ -32,7 +32,7 @@ export function RequireAuth({ children }: { children: (me: Me) => ReactNode }) {
   if (state.kind === "ok") return <>{children(state.me)}</>;
   if (state.kind === "error") {
     return (
-      <p role="alert" className="p-8 text-red-600">
+      <p role="alert" className="p-8 text-danger">
         {state.message}
       </p>
     );

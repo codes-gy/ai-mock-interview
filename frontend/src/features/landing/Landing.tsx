@@ -214,7 +214,7 @@ function Feature({
   return (
     <article className="grid items-center gap-10 lg:grid-cols-2 lg:gap-16">
       <div className={cx("flex flex-col gap-5", reverse && "lg:order-2")}>
-        <span aria-hidden="true" className="grid size-12 place-items-center rounded-2xl bg-primary-soft text-primary-700 dark:bg-primary-950 dark:text-primary-300">
+        <span aria-hidden="true" className="grid size-12 place-items-center rounded-2xl bg-primary-soft text-primary-700">
           <Icon className="size-6" />
         </span>
         <h3 className="text-2xl font-bold tracking-tight sm:text-[1.75rem]">{title}</h3>
@@ -222,7 +222,7 @@ function Feature({
         <ul className="flex flex-col gap-2.5">
           {points.map((p) => (
             <li key={p} className="flex items-center gap-2.5 font-medium">
-              <span aria-hidden="true" className="grid size-5 shrink-0 place-items-center rounded-full bg-good-soft text-good dark:bg-zinc-800 dark:text-emerald-300">
+              <span aria-hidden="true" className="grid size-5 shrink-0 place-items-center rounded-full bg-good-soft text-good">
                 <svg viewBox="0 0 12 12" className="size-3" fill="none" stroke="currentColor" strokeWidth="2">
                   <path d="M2.5 6.5l2.2 2.2L9.5 3.8" strokeLinecap="round" strokeLinejoin="round" />
                 </svg>
@@ -437,7 +437,7 @@ function PrivacyPreview() {
         <span>[이름], [전화번호]</span>
         <span>[이메일]</span>
       </div>
-      <p className="flex items-start gap-2 rounded-xl bg-caution-soft p-3 font-sans text-xs leading-relaxed text-caution dark:bg-zinc-800 dark:text-amber-300">
+      <p className="flex items-start gap-2 rounded-xl bg-caution-soft p-3 font-sans text-xs leading-relaxed text-caution">
         <ShieldCheck className="size-4 shrink-0" />
         공고 속 숨은 지시문 1개를 찾아 무력화했습니다
       </p>

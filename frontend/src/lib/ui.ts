@@ -1,6 +1,9 @@
+import { actionButton } from "@seed-design/css/recipes/action-button";
+import { badge } from "@seed-design/css/recipes/badge";
+
 /**
- * 화면 공통 스타일. 버튼과 배지의 모양을 한 곳에서 정한다.
- * 카드는 globals.css의 `.card` 클래스를 쓴다.
+ * 화면 공통 스타일. 버튼과 배지는 SEED 디자인 시스템의 부품 모양(레시피)을 그대로 쓴다(frontend/DESIGN.md).
+ * 링크(Link)에도 버튼 모양을 입힐 수 있게 클래스 이름으로 준다. 카드는 globals.css의 `.card` 클래스를 쓴다.
  */
 
 /** 거짓 값을 빼고 클래스 이름을 이어 붙인다 */
@@ -8,41 +11,46 @@ export function cx(...names: Array<string | false | null | undefined>): string {
   return names.filter(Boolean).join(" ");
 }
 
-type ButtonVariant = "primary" | "secondary" | "danger" | "dangerOutline";
-type ButtonSize = "sm" | "md" | "lg";
+type ButtonVariant = "primary" | "primaryOutline" | "secondary" | "danger" | "dangerOutline";
+type ButtonSize = "xs" | "sm" | "md" | "lg";
 
-const BUTTON_BASE =
-  "inline-flex items-center justify-center gap-1.5 rounded-xl transition-colors disabled:cursor-not-allowed disabled:opacity-60";
+/**
+ * 우리 이름과 SEED 변형의 대응. SEED 안내대로 brandSolid(파랑)는 한 화면의 주요 동작 하나에만 쓴다.
+ * dangerOutline은 SEED에 없어서 테두리 버튼에 위험 글자색만 더한다
+ */
+const BUTTON_VARIANT = {
+  primary: { variant: "brandSolid" },
+  primaryOutline: { variant: "brandOutline" },
+  secondary: { variant: "neutralWeak" },
+  danger: { variant: "criticalSolid" },
+  // SEED 부품 CSS는 층 밖에 있어 Tailwind 유틸리티보다 앞서므로 글자색은 !로 덮는다(frontend/DESIGN.md)
+  dangerOutline: { variant: "neutralOutline", extra: "text-danger!" },
+} as const satisfies Record<ButtonVariant, { variant: string; extra?: string }>;
 
-const BUTTON_VARIANT: Record<ButtonVariant, string> = {
-  primary: "bg-primary font-bold text-white hover:bg-primary-strong",
-  secondary: "bg-surface font-semibold ring-1 ring-line hover:bg-zinc-50 dark:hover:bg-zinc-800",
-  danger: "bg-red-700 font-semibold text-white hover:bg-red-800",
-  dangerOutline: "bg-surface font-semibold text-red-700 ring-1 ring-red-200 hover:bg-red-50 dark:text-red-300 dark:ring-red-900 dark:hover:bg-red-950",
-};
+const BUTTON_SIZE = { xs: "xsmall", sm: "small", md: "medium", lg: "large" } as const satisfies Record<ButtonSize, string>;
 
-const BUTTON_SIZE: Record<ButtonSize, string> = {
-  sm: "px-3 py-2 text-sm",
-  md: "px-5 py-3",
-  lg: "px-6 py-4 text-[1.05rem]",
-};
-
-/** 버튼 모양 클래스. [extra]에는 배치(self-start, flex-1 등)만 넣는다 */
+/**
+ * 버튼 모양 클래스(SEED ActionButton). [extra]에는 배치(self-start, flex-1, 너비)만 넣는다.
+ * 여백, 색, 글자 크기는 SEED 부품 CSS가 정하고 Tailwind 유틸리티로는 바뀌지 않는다
+ */
 export function buttonClass(variant: ButtonVariant, size: ButtonSize = "md", extra?: string): string {
-  return cx(BUTTON_BASE, BUTTON_VARIANT[variant], BUTTON_SIZE[size], extra);
+  const v: { variant: (typeof BUTTON_VARIANT)[ButtonVariant]["variant"]; extra?: string } = BUTTON_VARIANT[variant];
+  return cx(actionButton({ variant: v.variant, size: BUTTON_SIZE[size] }), v.extra, extra);
 }
 
-type BadgeTone = "neutral" | "primary" | "good" | "caution" | "danger";
+type BadgeTone = "neutral" | "primary" | "good" | "caution" | "danger" | "info";
 
-const BADGE_TONE: Record<BadgeTone, string> = {
-  neutral: "bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300",
-  primary: "bg-primary-soft text-primary-700 dark:bg-primary-950 dark:text-primary-300",
-  good: "bg-good-soft text-good dark:bg-zinc-800 dark:text-emerald-300",
-  caution: "bg-caution-soft text-caution dark:bg-zinc-800 dark:text-amber-300",
-  danger: "bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-300",
-};
+const BADGE_TONE = {
+  neutral: "neutral",
+  primary: "brand",
+  good: "positive",
+  caution: "warning",
+  danger: "critical",
+  info: "informative",
+} as const satisfies Record<BadgeTone, string>;
 
-/** 작은 상태 표시. 색은 뜻에 맞춰 고른다(주황은 경고에만) */
+/** 작은 상태 표시(SEED Badge, 연한 바탕). 색은 뜻에 맞춰 고른다(노랑은 경고에만) */
 export function badgeClass(tone: BadgeTone, extra?: string): string {
-  return cx("inline-flex w-fit items-center rounded-md px-2 py-1 text-xs font-semibold", BADGE_TONE[tone], extra);
+  const slots = badge({ tone: BADGE_TONE[tone], variant: "weak", size: "medium" });
+  return cx(slots.root, slots.label, extra);
 }

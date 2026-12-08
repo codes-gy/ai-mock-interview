@@ -13,7 +13,7 @@ export const GROWTH_MESSAGES = {
   weakIntro: "최근 면접 평균이 3점 미만인 역량입니다. 다음 면접에서 이 역량을 묻는 질문이 먼저 나옵니다.",
 } as const;
 
-async function getGrowth(): Promise<Growth> {
+export async function getGrowth(): Promise<Growth> {
   const { data, error, response } = await api.GET("/api/growth");
   if (response.ok) return data as Growth;
   throw error ?? new Error(`HTTP ${response.status}`);
@@ -67,7 +67,7 @@ function LatestScore({ sessions }: { sessions: Growth["sessions"] }) {
       최근
       <span className="text-2xl font-extrabold text-zinc-900 tabular-nums dark:text-zinc-100">{last.toFixed(2)}</span>
       {sessions.length > 1 && (
-        <span className={diff >= 0 ? "font-semibold text-good dark:text-emerald-300" : "font-semibold text-red-600"}>
+        <span className={diff >= 0 ? "font-semibold text-good" : "font-semibold text-danger"}>
           {diff >= 0 ? "+" : ""}
           {diff.toFixed(2)}
         </span>
@@ -101,7 +101,7 @@ export function GrowthPanel() {
         {growth && growth.sessions.length > 0 && <LatestScore sessions={growth.sessions} />}
       </div>
       {error && (
-        <p role="alert" className="text-sm text-red-600">
+        <p role="alert" className="text-sm text-danger">
           {error}
         </p>
       )}

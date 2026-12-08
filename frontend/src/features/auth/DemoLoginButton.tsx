@@ -37,13 +37,13 @@ export function DemoLoginButton({ variant = "secondary", label = "데모 계정�
             ? buttonClass("primary", "lg", "rounded-2xl shadow-lg shadow-primary/20")
             : variant === "onPrimary"
               ? buttonClass("primary", "lg", "rounded-2xl bg-white/15 ring-1 ring-white/50 hover:bg-white/25")
-              : buttonClass("secondary", "md", "text-primary-700 dark:text-primary-300")
+              : buttonClass("primaryOutline", "md")
         }
       >
         {pending ? "데모 계정으로 들어가는 중…" : label}
       </button>
       {error && (
-        <p role="alert" className="text-sm text-red-600">
+        <p role="alert" className="text-sm text-danger">
           {error}
         </p>
       )}

@@ -7,6 +7,8 @@ export default defineConfig({
   test: {
     environment: "jsdom",
     setupFiles: ["./src/test/setup.ts"],
+    // SEED 부품 모듈은 CSS를 직접 불러온다. Node가 아니라 Vite가 처리하게 해야 테스트에서 CSS 불러오기를 건너뛴다
+    server: { deps: { inline: [/@seed-design\//] } },
     include: ["src/**/*.test.{ts,tsx}"],
     coverage: {
       provider: "v8",

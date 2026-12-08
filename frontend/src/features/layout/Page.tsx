@@ -95,7 +95,7 @@ export function GuideCard({ title, items, children }: { title: string; items: Ar
       <ol className="flex flex-col gap-4">
         {items.map((item, i) => (
           <li key={item.title} className="flex gap-3">
-            <span aria-hidden="true" className="grid size-7 shrink-0 place-items-center rounded-full bg-primary-soft text-sm font-bold text-primary-700 dark:bg-primary-950 dark:text-primary-300">
+            <span aria-hidden="true" className="grid size-7 shrink-0 place-items-center rounded-full bg-primary-soft text-sm font-bold text-primary-700">
               {i + 1}
             </span>
             <span className="flex flex-col gap-0.5">

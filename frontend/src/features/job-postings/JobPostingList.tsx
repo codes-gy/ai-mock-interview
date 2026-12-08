@@ -44,13 +44,13 @@ function ListContent() {
       />
       {state.kind === "loading" && <p className="text-muted">공고를 불러오고 있습니다…</p>}
       {state.kind === "error" && (
-        <p role="alert" className="text-red-600">
+        <p role="alert" className="text-danger">
           {state.message}
         </p>
       )}
       {state.kind === "ok" && state.items.length === 0 && (
         <section className="card flex flex-col items-center gap-3 px-6 py-16 text-center">
-          <span aria-hidden="true" className="grid size-14 place-items-center rounded-2xl bg-primary-soft text-primary-700 dark:bg-primary-950 dark:text-primary-300">
+          <span aria-hidden="true" className="grid size-14 place-items-center rounded-2xl bg-primary-soft text-primary-700">
             <FileText className="size-7" />
           </span>
           <p className="text-lg font-bold">아직 등록한 공고가 없습니다.</p>
@@ -66,7 +66,7 @@ function ListContent() {
                 className="card group flex w-full flex-col gap-4 p-5 transition-shadow hover:shadow-md"
               >
                 <span className="flex items-center justify-between gap-2">
-                  <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary-soft text-primary-700 dark:bg-primary-950 dark:text-primary-300">
+                  <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary-soft text-primary-700">
                     <FileText className="size-5" />
                   </span>
                   <StatusBadge status={item.analysisStatus} />

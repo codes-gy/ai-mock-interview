@@ -20,7 +20,7 @@ export function LogoutButton() {
       type="button"
       onClick={() => void onClick()}
       disabled={pending}
-      className={buttonClass("secondary", "sm")}
+      className={buttonClass("secondary", "xs")}
     >
       로그아웃
     </button>

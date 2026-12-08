@@ -1,15 +1,9 @@
+import { badgeClass } from "@/lib/ui";
 import { ANALYSIS_STATUS_LABEL, type AnalysisStatus } from "./api";
 
-const STYLE: Record<AnalysisStatus, string> = {
-  PENDING: "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300",
-  DONE: "bg-primary-100 text-primary-800 dark:bg-primary-950 dark:text-primary-300",
-  FAILED: "bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300",
-};
+/** 분석 상태: 분석 중은 안내(파랑), 완료는 긍정(초록), 실패는 위험(빨강). 경고색(노랑)은 쓰지 않는다 */
+const TONE = { PENDING: "info", DONE: "good", FAILED: "danger" } as const satisfies Record<AnalysisStatus, string>;
 
 export function StatusBadge({ status }: { status: AnalysisStatus }) {
-  return (
-    <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${STYLE[status]}`}>
-      {ANALYSIS_STATUS_LABEL[status]}
-    </span>
-  );
+  return <span className={badgeClass(TONE[status])}>{ANALYSIS_STATUS_LABEL[status]}</span>;
 }

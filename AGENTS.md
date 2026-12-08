@@ -11,6 +11,7 @@ AI 모의면접 플랫폼. 채용 공고와 이력서로 맞춤 질문을 만들
 | 어떻게 테스트할지 | `docs/03-testing.md` |
 | 작업 절차, 실패 처리, 인계 | `docs/04-agent-workflow.md` |
 | 이미 내린 결정 | `docs/06-decisions.md` (임의로 뒤집지 않는다) |
+| 화면을 만들거나 고칠 때 | `frontend/DESIGN.md` (디자인 시스템 SEED, 쓸 값과 부품, 금지, 캡처 확인) |
 
 ## 구조
 
