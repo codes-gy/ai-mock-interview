@@ -29,7 +29,7 @@ class NotificationTextTest {
             val content = NotificationText.of(kind, 1, 2)
             content.link shouldStartWith "/"
             listOf(content.title, content.body).forEach { text ->
-                listOf("·", "—", "→").forEach { text shouldNotContain it }
+                listOf("\u00B7", "\u2014", "\u2192").forEach { text shouldNotContain it }
             }
         }
     }

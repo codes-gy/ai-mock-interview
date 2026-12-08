@@ -78,6 +78,25 @@ describe("면접 결과", () => {
     expect(screen.getByRole("button", { name: "평가 완료 2" })).toHaveAttribute("aria-pressed", "true");
   });
 
+  it("[REQ-ITV-06][REQ-EVAL-04] 진행 중이면 이어서 답하기, 끝났으면 리포트, 포기한 면접은 기록으로 간다", async () => {
+    server.use(
+      http.get("*/api/interviews", () =>
+        HttpResponse.json([
+          { id: 7, status: "IN_PROGRESS", jobPostingId: 10, questionCount: 3, startedAt: "2026-12-06T01:00:00Z", endedAt: null },
+          { id: 6, status: "COMPLETED", jobPostingId: 10, questionCount: 5, startedAt: "2026-12-05T01:00:00Z", endedAt: "2026-12-05T01:20:00Z" },
+          { id: 5, status: "ABANDONED", jobPostingId: 10, questionCount: 3, startedAt: "2026-12-04T01:00:00Z", endedAt: "2026-12-04T01:02:00Z" },
+        ]),
+      ),
+    );
+    render(<ResultsPage />);
+
+    const rows = within(await screen.findByRole("list", { name: "면접 결과 목록" })).getAllByRole("listitem");
+    expect(within(rows[0]).getByRole("link", { name: /이어서 답하기/ })).toHaveAttribute("href", "/interviews/7");
+    expect(within(rows[1]).getByRole("link", { name: /리포트 보기/ })).toHaveAttribute("href", "/interviews/6/report");
+    expect(rows[2]).toHaveTextContent("포기");
+    expect(within(rows[2]).getByRole("link", { name: /기록 보기/ })).toHaveAttribute("href", "/interviews/5");
+  });
+
   it("[REQ-GRW-03] 경계 본 면접이 없으면 첫 면접을 시작하라고 안내한다", async () => {
     server.use(
       http.get("*/api/interviews", () => HttpResponse.json([])),

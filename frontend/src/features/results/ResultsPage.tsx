@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 import { RequireAuth } from "@/features/auth/RequireAuth";
 import { getGrowth, type Growth } from "@/features/growth/GrowthPanel";
 import { type InterviewSummary, listInterviews } from "@/features/interviews/api";
-import { STATUS_LABEL } from "@/features/interviews/RecentInterviews";
+import { STATUS_LABEL } from "@/features/interviews/status";
 import { type JobPostingSummary, listJobPostings } from "@/features/job-postings/api";
 import { Page, PageHeader } from "@/features/layout/Page";
 import { toUserMessage } from "@/lib/errors";

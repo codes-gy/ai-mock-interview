@@ -4,7 +4,6 @@ import { http, HttpResponse } from "msw";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Dashboard, START_STEPS } from "@/features/auth/Dashboard";
 import { SAMPLE_JOB_POSTING, SAMPLE_RESUME } from "@/features/demo/samples";
-import { RECENT_MESSAGES } from "@/features/interviews/RecentInterviews";
 import { JobPostingForm } from "@/features/job-postings/JobPostingForm";
 import { ResumeForm } from "@/features/resumes/ResumeForm";
 import { TEST_ME } from "@/test/msw/handlers";
@@ -97,33 +96,6 @@ describe("대시보드", () => {
     for (const step of START_STEPS) expect(screen.getByRole("link", { name: step.label })).toHaveAttribute("href", step.href);
     expect(screen.getByRole("link", { name: START_STEPS[0].label })).toHaveAccessibleDescription(`1단계 ${START_STEPS[0].description}`);
     expect(screen.queryByRole("link", { name: /채용 공고/ })).not.toBeInTheDocument();
-  });
-
-  it("[REQ-ITV-06][REQ-EVAL-04] 최근 면접에서 진행 중이면 이어서 답하기, 끝났으면 리포트로 간다", async () => {
-    asUser();
-    server.use(
-      http.get("*/api/interviews", () =>
-        HttpResponse.json([
-          { id: 7, status: "IN_PROGRESS", jobPostingId: 1, questionCount: 3, startedAt: "2026-12-06T01:00:00Z", endedAt: null },
-          { id: 6, status: "EVALUATED", jobPostingId: 1, questionCount: 5, startedAt: "2026-12-05T01:00:00Z", endedAt: "2026-12-05T01:20:00Z" },
-          { id: 5, status: "ABANDONED", jobPostingId: 1, questionCount: 3, startedAt: "2026-12-04T01:00:00Z", endedAt: "2026-12-04T01:02:00Z" },
-        ]),
-      ),
-    );
-    render(<Dashboard />);
-
-    const rows = within(await screen.findByRole("list", { name: "최근 면접 목록" })).getAllByRole("listitem");
-    expect(within(rows[0]).getByRole("link", { name: "이어서 답하기" })).toHaveAttribute("href", "/interviews/7");
-    expect(within(rows[1]).getByRole("link", { name: "리포트 열기" })).toHaveAttribute("href", "/interviews/6/report");
-    expect(rows[2]).toHaveTextContent("포기");
-    expect(within(rows[2]).queryByRole("link")).not.toBeInTheDocument();
-  });
-
-  it("[TECH] 본 면접이 없으면 첫 면접을 시작하라고 안내한다", async () => {
-    asUser();
-    render(<Dashboard />);
-
-    expect(await screen.findByText(RECENT_MESSAGES.empty)).toBeInTheDocument();
   });
 });
 
