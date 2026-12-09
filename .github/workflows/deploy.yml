@@ -73,7 +73,11 @@ jobs:
           docker build --platform linux/amd64 --provenance=false --sbom=false \
             --label "org.opencontainers.image.revision=$DEPLOY_SHA" -t "$image" backend
           docker push "$image"
-          echo "id=$(docker inspect "$image" --format '{{.Id}}')" >> "$GITHUB_OUTPUT"
+          # Heroku 릴리스 API는 이미지 설정(config)의 digest를 받는다. containerd 저장소를 쓰는 Docker에서는
+          # docker inspect의 Id가 매니페스트 digest라서 404가 난다. 올린 매니페스트에서 config digest를 읽는다
+          config=$(docker buildx imagetools inspect --raw "$image" | jq -r '.config.digest')
+          [ -n "$config" ] && [ "$config" != "null" ] || { echo "config digest를 읽지 못함"; exit 1; }
+          echo "id=$config" >> "$GITHUB_OUTPUT"
 
       - name: 릴리스
         if: steps.config.outputs.configured == 'true'
