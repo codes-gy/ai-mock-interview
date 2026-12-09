@@ -184,7 +184,7 @@ cd frontend && npm run dev                                                   # �
 
 ### 2.7 사용한 오픈소스와 직접 구현 범위
 
-공모전 유의 사항에 따라 출처와 직접 구현한 범위를 적는다. 외부 코드를 복사해 넣은 곳은 없고, 아래 라이브러리를 의존성으로 쓴다. 서비스 로직, 테스트, 스크립트, 워크플로는 모두 이 저장소에서 에이전트가 작성했다.
+공모전 유의 사항에 따라 출처와 직접 구현한 범위를 적는다. 외부 코드를 복사해 넣은 곳은 SEED 부품 5개(`frontend/src/seed-design`, 아래 표)뿐이고, 나머지는 라이브러리를 의존성으로 쓴다. 서비스 로직, 테스트, 스크립트, 워크플로는 모두 이 저장소에서 에이전트가 작성했다.
 
 | 라이브러리 | 용도 | 직접 구현한 것 |
 |------------|------|----------------|
@@ -192,6 +192,9 @@ cd frontend && npm run dev                                                   # �
 | springdoc-openapi, openapi-typescript, openapi-fetch | API 문서와 프론트 타입 생성 | 계약 검사 스크립트 `scripts/openapi.mjs` |
 | Anthropic Claude API (HTTP) | 실제 LLM | `LlmGateway`(마스킹, 인젝션 검사, 스키마 검증, 출력 검사, 재시도, 기록), 가짜 LLM, Claude 클라이언트 |
 | Next.js, React, Tailwind CSS | 화면 | 모든 화면과 훅, SSE 구독, 조각 텍스트 표시, 음성 엔진 래퍼 |
+| 당근 SEED Design (`@seed-design/css` 3.6.0, `@seed-design/react` 3.6.0, `@seed-design/tailwind4-theme` 3.3.0), Apache License 2.0, [github.com/daangn/seed-design](https://github.com/daangn/seed-design) | 색과 글자 토큰, 버튼, 배지, 안내 상자(Callout) | 부품 5개(action-button, badge, callout, loading-indicator, progress-circle)는 SEED CLI(`seed-design.json`)로 `frontend/src/seed-design/ui`에 복사했고 고치지 않았다. 라이선스와 고지는 같은 폴더의 `LICENSE`, `NOTICE`. 이 저장소에서 쓴 것은 토큰을 서비스 색 이름에 잇는 `globals.css`, 버튼과 배지 클래스 함수(`lib/ui.ts`), 디자인 규칙(`frontend/DESIGN.md`, ADR-018)이다. 당근 로고와 상호 같은 브랜드 리소스는 쓰지 않았다 |
+| lucide-react 1.73.0 (ISC) | 아이콘 | 아이콘 고르기와 배치만 |
+| Pretendard 1.3.9 (SIL Open Font License 1.1) | 화면 글꼴 | 자주 쓰는 글자만 남긴 변형본을 만드는 스크립트(`scripts/fonts/subset_pretendard.py`) |
 | Web Speech API (브라우저 내장) | 음성 인식, 합성 | 권한 확인, 실패 분류, 텍스트 전환, 읽어 주기 설정 |
 | 테스트 도구 (2.1절) | 테스트 실행 | 모든 테스트, 가짜 LLM과 가짜 결제 시나리오, 대응표 생성, 부하 시나리오 |
 
@@ -219,17 +222,17 @@ cd frontend && npm run dev                                                   # �
 
 ### 3.2 테스트 결과
 
-2026-12-04, main `ec48107`에서 로컬로 `scripts/verify.sh --e2e`를 실행해 모두 통과한 결과다. 백엔드 개수는 `build/test-results`의 JUnit XML에서 셌다.
+2026-12-08, main `2245497`(PR #94 병합)의 GitHub Actions CI [48046510878](https://github.com/codes-gy/ai-mock-interview/actions/runs/48046510878) 결과다. 백엔드 개수는 CI 산출물 `backend-reports`의 JUnit XML에서, 프론트 개수는 같은 커밋에서 로컬로 `npm test`를 실행해 셌다.
 
 | 계층 | 도구 | 테스트 수 | 결과 |
 |------|------|---:|------|
-| 백엔드 단위 + 아키텍처 + 속성 기반 | JUnit 5, Kotest, MockK, ArchUnit | 735 (46개 클래스) | 실패 0, 건너뜀 0 |
-| 백엔드 통합 (API에서 실제 PostgreSQL까지, 동시성 포함) | Spring Boot Test, MockMvc, Testcontainers | 334 (36개 클래스) | 실패 0, 건너뜀 0 |
-| 프론트 컴포넌트 | Vitest, Testing Library, MSW | 175 (18개 파일) | 실패 0 |
-| E2E | Playwright (Chromium, 실제 Next.js + Spring + PostgreSQL, 가짜 LLM) | 35 | 실패 0 |
+| 백엔드 단위 + 아키텍처 + 속성 기반 | JUnit 5, Kotest, MockK, ArchUnit | 834 (55개 클래스) | 실패 0, 건너뜀 0 |
+| 백엔드 통합 (API에서 실제 PostgreSQL까지, 동시성 포함) | Spring Boot Test, MockMvc, Testcontainers | 370 (40개 클래스) | 실패 0, 건너뜀 0 |
+| 프론트 컴포넌트 | Vitest, Testing Library, MSW | 253 (28개 파일) | 실패 0 |
+| E2E | Playwright (Chromium, 실제 Next.js + Spring + PostgreSQL, 가짜 LLM) | 41 | 실패 0 |
 | API 계약 | OpenAPI 스냅샷 비교, 생성 타입으로 프론트 컴파일 | 1 검사 | 통과 |
 
-같은 커밋의 GitHub Actions CI도 통과했다: [run 47353267015](https://github.com/codes-gy/ai-mock-interview/actions/runs/47353267015) (backend, frontend, contract, e2e 모두 success).
+이 실행에서 backend, frontend, contract, e2e 4개 검사가 모두 success였다. 처음 결과(2026-12-04 `ec48107`, 백엔드 단위 735, 통합 334, 프론트 175, E2E 35)에서 늘어난 것은 공고 주소 읽기, 이력서 원본 보기, 알림, 면접 결과 화면을 더하면서 쓴 테스트다.
 
 ### 3.3 요구사항별 테스트 대응표
 
@@ -250,8 +253,8 @@ cd frontend && npm run dev                                                   # �
 
 | 대상 | 도구 | 측정 범위 | 제외와 사유 | 결과 |
 |------|------|-----------|-------------|------|
-| 백엔드 | JaCoCo (단위 + 통합 합산) | `backend/src/main/kotlin` | `**/config/**`, `*Application*`, `**/dto/**`, `api/*Request*`, `api/*Response*` (설정과 요청, 응답 모양뿐이고 로직이 없음) | 라인 95.7% (3,980 / 4,159), 분기 80.9% (1,382 / 1,709), 명령어 93.3%, 메서드 92.2% |
-| 프론트 | Vitest v8 | `frontend/src/**/*.{ts,tsx}` | `src/lib/api/schema.d.ts`(생성 코드), `src/app/**/layout.tsx`, `src/test/**`, 테스트 파일 | 라인 87.7% (1,047 / 1,194), 분기 85.2% (784 / 920), 함수 87.8%, 구문 86.6% |
+| 백엔드 | JaCoCo (단위 + 통합 합산) | `backend/src/main/kotlin` | `**/config/**`, `*Application*`, `**/dto/**`, `api/*Request*`, `api/*Response*` (설정과 요청, 응답 모양뿐이고 로직이 없음) | 라인 95.5% (4,520 / 4,732), 분기 80.6% (1,773 / 2,200), 명령어 92.8%, 메서드 92.5% (위 CI 실행) |
+| 프론트 | Vitest v8 | `frontend/src/**/*.{ts,tsx}` | `src/lib/api/schema.d.ts`(생성 코드), `src/seed-design/**`(복사해 온 SEED 부품, 2.7절), `src/app/**/layout.tsx`, `src/test/**`, 테스트 파일 | 라인 90.0% (1,522 / 1,691), 분기 86.2% (1,206 / 1,399), 함수 88.4%, 구문 88.5% (`2245497`에서 로컬 측정) |
 
 최소 커버리지는 강제하지 않는다. 숫자보다 "이 테스트가 어떤 잘못된 구현을 잡는가"를 기준으로 썼고(테스트 전략 1장), 그것을 결함 주입(5.3절)과 변이 테스트로 확인했다. CI는 매 실행의 단계 요약에 두 커버리지를 남기고 리포트를 산출물로 올린다.
 
@@ -294,7 +297,7 @@ cd frontend && npm run dev                                                   # �
 | 중복 실행 방지 | 같은 PR에 새 커밋이 오면 이전 실행을 취소(`concurrency`, `cancel-in-progress`). 배포는 한 번에 하나, 진행 중인 배포는 취소하지 않는다 |
 | 결과 확인 | [Actions](https://github.com/codes-gy/ai-mock-interview/actions), 각 PR의 Checks 탭, 실행 요약에 백엔드와 프론트 커버리지 표, 실패 시 Playwright 추적과 테스트 리포트 산출물. 로컬에서는 `gh run view <id> --log-failed` |
 
-브랜치 보호 규칙 (`gh api repos/codes-gy/ai-mock-interview/branches/main/protection`, 2026-12-04 조회)
+브랜치 보호 규칙 (`gh api repos/codes-gy/ai-mock-interview/branches/main/protection`, 2026-12-04 조회, 2026-12-09 다시 조회해 같음을 확인)
 
 | 설정 | 값 | 의미 |
 |------|-----|------|
@@ -390,7 +393,7 @@ cd frontend && npm run dev                                                   # �
 
 ### 5.1 백엔드와 프론트엔드의 개발 과정
 
-2026-12-04에 기획 문서와 뼈대(PR #2)부터 시작해 같은 날 P0부터 P2까지 병렬로 구현했다. main 커밋 39개, 병합된 PR 38개, Issue 35개(열림 3개: #11 배포, #24 이 문서, #81 시연 준비).
+2026-12-04에 기획 문서와 뼈대(PR #2)부터 시작해 같은 날 P0부터 P2까지 병렬로 구현했다. 2026-12-08 기준 main 커밋 51개, 병합된 PR 50개, Issue 37개(열림 2개: #11 배포, #24 이 문서). 12월 6일부터 8일까지는 실제 Claude로 점검하며 찾은 결함을 고치고(PR #88, #90, #91) 사용자 요청으로 기능과 디자인을 더했다(PR #85 운영자 이용권 부여, PR #93 이력서 PDF 원본 보기와 공고 주소 등록과 화면 디자인, PR #94 SEED 디자인 시스템과 알림과 면접 결과 화면).
 
 | 구분 | 에이전트 활용 | 관련 Issue와 PR |
 |------|---------------|-----------------|
@@ -402,7 +405,7 @@ cd frontend && npm run dev                                                   # �
 
 ### 5.2 테스트 실패와 수정 사례
 
-[개발 기록](05-dev-log.md)에 33개 사례가 있다. 대표 사례:
+[개발 기록](05-dev-log.md)에 34개 사례가 있다. 대표 사례:
 
 | 사례 | 분류 | 무엇이 실패했나 | 원인과 수정 | Issue, PR |
 |------|------|-----------------|-------------|-----------|
@@ -417,6 +420,9 @@ cd frontend && npm run dev                                                   # �
 | 23 | 실제 결함 | 면접 기록을 지우면 하루 시작 상한(10회) 우회 | 재현 테스트 6개 중 5개 실패 확인 후 시작 기록을 따로 남김 | #67, PR #69 |
 | 25 | 실제 결함 | 실제 Claude 응답에 가운뎃점이 들어가 화면 문구 규칙을 어김 | 가짜 LLM에 없던 모델의 버릇. 프롬프트 규칙과 저장 전 정리 단계, 가짜 시나리오로 회귀 테스트 | #87, PR #88 |
 | 26 | 실제 결함 | 실제 Claude 질문 생성이 없는 역량을 참조해 실패 | 쉼표가 든 역량 이름을 목록에서 둘로 읽음. 목록 매개변수를 JSON 배열로 | PR #90 |
+| 29 | 실제 결함 | 서버가 Next.js로 띄운 공고 페이지를 읽지 못함 | Java HTTP 클라이언트의 h2c 업그레이드 요청을 Next.js가 처리하지 못함. HTTP/1.1로 고정 | PR #93 |
+| 32 | 실제 결함 | SEED 버튼이 일부 화면에서 글자만 보임 | 테스트는 통과했지만 캡처에서 발견. CSS 층 순서 문제로 Tailwind 초기화가 버튼 모양을 지움 | PR #94 |
+| 34 | CI 탐지 | 새 PR의 frontend 검사가 문구 규칙 위반 3건으로 실패 | 알림 문구 테스트가 금지 문자 목록을 글자 그대로 적음. 유니코드 이스케이프로 바꾸고 재검증 | PR #94 |
 
 ### 5.3 결함 주입 실험 (FI-1~FI-6)
 
@@ -448,6 +454,8 @@ cd frontend && npm run dev                                                   # �
 | 문구 검사를 백엔드 결과와 분리 | CI 개선 (결함 주입에서 발견) | #64, PR #65 |
 | 하루 상한 우회 | 실제 결함 | #67, PR #69 |
 | 삭제와 탈퇴 시 면접 스트림 끊기 | 기능 보완 | #72, PR #74 |
+| 운영자의 이용권 부여와 회수 | 사용자 요청 기능 | #83, PR #85 |
+| 이용권 내역을 최신순으로, 대시보드의 최근 면접을 결과 화면으로 옮김 | 사용자 요청 화면 수정 | PR #93, #94 |
 
 같은 저장소에서 만든 보조 도구: 기획서에서 Issue를 만드는 스크립트(`scripts/issues/create_from_spec.py`, PR #25), Markdown 문서를 PDF로 만드는 스크립트(`scripts/docs/md2pdf.py`, 사례 11에서 실패를 성공으로 보이던 결함 수정), 문구 검사(`scripts/text/plain_text.py`, PR #33, #40), 대응표 생성(`scripts/traceability.py`, PR #49).
 
@@ -455,11 +463,11 @@ cd frontend && npm run dev                                                   # �
 
 | 항목 | 결과 |
 |------|------|
-| 최신 main CI | [47353267015](https://github.com/codes-gy/ai-mock-interview/actions/runs/47353267015) (`ec48107`): backend, frontend, contract, e2e 모두 success |
-| 직전 main CI 2회 | [47352392696](https://github.com/codes-gy/ai-mock-interview/actions/runs/47352392696) (`54fff04`), [47350260722](https://github.com/codes-gy/ai-mock-interview/actions/runs/47350260722) (`53d25e0`) 모두 success |
-| 병합된 PR 38개 | 브랜치 보호 규칙상 모두 필수 검사 4개 통과 후 병합 |
+| 최신 main CI | [48046510878](https://github.com/codes-gy/ai-mock-interview/actions/runs/48046510878) (`2245497`): backend, frontend, contract, e2e 모두 success |
+| 직전 main CI 2회 | [48023900021](https://github.com/codes-gy/ai-mock-interview/actions/runs/48023900021) (`f05b0fd`), [47635412632](https://github.com/codes-gy/ai-mock-interview/actions/runs/47635412632) (`9cd6409`) 모두 success |
+| 병합된 PR 50개 | 브랜치 보호 규칙상 모두 필수 검사 4개 통과 후 병합 |
 | 결함 주입 PR | 6개 모두 필수 검사 실패, 병합 불가 (5.3절) |
-| 배포 워크플로 | [47353831037](https://github.com/codes-gy/ai-mock-interview/actions/runs/47353831037) (`ec48107`) 성공 종료했지만 비밀 값이 아직 없어 "배포 건너뜀: 설정 필요" 단계로 끝남. 실제 배포는 하지 않았다 |
+| 배포 워크플로 | [48047251034](https://github.com/codes-gy/ai-mock-interview/actions/runs/48047251034) (`2245497`) 성공 종료했지만 비밀 값이 아직 없어 "배포 건너뜀: 설정 필요" 단계로 끝남. 실제 배포는 하지 않았다 |
 
 ---
 
@@ -498,15 +506,15 @@ cd frontend && npm run dev                                                   # �
 | 1 | [서비스 기획 및 배포] 문제, 사용자, 핵심 기능과 완료 조건, 서비스 주소 | 1장, [기획서](01-spec.md) 1~7장(요구사항 83개와 완료 조건), [배포 안내](07-deploy.md), README 맨 위 표 | 기획 완료, 서비스 주소는 배포 후 추가 |
 | 2 | [핵심 기능 구현] 고유 비즈니스 로직, 프론트, 백엔드, 저장소 연동 | 1.2절, [아키텍처](02-architecture.md), 모듈 PR(5.1절), Flyway 마이그레이션, 대응표(3.3절) | 충족 |
 | 3 | [사용자 흐름 및 안정성] 주요 흐름과 입력 오류, 예외 처리 | 1.3절 E2E S1~S6, Problem Details 오류 코드(아키텍처 3.5절), LLM 실패 재시도와 환불(S2), 프론트의 오류 상태 테스트 | 충족 |
-| 4 | [GitHub 작업 관리] Issue와 PR로 요구사항, 구현, 리뷰 결과 관리 | Issue 35개, PR 46개(병합 38, 결함 주입 6, 열림 2), PR 템플릿, 결정과 리뷰 반영을 PR 본문에 기록(예: PR #57 "결정 반영 (리뷰 후)"), 자동 리뷰 워크플로 [PR #79](https://github.com/codes-gy/ai-mock-interview/pull/79), 리뷰 실행 기록: Secret 등록 후 추가 | 충족. 지금까지의 리뷰는 코디네이터 에이전트의 검토와 PR 본문 기록이다. PR 댓글로 남는 자동 리뷰는 PR #79 병합 후부터 |
+| 4 | [GitHub 작업 관리] Issue와 PR로 요구사항, 구현, 리뷰 결과 관리 | Issue 37개, PR 57개(병합 50, 결함 주입 6, 열림 1), PR 템플릿, 결정과 리뷰 반영을 PR 본문에 기록(예: PR #57 "결정 반영 (리뷰 후)"), 자동 리뷰 워크플로 [PR #79](https://github.com/codes-gy/ai-mock-interview/pull/79), 리뷰 실행 기록: Secret 등록 후 추가 | 충족. 지금까지의 리뷰는 코디네이터 에이전트의 검토와 PR 본문 기록이다. PR 댓글로 남는 자동 리뷰는 PR #79 병합 후부터 |
 | 5 | [에이전트 개발 환경] 작업 지침, 실행 환경, 도구, 테스트 명령 | 4.1~4.2절, AGENTS.md 명령표, `scripts/verify.sh`, `scripts/e2e.sh`(작업 폴더 격리) | 충족 |
-| 6 | [반복 검증 및 개선] 실패 확인, 분석, 수정, 재검증, 완료와 인계 조건, 결함 탐지 사례 | 4.4절, [에이전트 작업 방식](04-agent-workflow.md) 4~6장, 5.2절(사례 24개 중 대표 9개) | 충족 |
+| 6 | [반복 검증 및 개선] 실패 확인, 분석, 수정, 재검증, 완료와 인계 조건, 결함 탐지 사례 | 4.4절, [에이전트 작업 방식](04-agent-workflow.md) 4~6장, 5.2절(사례 34개 중 대표 14개) | 충족 |
 | 7 | [백엔드 테스트] 단위, API와 저장소 통합, 정상, 실패, 경계 | 3.2절(단위 735, 통합 334), 테스트 이름의 REQ-ID와 [정상] [실패] [경계] 대응(대응표) | 충족 |
-| 8 | [프론트엔드 테스트] 사용자 행동, 입력 검증, 화면 상태, API 연동 | 3.2절(175개, MSW로 오류 응답 재현, 가짜 EventSource와 가짜 음성 엔진) | 충족 |
+| 8 | [프론트엔드 테스트] 사용자 행동, 입력 검증, 화면 상태, API 연동 | 3.2절(253개, MSW로 오류 응답 재현, 가짜 EventSource와 가짜 음성 엔진) | 충족 |
 | 9 | [E2E 테스트] 실제 브라우저에서 핵심 흐름 | 1.3절(S1~S6), 3.2절(실제 Next.js + Spring + PostgreSQL) | 충족 |
 | 10 | [CI 자동화 및 테스트 품질] 자동 실행, 실패 시 병합 차단, 독립 데이터, 의미 있는 검증 | 3.7절(필수 검사 4개, 브랜치 보호), 2.5절(테스트마다 새 데이터), 5.3절(결함 주입 PR 6개 모두 필수 검사 실패로 병합 불가) | 충족 |
 | 11 | [문서화] 서비스 주소, 실행과 테스트 방법, 테스트 계정, 대응표, 커버리지, 미검증 영역, 에이전트 활용, CI 결과 | [README](../README.md), 이 문서 1~5장 | 서비스 주소만 배포 후 추가 |
 | 12 | [서비스 구동 영상] | README 맨 위 표 | 미완료 (녹화는 사람이 한다) |
 | 13 | [개발 과정 자동화] (선택) | 4.5절. 자동 코드 리뷰 [PR #79](https://github.com/codes-gy/ai-mock-interview/pull/79)(PR 이벤트로 Claude가 리뷰, 초안과 결함 주입 PR 제외, 새 push 시 이전 리뷰 취소, 재시도 없음, 20분 제한, 실행 기록: Secret 등록 후 추가), CI와 병합 차단, main 병합 후 배포 워크플로, 수동 변이 워크플로, 병합 스크립트의 커밋 고정과 CI 직접 실행, 작업 폴더별 E2E 격리, 문구 검사, Issue 생성과 대응표 생성 스크립트 | 일부. 이벤트 기반 자동 리뷰는 PR #79(Secret 등록 후 병합), 이벤트 기반 자동 수정은 구현하지 않았다 |
 | 14 | [테스트 고도화] (선택) | 3.5절(변이 테스트, 부하 테스트), 5.3절(결함 주입), 속성 기반 테스트(이용권 원장 불변식, 마스킹), 동시성 통합 테스트, ArchUnit, OpenAPI 계약 검사 | 충족 |
-| 15 | [서비스 완성도] (선택) | P1, P2 모듈(이력서, 답변 지표, 실시간, 파기, 공유, 운영 대시보드, 성장, 음성), 사용자 요청으로 더한 운영자의 이용권 부여와 회수(Issue #83, 동시성과 멱등 키 검증 포함), ADR 13개, 개인정보 안내(1.6절), 이 문서 | 충족 |
+| 15 | [서비스 완성도] (선택) | P1, P2 모듈(이력서, 답변 지표, 실시간, 파기, 공유, 운영 대시보드, 성장, 음성), 사용자 요청으로 더한 운영자의 이용권 부여와 회수(Issue #83, 동시성과 멱등 키 검증 포함), 공고 주소로 등록(서버가 페이지를 읽고 내부망 주소 차단, ADR-017), 당근 SEED 디자인 시스템(ADR-018), 알림(종과 잠깐 뜨는 알림, REQ-NTF-01~03), 면접 결과 모아 보기(REQ-GRW-03), ADR 18개, 개인정보 안내(1.6절), 이 문서 | 충족 |

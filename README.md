@@ -100,17 +100,17 @@ cd frontend && npm ci && npm run dev
 | E2E | `scripts/e2e.sh` |
 | 요구사항-테스트 대응표 | `python scripts/traceability.py` |
 
-2026-12-04 main `ec48107`에서 `scripts/verify.sh --e2e`를 실행한 결과다.
+2026-12-08 main `2245497`의 CI [48046510878](https://github.com/codes-gy/ai-mock-interview/actions/runs/48046510878) 결과다(프론트 커버리지는 같은 커밋에서 로컬 측정). 변이와 부하는 측정한 날의 결과다([테스트 전략](docs/03-testing.md) 11장).
 
 | 항목 | 결과 |
 |------|------|
-| 백엔드 단위 + 아키텍처 | 735개 통과 (46개 클래스) |
-| 백엔드 통합 (실제 PostgreSQL) | 334개 통과 (36개 클래스) |
-| 프론트 (Vitest) | 175개 통과 (18개 파일) |
-| E2E (Playwright, Chromium) | 35개 통과 |
-| 백엔드 커버리지 (JaCoCo, 단위 + 통합) | 라인 95.7%, 분기 80.9% |
-| 프론트 커버리지 (Vitest v8) | 라인 87.7%, 분기 85.2% |
-| 요구사항-테스트 대응 | 77개 모두 테스트 있음 (Issue #83의 REQ-CRD-06, 07 포함) |
+| 백엔드 단위 + 아키텍처 | 834개 통과 (55개 클래스) |
+| 백엔드 통합 (실제 PostgreSQL) | 370개 통과 (40개 클래스) |
+| 프론트 (Vitest) | 253개 통과 (28개 파일) |
+| E2E (Playwright, Chromium) | 41개 통과 |
+| 백엔드 커버리지 (JaCoCo, 단위 + 통합) | 라인 95.5%, 분기 80.6% |
+| 프론트 커버리지 (Vitest v8) | 라인 90.0%, 분기 86.2% |
+| 요구사항-테스트 대응 | 83개 모두 테스트 있음 |
 | 변이 테스트 (PIT, domain) | 변이 점수 51.1%, 도달한 변이 중 제거 80.6% |
 | 부하 (k6, 면접 동시 시작) | 50명 x 5회 동시 요청에서 사용자당 성공 1건, 이용권 불일치 0건, p95 625ms |
 
@@ -144,7 +144,7 @@ cd frontend && npm ci && npm run dev
 | [아키텍처 설계서](docs/02-architecture.md) | 모듈 경계, 의존 규칙, API, 데이터 모델, 배포 구성 |
 | [테스트 전략](docs/03-testing.md) | 테스트 계층, 데이터 관리, 결함 주입 계획, 커버리지, 변이와 부하 결과 |
 | [에이전트 작업 방식](docs/04-agent-workflow.md) | 작업 흐름, 실패 처리 루프, 인계 조건 |
-| [개발 기록](docs/05-dev-log.md) | 결함 사례 24개, 결함 주입 실험 |
+| [개발 기록](docs/05-dev-log.md) | 결함 사례 34개, 결함 주입 실험 |
 | [기술 결정 기록](docs/06-decisions.md) | ADR-001~013 |
 | [배포 안내](docs/07-deploy.md) | 사람이 할 일, 스모크 테스트, 롤백 |
 | [요구사항-테스트 대응표](docs/08-traceability.md) | 자동 생성 |
