@@ -13,8 +13,8 @@ export default defineConfig({
     coverage: {
       provider: "v8",
       include: ["src/**/*.{ts,tsx}"],
-      // 생성된 코드, 라우트 레이아웃, 테스트 도구는 측정에서 제외한다 (docs/03-testing.md 7장)
-      exclude: ["src/lib/api/schema.d.ts", "src/app/**/layout.tsx", "src/test/**", "src/**/*.test.{ts,tsx}"],
+      // 생성된 코드, 라우트 레이아웃, 테스트 도구, 복사해 온 SEED 부품(src/seed-design)은 측정에서 제외한다 (docs/03-testing.md 7장)
+      exclude: ["src/lib/api/schema.d.ts", "src/seed-design/**", "src/app/**/layout.tsx", "src/test/**", "src/**/*.test.{ts,tsx}"],
       reporter: ["text-summary", "html", "json-summary"],
     },
   },
