@@ -69,6 +69,11 @@ app:
       control-enabled: ${LLM_FAKE_CONTROL_ENABLED:false}   # E2E에서만 true
     output-guard:
       min-perfect-rationale-length: 20      # 전 항목 만점일 때 항목별 근거 최소 글자 수 (REQ-INJ-03)
+  # AI 사용량 상한 (기획서 7장, REQ-LLM-08, ADR-019). 단가는 app.admin.pricing을 쓴다
+  llm-usage:
+    daily-analysis-limit: 20                # 사용자당 하루 분석 (공고, 이력서, 부족 역량 합계)
+    daily-cost-limit-usd: ${LLM_DAILY_COST_LIMIT_USD:5}   # 서비스 전체 하루 추정 비용 (달러). 0이면 새 AI 작업을 모두 막는다
+    zone: Asia/Seoul                        # 하루의 기준 (한국 시간 자정)
   # LLM 작업 비동기 실행과 SSE (ADR-012, 아키텍처 설계서 3.3.1절)
   async:
     worker-threads: 4

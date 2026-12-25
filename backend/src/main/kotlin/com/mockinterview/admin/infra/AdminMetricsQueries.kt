@@ -60,6 +60,19 @@ class AdminMetricsQueries(private val jdbc: JdbcTemplate) {
         Timestamp.from(from), Timestamp.from(to),
     )
 
+    /** 실제 LLM(가짜 제외)의 모델별 토큰 합계 (REQ-LLM-08) */
+    fun realLlmTokens(from: Instant, to: Instant): List<ModelTokens> = jdbc.query(
+        """
+        SELECT model, SUM(input_tokens) AS input_tokens, SUM(output_tokens) AS output_tokens
+        FROM llm_call_logs WHERE provider <> 'fake' AND created_at >= ? AND created_at < ?
+        GROUP BY model
+        """.trimIndent(),
+        { rs, _ -> ModelTokens(rs.getString("model"), rs.getLong("input_tokens"), rs.getLong("output_tokens")) },
+        Timestamp.from(from), Timestamp.from(to),
+    )
+
+    data class ModelTokens(val model: String?, val inputTokens: Long, val outputTokens: Long)
+
     /** 기간 안에 평가가 끝난 면접의 채점 프롬프트 버전별 평균 총점 */
     fun promptVersionScores(from: Instant, to: Instant): List<PromptVersionScore> = jdbc.query(
         """

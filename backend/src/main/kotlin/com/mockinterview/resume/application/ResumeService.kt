@@ -7,6 +7,7 @@ import com.mockinterview.common.error.BusinessException
 import com.mockinterview.common.error.ErrorCode
 import com.mockinterview.jobposting.application.JobPostingService
 import com.mockinterview.llm.application.InjectionGuard
+import com.mockinterview.llm.application.AiUsageLimiter
 import com.mockinterview.llm.application.LlmCallContext
 import com.mockinterview.llm.application.LlmUnavailableException
 import com.mockinterview.llm.application.task.LlmTaskType
@@ -99,6 +100,7 @@ class ResumeService(
     private val jobPostings: JobPostingService,
     private val analyzer: ResumeAnalyzer,
     private val gapAnalyzer: ResumeGapAnalyzer,
+    private val aiUsage: AiUsageLimiter,
     private val jobs: BackgroundJobs,
     private val transactions: TransactionTemplate,
     private val clock: Clock,
@@ -117,6 +119,7 @@ class ResumeService(
         }
         ResumePolicy.textViolation(rawText)?.let { throw invalid(it) }
         val text = ResumePolicy.normalize(rawText)
+        aiUsage.consumeAnalysis(user) // 429 (REQ-LLM-08)
         val masked = masking.mask(text)
 
         val resume = resumes.save(
@@ -187,6 +190,7 @@ class ResumeService(
         if (!resume.restartAnalysis(clock.instant())) {
             throw BusinessException(ErrorCode.INVALID_STATE, "분석에 실패한 이력서만 다시 분석할 수 있습니다")
         }
+        aiUsage.consumeAnalysis(user)
         submitAnalysis(user, resume)
         return ResumeAccepted(resume.id, resume.analysisStatus, warning(resume))
     }
@@ -207,6 +211,7 @@ class ResumeService(
             val target = existing ?: gapAnalyses.save(ResumeGapAnalysis(resumeId, jobPostingId, now))
             val submit = existing == null || existing.restart(now)
             if (submit) {
+                aiUsage.consumeAnalysis(user) // 이미 끝난 분석을 돌려줄 때는 세지 않는다
                 val id = target.id
                 val requestedAt = target.requestedAt
                 jobs.submitAfterCommit("resume-gap-analysis:$id") { gapAnalyzer.analyze(id, requestedAt, competencies, context(user)) }

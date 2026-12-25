@@ -26,6 +26,15 @@ object CostEstimator {
         val total = price.inputPerMillion.multiply(BigDecimal(inputTokens)) + price.outputPerMillion.multiply(BigDecimal(outputTokens))
         return total.divide(MILLION, SCALE, RoundingMode.HALF_UP)
     }
+
+    /**
+     * 상한 계산용 비용 (REQ-LLM-08). 단가를 모르는 모델을 0원으로 보면 상한이 무력해지므로 설정된 단가 중 가장 비싼 값으로 센다.
+     * 모델 이름이 단가 표와 다르게 기록되거나 실패해서 이름이 남지 않은 호출이 여기에 해당한다.
+     */
+    fun costForLimit(model: String?, inputTokens: Long, outputTokens: Long, prices: Map<String, ModelPrice>): BigDecimal {
+        if (isPriced(model, prices)) return cost(model, inputTokens, outputTokens, prices)
+        return prices.keys.maxOfOrNull { cost(it, inputTokens, outputTokens, prices) } ?: BigDecimal.ZERO.setScale(SCALE)
+    }
 }
 
 /** 비율과 평균 (REQ-ADM-02) */

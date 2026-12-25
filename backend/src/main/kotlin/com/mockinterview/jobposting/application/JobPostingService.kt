@@ -11,6 +11,7 @@ import com.mockinterview.jobposting.domain.JobPostingPolicy
 import com.mockinterview.jobposting.domain.PostingUrlPolicy
 import com.mockinterview.jobposting.infra.JobPostingRepository
 import com.mockinterview.llm.application.InjectionGuard
+import com.mockinterview.llm.application.AiUsageLimiter
 import com.mockinterview.llm.application.LlmCallContext
 import org.springframework.data.repository.findByIdOrNull
 import org.springframework.stereotype.Service
@@ -104,6 +105,7 @@ class JobPostingService(
     private val usages: List<JobPostingUsage>,
     private val pageReader: PostingPageReader,
     private val fetchLimiter: PostingFetchLimiter,
+    private val aiUsage: AiUsageLimiter,
     private val transactions: TransactionTemplate,
     private val clock: Clock,
 ) {
@@ -124,6 +126,7 @@ class JobPostingService(
         val text = command.rawText?.let(JobPostingPolicy::normalize) ?: fetchLimiter.acquire(user.id).use { readPage(url) }
 
         return transactions.execute {
+            aiUsage.consumeAnalysis(user) // 429 (REQ-LLM-08)
             val posting = postings.save(
                 JobPosting(
                     userId = user.id,
@@ -159,6 +162,7 @@ class JobPostingService(
         if (!posting.restartAnalysis(clock.instant())) {
             throw BusinessException(ErrorCode.INVALID_STATE, "분석에 실패한 공고만 다시 분석할 수 있습니다")
         }
+        aiUsage.consumeAnalysis(user)
         submitAnalysis(user, posting)
         return accepted(posting)
     }
