@@ -2,26 +2,22 @@ package com.mockinterview.jobposting.infra
 
 import com.mockinterview.jobposting.application.PostingFetchException
 import com.mockinterview.jobposting.application.PostingFetchFailure
+import okhttp3.Dns
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Request
+import okhttp3.Response
 import org.springframework.boot.context.properties.ConfigurationProperties
-import java.io.ByteArrayOutputStream
 import java.io.IOException
+import java.io.InterruptedIOException
 import java.net.Inet4Address
 import java.net.Inet6Address
 import java.net.InetAddress
+import java.net.Proxy
 import java.net.URI
 import java.net.UnknownHostException
-import java.net.http.HttpClient
-import java.net.http.HttpRequest
-import java.net.http.HttpResponse
-import java.net.http.HttpTimeoutException
-import java.nio.ByteBuffer
 import java.time.Duration
-import java.util.concurrent.CompletableFuture
-import java.util.concurrent.CompletionStage
-import java.util.concurrent.ExecutionException
-import java.util.concurrent.Flow
 import java.util.concurrent.TimeUnit
-import java.util.concurrent.TimeoutException
 
 /** 읽어 온 페이지. [finalUrl]은 넘겨주기(리다이렉트)를 따라간 뒤의 주소 */
 class FetchedPage(val body: ByteArray, val contentType: String?, val finalUrl: URI)
@@ -34,10 +30,9 @@ class FetchedPage(val body: ByteArray, val contentType: String?, val finalUrl: U
  *   로컬 실행과 테스트처럼 같은 컴퓨터의 페이지를 읽어야 할 때만 [Settings.allowPrivateHosts]로 끈다.
  * - 넘겨주기는 자동으로 따라가지 않고, 주소마다 다시 검사하며 [Settings.maxRedirects]번까지만 따라간다.
  * - HTML만 받고, 응답은 [Settings.maxBytes]까지만 받는다.
- * - 연결과 머리말은 요청마다 [Settings.timeout], 넘겨주기와 본문 받기를 모두 합친 한 번의 읽기는 [Settings.totalTimeout] 안에 끝낸다.
+ * - 연결과 응답 대기는 각각 [Settings.timeout], 넘겨주기와 본문 받기를 모두 합친 한 번의 읽기는 [Settings.totalTimeout] 안에 끝낸다.
  *   머리말만 빨리 보내고 본문을 아주 천천히 보내는 서버도 이 시간이 지나면 끊는다.
- *
- * 남는 위험: 검사할 때와 실제 연결할 때 이름 풀이 결과가 달라지는 경우(DNS rebinding)는 막지 못한다. ADR-017에 적었다.
+ * - 연결은 검사를 통과한 이름 풀이 결과로만 한다. 검사할 때와 연결할 때 결과가 달라지는 공격(DNS rebinding)도 막는다.
  */
 class PostingPageFetcher(
     private val settings: Settings,
@@ -52,12 +47,28 @@ class PostingPageFetcher(
         val totalTimeout: Duration = Duration.ofSeconds(30),
     )
 
-    // HTTP/1.1로 고정한다. 기본값(HTTP/2)은 http 주소에 업그레이드 요청(Upgrade: h2c)을 붙이는데,
-    // Next.js 같은 Node 서버는 이 요청의 연결을 끊어 버려 페이지를 읽지 못한다
-    private val client: HttpClient = HttpClient.newBuilder()
-        .version(HttpClient.Version.HTTP_1_1)
-        .followRedirects(HttpClient.Redirect.NEVER)
+    /**
+     * 연결할 IP는 이 이름 풀이로만 정한다. 검사한 결과를 OkHttp가 그대로 연결에 쓰므로, 검사한 뒤 이름 풀이가 바뀌어도(DNS rebinding)
+     * 내부 주소로 가지 않는다.
+     */
+    private val checkedDns = object : Dns {
+        override fun lookup(hostname: String): List<InetAddress> {
+            val addresses = resolve(hostname)
+            if (addresses.isEmpty()) throw UnknownHostException(hostname)
+            if (!settings.allowPrivateHosts && addresses.any(::isInternal)) throw BlockedHostException(hostname)
+            return addresses
+        }
+    }
+
+    // 넘겨주기는 fetch가 직접 따라간다. 프록시를 거치면 프록시가 이름을 풀어 검사를 우회하므로 쓰지 않는다
+    private val client: OkHttpClient = OkHttpClient.Builder()
+        .dns(checkedDns)
+        .proxy(Proxy.NO_PROXY)
+        .protocols(listOf(Protocol.HTTP_1_1))
+        .followRedirects(false)
+        .followSslRedirects(false)
         .connectTimeout(settings.timeout)
+        .readTimeout(settings.timeout)
         .build()
 
     fun fetch(url: URI): FetchedPage {
@@ -67,19 +78,19 @@ class PostingPageFetcher(
         while (true) {
             checkAllowed(current)
             val response = send(current, deadline)
-            val status = response.statusCode()
+            val status = response.status
             if (status in 300..399 && status != 304) {
-                val location = response.headers().firstValue("Location").orElse(null)
+                val location = response.location
                     ?: throw PostingFetchException(PostingFetchFailure.HTTP_ERROR, httpError(status))
                 if (++redirects > settings.maxRedirects) throw PostingFetchException(PostingFetchFailure.TOO_MANY_REDIRECTS)
                 current = next(current, location)
                 continue
             }
-            val body = response.body()
+            val body = response.body
             if (status !in 200..299) throw PostingFetchException(PostingFetchFailure.HTTP_ERROR, httpError(status))
             if (body is Body.NotHtml) throw PostingFetchException(PostingFetchFailure.NOT_HTML)
             if (body is Body.TooLarge) throw PostingFetchException(PostingFetchFailure.TOO_LARGE)
-            return FetchedPage((body as Body.Bytes).bytes, response.headers().firstValue("Content-Type").orElse(null), current)
+            return FetchedPage((body as Body.Bytes).bytes, response.contentType, current)
         }
     }
 
@@ -97,6 +108,11 @@ class PostingPageFetcher(
         if (addresses.isEmpty() || addresses.any(::isInternal)) throw PostingFetchException(PostingFetchFailure.BLOCKED_HOST)
     }
 
+    private class Fetched(val status: Int, val location: String?, val contentType: String?, val body: Body)
+
+    /** 이름 풀이 결과가 내부 주소라 연결하지 않았다. OkHttp의 [Dns]는 [UnknownHostException]만 던질 수 있다 */
+    private class BlockedHostException(host: String) : UnknownHostException(host)
+
     /** 받은 본문. 받기 전에 머리말만 보고 거르는 경우(HTML 아님, 너무 큼)도 여기에 담는다 */
     private sealed interface Body {
         class Bytes(val bytes: ByteArray) : Body
@@ -105,85 +121,42 @@ class PostingPageFetcher(
         data object Skipped : Body
     }
 
-    private fun send(url: URI, deadline: Long): HttpResponse<Body> {
+    private fun send(url: URI, deadline: Long): Fetched {
         val remaining = deadline - System.nanoTime()
         if (remaining <= 0) throw PostingFetchException(PostingFetchFailure.TIMEOUT)
-        val request = HttpRequest.newBuilder(url)
-            .timeout(settings.timeout)
-            .header("User-Agent", USER_AGENT)
-            .header("Accept", "text/html,application/xhtml+xml;q=0.9,*/*;q=0.1")
-            .header("Accept-Language", "ko-KR,ko;q=0.9,en;q=0.5")
-            .GET()
-            .build()
-        val future = try {
-            client.sendAsync(request, ::bodyFor)
+        val request = try {
+            Request.Builder().url(url.toString())
+                .header("User-Agent", USER_AGENT)
+                .header("Accept", "text/html,application/xhtml+xml;q=0.9,*/*;q=0.1")
+                .header("Accept-Language", "ko-KR,ko;q=0.9,en;q=0.5")
+                .build()
         } catch (e: IllegalArgumentException) {
             throw PostingFetchException(PostingFetchFailure.UNREACHABLE).apply { initCause(e) }
         }
+        // OkHttp는 IP로 적은 호스트에는 [Dns]를 부르지 않는다. 연결에 실제로 쓰는 호스트(request.url)를 여기서 검사한다
+        checkAllowed(request.url.toUri())
+        val call = client.newCall(request).apply { timeout().timeout(remaining, TimeUnit.NANOSECONDS) }
         return try {
-            future.get(remaining, TimeUnit.NANOSECONDS)
-        } catch (_: TimeoutException) {
-            future.cancel(true) // 받던 연결을 끊는다
-            throw PostingFetchException(PostingFetchFailure.TIMEOUT)
-        } catch (e: InterruptedException) {
-            future.cancel(true)
-            Thread.currentThread().interrupt()
+            call.execute().use { Fetched(it.code, it.header("Location"), it.header("Content-Type"), bodyOf(it)) }
+        } catch (e: BlockedHostException) {
+            throw PostingFetchException(PostingFetchFailure.BLOCKED_HOST).apply { initCause(e) }
+        } catch (e: InterruptedIOException) {
+            throw PostingFetchException(PostingFetchFailure.TIMEOUT).apply { initCause(e) }
+        } catch (e: IOException) {
             throw PostingFetchException(PostingFetchFailure.UNREACHABLE).apply { initCause(e) }
-        } catch (e: ExecutionException) {
-            when (val cause = e.cause) {
-                is PostingFetchException -> throw cause
-                is HttpTimeoutException -> throw PostingFetchException(PostingFetchFailure.TIMEOUT)
-                is IOException, is IllegalArgumentException -> throw PostingFetchException(PostingFetchFailure.UNREACHABLE).apply { initCause(cause) }
-                else -> throw e
-            }
         }
     }
 
     /** 머리말을 보고 본문을 어떻게 받을지 고른다. 성공 응답의 HTML만 [Settings.maxBytes]까지 받고 나머지는 버린다 */
-    private fun bodyFor(info: HttpResponse.ResponseInfo): HttpResponse.BodySubscriber<Body> {
-        if (info.statusCode() !in 200..299) return HttpResponse.BodySubscribers.replacing(Body.Skipped)
-        val contentType = info.headers().firstValue("Content-Type").orElse(null)
-        if (contentType != null && !isHtml(contentType)) return HttpResponse.BodySubscribers.replacing(Body.NotHtml)
-        if (info.headers().firstValueAsLong("Content-Length").orElse(-1) > settings.maxBytes) {
-            return HttpResponse.BodySubscribers.replacing(Body.TooLarge)
-        }
-        return LimitedBody(settings.maxBytes)
-    }
-
-    /** [max] 바이트까지만 모으고, 넘으면 받기를 멈추고 [Body.TooLarge]로 끝낸다 */
-    private class LimitedBody(private val max: Int) : HttpResponse.BodySubscriber<Body> {
-        private val result = CompletableFuture<Body>()
-        private val buffer = ByteArrayOutputStream()
-        private lateinit var subscription: Flow.Subscription
-
-        override fun getBody(): CompletionStage<Body> = result
-
-        override fun onSubscribe(subscription: Flow.Subscription) {
-            this.subscription = subscription
-            subscription.request(Long.MAX_VALUE)
-        }
-
-        override fun onNext(item: List<ByteBuffer>) {
-            if (result.isDone) return
-            for (chunk in item) {
-                if (buffer.size() + chunk.remaining() > max) {
-                    subscription.cancel()
-                    result.complete(Body.TooLarge)
-                    return
-                }
-                val bytes = ByteArray(chunk.remaining())
-                chunk.get(bytes)
-                buffer.write(bytes)
-            }
-        }
-
-        override fun onError(throwable: Throwable) {
-            result.completeExceptionally(throwable)
-        }
-
-        override fun onComplete() {
-            result.complete(Body.Bytes(buffer.toByteArray()))
-        }
+    private fun bodyOf(response: Response): Body {
+        if (response.code !in 200..299) return Body.Skipped
+        val contentType = response.header("Content-Type")
+        if (contentType != null && !isHtml(contentType)) return Body.NotHtml
+        val body = response.body ?: return Body.Bytes(ByteArray(0))
+        if (body.contentLength() > settings.maxBytes) return Body.TooLarge
+        // 압축을 푼 크기로 센다. 한도보다 1바이트 더 읽어 보고 넘으면 멈춘다
+        val bytes = body.byteStream().readNBytes(settings.maxBytes + 1)
+        return if (bytes.size > settings.maxBytes) Body.TooLarge else Body.Bytes(bytes)
     }
 
     private fun next(current: URI, location: String): URI =

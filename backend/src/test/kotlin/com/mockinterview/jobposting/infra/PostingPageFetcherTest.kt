@@ -156,6 +156,38 @@ class PostingPageFetcherTest {
         guarded.checkAllowed(URI("http://public.example/job")) // 공개 주소는 통과
     }
 
+    @Test
+    fun `REQ-JD-01 보안 검사할 때 공개 주소였다가 연결할 때 내부 주소로 바뀌면 연결하지 않는다 (DNS rebinding)`() {
+        route("/job")
+        val lookups = AtomicInteger()
+        // 첫 이름 풀이는 공개 주소, 그다음부터는 이 테스트의 로컬 서버
+        val rebinding = { _: String -> listOf(InetAddress.getByName(if (lookups.incrementAndGet() == 1) "93.184.216.34" else "127.0.0.1")) }
+        val guarded = PostingPageFetcher(PostingPageFetcher.Settings(timeout = Duration.ofSeconds(2), allowPrivateHosts = false), rebinding)
+
+        shouldThrow<PostingFetchException> { guarded.fetch(URI("http://rebind.example:${server.address.port}/job")) }.failure shouldBe PostingFetchFailure.BLOCKED_HOST
+        hits.get() shouldBe 0
+    }
+
+    @Test
+    fun `REQ-JD-01 보안 공개 주소와 내부 주소가 섞인 이름은 막는다`() {
+        route("/job")
+        val mixed = { _: String -> listOf(InetAddress.getByName("93.184.216.34"), InetAddress.getByName("127.0.0.1")) }
+        val guarded = PostingPageFetcher(PostingPageFetcher.Settings(timeout = Duration.ofSeconds(2), allowPrivateHosts = false), mixed)
+
+        shouldThrow<PostingFetchException> { guarded.fetch(URI("http://mixed.example:${server.address.port}/job")) }.failure shouldBe PostingFetchFailure.BLOCKED_HOST
+        hits.get() shouldBe 0
+    }
+
+    @Test
+    fun `REQ-JD-01 보안 연결은 우리가 검사한 이름 풀이 결과로만 한다`() {
+        route("/job")
+        // 실제로는 없는 이름이라 시스템 이름 풀이를 쓰면 실패한다
+        val fetcher = PostingPageFetcher(PostingPageFetcher.Settings(allowPrivateHosts = true)) { listOf(InetAddress.getByName("127.0.0.1")) }
+
+        fetcher.fetch(URI("http://jobs.invalid:${server.address.port}/job")).finalUrl.host shouldBe "jobs.invalid"
+        hits.get() shouldBe 1
+    }
+
     @ParameterizedTest
     @ValueSource(
         strings = [
