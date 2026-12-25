@@ -134,6 +134,17 @@ class AuthThrottleTest {
     }
 
     @Test
+    fun `REQ-AUTH-06 다른 이메일로 많이 틀려서 기록이 가득 차도 막힌 계정은 계속 막는다`() {
+        val small = AuthThrottle(AuthThrottle.Limits(maxKeys = 100), clock)
+        fun wrong(email: String) = runCatching { small.login(email, "203.0.113.1") { throw BusinessException(ErrorCode.UNAUTHENTICATED) } }
+        repeat(5) { wrong("target@example.com") }
+        repeat(1_000) { i -> wrong("u$i@example.com") }
+
+        shouldThrow<BusinessException> { small.login("target@example.com", "203.0.113.1") { "ok" } }.code shouldBe ErrorCode.RATE_LIMITED
+        small.trackedKeys() shouldBe 100
+    }
+
+    @Test
     fun `REQ-AUTH-06 기록하는 키 개수에 상한이 있어 메모리가 계속 늘지 않는다`() {
         val small = AuthThrottle(AuthThrottle.Limits(maxKeys = 100), clock)
         repeat(1_000) { i -> runCatching { small.login("u$i@example.com", "203.0.113.1") { throw BusinessException(ErrorCode.UNAUTHENTICATED) } } }

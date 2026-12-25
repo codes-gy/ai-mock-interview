@@ -19,7 +19,7 @@ import java.time.Instant
  * - 가입: 같은 IP에서 [Limits.signupWindow] 안에 만든 계정이 [Limits.signupsPerIp]개면 막는다. 실패한 가입은 세지 않는다.
  * - 비밀번호 확인이 끝나기 전에 먼저 한 번으로 세어, 동시에 보내도 한도를 넘지 않는다.
  *
- * 기록은 서버 메모리에 둔다(웹 서버 한 대 기준, 공고 읽기 제한과 같음). 재시작하면 비워지고, [Limits.maxKeys]개를 넘으면 오래된 것부터 버린다.
+ * 기록은 서버 메모리에 둔다(웹 서버 한 대 기준, 공고 읽기 제한과 같음). 재시작하면 비워지고, [Limits.maxKeys]개를 넘으면 막고 있지 않은 것 중 오래된 것부터 버린다.
  */
 @Component
 class AuthThrottle(private val limits: Limits, private val clock: Clock) {
@@ -39,14 +39,21 @@ class AuthThrottle(private val limits: Limits, private val clock: Clock) {
         var blockedUntil: Instant? = null
     }
 
-    /** 넣은 순서를 지키는 맵. 상한을 넘으면 가장 오래된 키를 버린다 */
-    private inner class Records<K> : LinkedHashMap<K, Attempts>() {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<K, Attempts>): Boolean = size > limits.maxKeys
+    /**
+     * 키마다 기록을 돌려준다. 가득 찼으면 가장 오래된 것부터 버리되, 막고 있는 기록은 남긴다.
+     * 그러지 않으면 다른 이메일로 많이 틀려서 차단을 밀어낼 수 있다. 모두 막힌 기록이면 가장 오래된 것을 버린다.
+     */
+    private fun <K> LinkedHashMap<K, Attempts>.recordOf(key: K, now: Instant): Attempts {
+        this[key]?.let { return it }
+        if (size >= limits.maxKeys) {
+            remove(entries.firstOrNull { (_, record) -> record.blockedUntil?.isAfter(now) != true }?.key ?: keys.first())
+        }
+        return Attempts().also { this[key] = it }
     }
 
     private val lock = Any()
-    private val logins = Records<Pair<String, String>>()
-    private val signups = Records<String>()
+    private val logins = LinkedHashMap<Pair<String, String>, Attempts>()
+    private val signups = LinkedHashMap<String, Attempts>()
 
     /** [attempt]가 `UNAUTHENTICATED`로 끝나면 실패로 센다. 성공하면 그동안의 실패를 지운다 */
     fun <T> login(email: String, ip: String, attempt: () -> T): T {
@@ -57,7 +64,7 @@ class AuthThrottle(private val limits: Limits, private val clock: Clock) {
                 if (now.isBefore(until)) throw blocked("로그인 시도가 너무 많습니다. ${minutesLeft(now, until)}분 뒤에 다시 시도해 주세요")
                 logins.remove(key)
             }
-            val record = logins.getOrPut(key) { Attempts() }
+            val record = logins.recordOf(key, now)
             record.dropBefore(now.minus(limits.loginWindow))
             record.at.addLast(now)
             if (record.at.size >= limits.loginFailures) record.blockedUntil = now.plus(limits.loginBlock)
@@ -75,7 +82,7 @@ class AuthThrottle(private val limits: Limits, private val clock: Clock) {
     fun <T> signup(ip: String, create: () -> T): T {
         val now = clock.instant()
         synchronized(lock) {
-            val record = signups.getOrPut(ip) { Attempts() }
+            val record = signups.recordOf(ip, now)
             record.dropBefore(now.minus(limits.signupWindow))
             if (record.at.size >= limits.signupsPerIp) {
                 val left = minutesLeft(now, record.at.first().plus(limits.signupWindow))
