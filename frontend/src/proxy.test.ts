@@ -19,9 +19,11 @@ describe("접속자 IP 전달", () => {
     expect(header("x-proxy-secret")).toBe("secret-value");
   });
 
-  it("[REQ-AUTH-06] x-real-ip가 없으면 x-forwarded-for의 첫 값을 쓴다", () => {
+  it("[REQ-AUTH-06] x-real-ip가 없으면 꾸밀 수 있는 x-forwarded-for를 쓰지 않고 아무것도 넘기지 않는다", () => {
     vi.stubEnv("PROXY_SECRET", "secret-value");
-    expect(forwarded({ "x-forwarded-for": "203.0.113.7, 10.0.0.1" })("x-client-ip")).toBe("203.0.113.7");
+    const header = forwarded({ "x-forwarded-for": "203.0.113.7, 10.0.0.1" });
+    expect(header("x-client-ip")).toBeNull();
+    expect(header("x-proxy-secret")).toBeNull();
   });
 
   it("[REQ-AUTH-06] 브라우저가 직접 보낸 IP와 비밀 값 머리말은 버린다", () => {

@@ -118,7 +118,7 @@ test.describe("인증", () => {
   test("[REQ-AUTH-06] 5번 틀리면 막고 이유를 보여 주며, 다른 IP에서는 로그인된다", async ({ page, playwright, baseURL }) => {
     const email = uniqueEmail("throttle");
     // 로컬에는 Vercel이 없으므로 접속자 IP를 머리말로 정한다. Next.js(proxy.ts)를 거쳐 백엔드까지 가는지 함께 확인한다
-    const from = (ip: string) => playwright.request.newContext({ baseURL, extraHTTPHeaders: { "x-forwarded-for": ip } });
+    const from = (ip: string) => playwright.request.newContext({ baseURL, extraHTTPHeaders: { "x-real-ip": ip } });
     const [first, second] = await Promise.all([from("203.0.113.10"), from("203.0.113.20")]);
     const login = (client: typeof first, password: string) => client.post("/api/auth/login", { data: { email, password } }).then((r) => r.status());
     expect((await first.post("/api/auth/signup", { data: { email, password: PASSWORD } })).status()).toBe(201);
@@ -127,7 +127,7 @@ test.describe("인증", () => {
     expect(await login(first, PASSWORD)).toBe(429);
     expect(await login(second, PASSWORD)).toBe(200);
 
-    await page.setExtraHTTPHeaders({ "x-forwarded-for": "203.0.113.10" });
+    await page.setExtraHTTPHeaders({ "x-real-ip": "203.0.113.10" });
     await page.goto("/login");
     await page.getByLabel("이메일").fill(email);
     await page.getByLabel("비밀번호").fill(PASSWORD);
