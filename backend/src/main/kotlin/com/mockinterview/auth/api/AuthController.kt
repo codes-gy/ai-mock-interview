@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonProperty
 import com.mockinterview.auth.application.AuthResult
 import com.mockinterview.auth.application.AccountService
 import com.mockinterview.auth.application.AuthService
+import com.mockinterview.auth.application.AuthThrottle
 import com.mockinterview.auth.application.CreditBalanceReader
 import com.mockinterview.auth.application.CurrentUser
 import com.mockinterview.auth.application.DemoAccountService
@@ -13,6 +14,7 @@ import com.mockinterview.auth.domain.PasswordPolicy
 import com.mockinterview.auth.domain.Role
 import com.mockinterview.auth.domain.User
 import io.swagger.v3.oas.annotations.Operation
+import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
 import jakarta.validation.Valid
 import jakarta.validation.constraints.NotBlank
@@ -66,19 +68,21 @@ class AuthController(
     private val auth: AuthService,
     private val tokens: TokenService,
     private val demo: DemoAccountService,
+    private val throttle: AuthThrottle,
+    private val clientIp: ClientIpResolver,
     private val cookies: AuthCookies,
     private val credits: CreditBalanceReader,
 ) {
     @Operation(summary = "가입 (REQ-AUTH-01). 성공하면 로그인 쿠키를 설정한다")
     @PostMapping("/signup")
     @ResponseStatus(HttpStatus.CREATED)
-    fun signup(@Valid @RequestBody request: SignupRequest, response: HttpServletResponse): MeResponse =
-        respond(auth.signup(request.email, request.password), response)
+    fun signup(@Valid @RequestBody request: SignupRequest, http: HttpServletRequest, response: HttpServletResponse): MeResponse =
+        respond(throttle.signup(clientIp.resolve(http)) { auth.signup(request.email, request.password) }, response) // 429 (REQ-AUTH-06)
 
     @Operation(summary = "로그인 (REQ-AUTH-02)")
     @PostMapping("/login")
-    fun login(@Valid @RequestBody request: LoginRequest, response: HttpServletResponse): MeResponse =
-        respond(auth.login(request.email, request.password), response)
+    fun login(@Valid @RequestBody request: LoginRequest, http: HttpServletRequest, response: HttpServletResponse): MeResponse =
+        respond(throttle.login(request.email, clientIp.resolve(http)) { auth.login(request.email, request.password) }, response) // 429 (REQ-AUTH-06)
 
     @Operation(summary = "데모 계정으로 바로 로그인 (REQ-AUTH-05). DEMO_ACCOUNT_ENABLED가 아니면 404")
     @PostMapping("/demo")

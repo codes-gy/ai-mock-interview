@@ -495,6 +495,8 @@ PDF 추출 라이브러리로 PDFBox 3.0.8을 고른 이유: 순수 자바라 �
 | `APP_FRONTEND_ORIGIN` | Heroku | 허용할 프론트 출처 (CORS, Origin 검사) |
 | `DEMO_ACCOUNT_ENABLED` | Heroku | 데모 로그인 허용 여부 |
 | `BACKEND_URL` | Vercel | Next.js rewrites 대상 (Heroku 앱 주소) |
+| `PROXY_SECRET` | Heroku, Vercel | 로그인과 가입 횟수 제한에 쓰는 접속자 IP를 믿기 위한 공유 비밀 값(REQ-AUTH-06). 양쪽이 같아야 한다 |
+| `SIGNUP_LIMIT_PER_IP` | E2E만 | 같은 IP의 1시간 가입 상한, 기본 5 |
 | `HEROKU_API_KEY` | GitHub Secrets | 배포용 |
 | `HEROKU_APP_NAME` | GitHub Variables | 배포할 Heroku 앱 이름 |
 | `FRONTEND_URL` | GitHub Variables | Vercel 운영 주소. 배포 후 스모크 테스트 대상 |
@@ -504,6 +506,8 @@ LLM 정책 값(모델, 타임아웃, 재시도, 백오프, 스키마 재요청, 
 비동기 실행 정책 값(작업 스레드 수, 오래 멈춘 작업 기준 5분, SSE heartbeat 15초)은 `app.async.*` 한 곳에 있다.
 
 면접 정책 값(꼬리 질문 2회, 제한 시간 180초, 답변 3,000자, 만료 24시간, 하루 시작 10회와 날짜 기준 시간대)은 `app.interview.*` 한 곳에 있다.
+
+로그인과 가입 횟수 제한 값은 `app.auth-throttle.*` 한 곳에 있다.
 
 저장소에는 `backend/.env.example`, `frontend/.env.example`만 둔다.
 

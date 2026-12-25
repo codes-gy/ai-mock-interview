@@ -27,6 +27,8 @@ import org.testcontainers.postgresql.PostgreSQLContainer
         "app.auth.jwt-secret=integration-test-secret-integration-test-secret",
         "app.auth.admin-emails=admin@example.com",
         "app.demo.enabled=true",
+        // 가입 횟수 제한(REQ-AUTH-06)은 AuthThrottleIntegrationTest가 따로 확인한다. 다른 테스트는 한 IP에서 여러 계정을 만든다
+        "app.auth-throttle.signups-per-ip=1000",
         // 질문 조각 사이 간격 (Issue #16). 테스트는 기다리지 않는다
         "app.realtime.chunk-interval=0ms",
         // 주기 작업(heartbeat, 오래 멈춘 작업 복구)은 테스트가 직접 호출한다 (ADR-012)
@@ -46,11 +48,14 @@ abstract class IntegrationTest {
     @Autowired protected lateinit var jobExecutor: ManualJobExecutor
     @Autowired private lateinit var postingFetchLimiter: com.mockinterview.jobposting.application.PostingFetchLimiter
 
+    @Autowired private lateinit var authThrottle: com.mockinterview.auth.application.AuthThrottle
+
     @BeforeEach
     fun resetState() {
         clock.setTo(DEFAULT_NOW)
         jobExecutor.reset()
         postingFetchLimiter.clear() // 공고 페이지 읽기 횟수는 서버 메모리에 남으므로 테스트마다 비운다
+        authThrottle.clear() // 로그인 실패와 가입 횟수도 서버 메모리에 남는다
         val tables = jdbc.queryForList(
             """
             SELECT tablename FROM pg_tables
