@@ -10,8 +10,8 @@ import com.mockinterview.jobposting.domain.JobPosting
 import com.mockinterview.jobposting.domain.JobPostingPolicy
 import com.mockinterview.jobposting.domain.PostingUrlPolicy
 import com.mockinterview.jobposting.infra.JobPostingRepository
-import com.mockinterview.llm.application.InjectionGuard
 import com.mockinterview.llm.application.AiUsageLimiter
+import com.mockinterview.llm.application.InjectionGuard
 import com.mockinterview.llm.application.LlmCallContext
 import org.springframework.data.repository.findByIdOrNull
 import org.springframework.stereotype.Service
