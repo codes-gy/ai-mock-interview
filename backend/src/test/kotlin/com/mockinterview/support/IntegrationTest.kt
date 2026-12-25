@@ -25,6 +25,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer
 @SpringBootTest(
     properties = [
         "app.auth.jwt-secret=integration-test-secret-integration-test-secret",
+        "app.auth-throttle.proxy-secret=integration-proxy-secret-integration",
         "app.auth.admin-emails=admin@example.com",
         "app.demo.enabled=true",
         // 가입 횟수 제한(REQ-AUTH-06)은 AuthThrottleIntegrationTest가 따로 확인한다. 다른 테스트는 한 IP에서 여러 계정을 만든다

@@ -1,7 +1,6 @@
 package com.mockinterview.auth.api
 
 import jakarta.servlet.http.HttpServletRequest
-import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.stereotype.Component
 import java.net.Inet4Address
@@ -20,9 +19,9 @@ import java.security.MessageDigest
 class ClientIpResolver(@Value("\${app.auth-throttle.proxy-secret:}") private val proxySecret: String) {
 
     init {
-        if (proxySecret.isBlank()) {
-            LoggerFactory.getLogger(javaClass)
-                .warn("PROXY_SECRET이 없어 접속자 IP를 구별하지 못합니다. 운영에서는 백엔드와 프론트에 같은 값을 설정해야 합니다")
+        // 없으면 모든 접속자가 Vercel 주소 하나로 묶여 가입이 막히고 남의 로그인을 막을 수 있으므로 시작하지 않는다
+        check(proxySecret.trim().length >= MIN_SECRET_LENGTH) {
+            "PROXY_SECRET은 ${MIN_SECRET_LENGTH}자 이상이어야 합니다. 백엔드와 프론트에 같은 값을 설정하세요"
         }
     }
 
@@ -33,7 +32,7 @@ class ClientIpResolver(@Value("\${app.auth-throttle.proxy-secret:}") private val
     }
 
     private fun trusts(sent: String?): Boolean =
-        proxySecret.isNotBlank() && sent != null && MessageDigest.isEqual(sent.toByteArray(), proxySecret.toByteArray())
+        sent != null && MessageDigest.isEqual(sent.toByteArray(), proxySecret.toByteArray())
 
     /** IP 글자가 아니면 null. IPv6는 한 사람이 보통 앞 64비트를 통째로 받으므로 그 범위로 묶는다 */
     private fun normalize(raw: String): String? {
@@ -50,6 +49,7 @@ class ClientIpResolver(@Value("\${app.auth-throttle.proxy-secret:}") private val
     }
 
     private companion object {
+        const val MIN_SECRET_LENGTH = 32
         val IPV4 = Regex("""\d{1,3}(\.\d{1,3}){3}""")
         val IPV6_CHARS = Regex("""[0-9A-Fa-f:.]{2,45}""")
     }

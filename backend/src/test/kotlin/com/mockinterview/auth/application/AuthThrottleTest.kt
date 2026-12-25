@@ -134,6 +134,20 @@ class AuthThrottleTest {
     }
 
     @Test
+    fun `REQ-AUTH-06 확인하던 요청이 오류로 끝나도 그사이에 걸린 차단은 풀리지 않는다`() {
+        shouldThrow<IllegalStateException> {
+            throttle.login("a@example.com", "203.0.113.1") {
+                right() // 다른 요청이 성공해 기록이 지워진다
+                clock.advance(Duration.ofSeconds(1))
+                repeat(5) { wrong() } // 새 기록으로 다시 막힌다
+                error("DB 장애")
+            }
+        }
+
+        shouldThrow<BusinessException> { right() }.code shouldBe ErrorCode.RATE_LIMITED
+    }
+
+    @Test
     fun `REQ-AUTH-06 다른 이메일로 많이 틀려서 기록이 가득 차도 막힌 계정은 계속 막는다`() {
         val small = AuthThrottle(AuthThrottle.Limits(maxKeys = 100), clock)
         fun wrong(email: String) = runCatching { small.login(email, "203.0.113.1") { throw BusinessException(ErrorCode.UNAUTHENTICATED) } }

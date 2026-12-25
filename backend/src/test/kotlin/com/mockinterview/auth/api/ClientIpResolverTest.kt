@@ -1,6 +1,9 @@
 package com.mockinterview.auth.api
 
+import io.kotest.assertions.throwables.shouldNotThrowAny
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldContain
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
@@ -28,8 +31,16 @@ class ClientIpResolverTest {
     }
 
     @Test
-    fun `REQ-AUTH-06 서버에 비밀 값을 설정하지 않았으면 빈 비밀 값을 보내도 믿지 않는다`() {
-        ClientIpResolver("").resolve(request("X-Proxy-Secret" to "", "X-Client-IP" to "203.0.113.7")) shouldBe "10.1.2.3"
+    fun `REQ-AUTH-06 비밀 값이 없거나 32자보다 짧으면 시작할 때 실패한다`() {
+        listOf("", " ".repeat(32), "a".repeat(31)).forEach { short ->
+            shouldThrow<IllegalStateException> { ClientIpResolver(short) }.message shouldContain "PROXY_SECRET"
+        }
+        shouldNotThrowAny { ClientIpResolver("a".repeat(32)) }
+    }
+
+    @Test
+    fun `REQ-AUTH-06 빈 비밀 값을 보내면 믿지 않는다`() {
+        resolver.resolve(request("X-Proxy-Secret" to "", "X-Client-IP" to "203.0.113.7")) shouldBe "10.1.2.3"
     }
 
     @Test

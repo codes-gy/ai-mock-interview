@@ -42,7 +42,7 @@ heroku apps:info -a <앱 이름>                  # Web URL 확인 (이름 뒤�
 | 이름 | 값 | 필수 |
 |------|-----|------|
 | `JWT_SECRET` | 32자 이상 무작위 값. 예: `openssl rand -base64 48`로 만들어 바로 넣는다 | 필수 (없으면 앱이 시작되지 않음) |
-| `PROXY_SECRET` | 32자 이상 무작위 값. Vercel에도 같은 값을 넣는다(2.3). 빠지면 접속자를 구별하지 못해 가입이 1시간에 5명에서 막힌다 | 필수 |
+| `PROXY_SECRET` | 32자 이상 무작위 값. Vercel에도 같은 값을 넣는다(2.3). 백엔드에 없거나 짧으면 앱이 시작되지 않는다. Vercel에만 빠지면 접속자를 구별하지 못해 가입이 1시간에 5명에서 막힌다 | 필수 |
 | `APP_FRONTEND_ORIGIN` | Vercel 운영 주소. 예: `https://<프로젝트>.vercel.app` (끝의 `/` 없이) | 필수 |
 | `LLM_PROVIDER` | `fake` 또는 `real` | 필수 |
 | `ANTHROPIC_API_KEY` | Claude API 키 | `real`일 때만 (없으면 시작 실패) |
@@ -116,7 +116,7 @@ SMOKE_WAIT_SECONDS=180 scripts/smoke.sh <프론트> <백엔드>   # 앱이 막 �
 | H10 App crashed, 로그에 `JWT_SECRET` | Config Var 누락 | 2.2 표의 필수 값 확인 |
 | 로그에 `DATABASE_URL 형식이 올바르지 않습니다` 또는 연결 실패 | `DATABASE_URL`을 손으로 고쳤거나 `SPRING_DATASOURCE_URL`이 함께 있음 | `SPRING_DATASOURCE_URL`을 지우고 `DATABASE_URL`은 애드온이 준 값을 쓴다(SSL은 변환 코드가 `sslmode=require`로 붙인다) |
 | 로그인, 등록 같은 POST가 403 FORBIDDEN | Origin 검사: 브라우저 출처가 `APP_FRONTEND_ORIGIN`과 다름 | 운영 주소와 정확히 같게(스킴 포함, 끝의 `/` 없이). Vercel 미리보기 주소는 출처가 달라 POST가 막힌다(쉼표로 여러 개 허용 가능) |
-| 여러 사람이 가입하면 곧 429, 로그에 `PROXY_SECRET이 없어` | Heroku와 Vercel의 `PROXY_SECRET`이 없거나 서로 다름 | 같은 값으로 맞추고 Vercel을 재배포한다. 한쪽만 바꾸면 안 된다 |
+| 여러 사람이 가입하면 곧 429 | Vercel의 `PROXY_SECRET`이 없거나 Heroku와 다름 | 같은 값으로 맞추고 Vercel을 재배포한다. 한쪽만 바꾸면 안 된다 |
 | 프론트에서 `/api/**`가 502, 404 | Vercel `BACKEND_URL`이 없거나 틀림 | 값 확인 후 Vercel 재배포 |
 | SSE가 오지 않음(스모크 5번 실패) | 프록시가 스트림을 버퍼링하거나 끊음 | ADR-003의 대안(브라우저가 Heroku `/stream`에 직접 연결)을 검토. 화면은 조회 API 주기 호출로 동작은 계속된다 |
 | 레지스트리 푸시가 `unsupported media type` | OCI 인덱스 형식 이미지 | 워크플로는 `--provenance=false --sbom=false`로 빌드한다. 직접 푸시할 때도 같게 |

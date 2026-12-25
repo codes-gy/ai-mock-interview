@@ -113,7 +113,8 @@ class AuthThrottle(private val limits: Limits, private val clock: Clock) {
 
     private fun Attempts.undo(time: Instant) {
         at.remove(time)
-        blockedUntil = null
+        // 그사이 다른 요청들이 한도를 채웠으면 그 차단은 남긴다
+        if (at.size < limits.loginFailures) blockedUntil = null
     }
 
     private fun minutesLeft(now: Instant, until: Instant): Long = Duration.between(now, until).plusSeconds(59).toMinutes().coerceAtLeast(1)

@@ -150,7 +150,7 @@ cd e2e && npm ci && npx playwright install chromium
 | `ADMIN_EMAILS` | 빈 값 | 운영자 이메일, 쉼표 구분 |
 | `APP_FRONTEND_ORIGIN` | `http://localhost:3000` | 허용할 프론트 출처 (Origin 검사) |
 | `BACKEND_URL` (프론트) | `http://localhost:8080` | Next.js가 `/api/**`를 전달할 백엔드 주소 |
-| `PROXY_SECRET` (백엔드, 프론트) | 없음 | 접속자 IP를 믿을 수 있는 요청인지 확인하는 값. 운영에서는 양쪽에 같은 값을 넣는다 |
+| `PROXY_SECRET` (백엔드, 프론트) | local 프로필만 백엔드 기본값, 그 밖에는 필수 | 접속자 IP를 믿을 수 있는 요청인지 확인하는 값. 운영에서는 양쪽에 같은 값을 넣는다 |
 | `LLM_FAKE_CONTROL_ENABLED`, `PAYMENT_FAKE_CONTROL_ENABLED` | `false` | E2E 전용 시나리오 전환 API. 운영에서는 켜지 않는다 |
 
 ### 2.4 DB 준비와 마이그레이션
