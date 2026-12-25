@@ -1,6 +1,8 @@
 package com.mockinterview.llm
 
 import com.mockinterview.auth.application.CurrentUser
+import com.mockinterview.common.error.BusinessException
+import com.mockinterview.common.error.ErrorCode
 import com.mockinterview.interview.InterviewSupport.answerCurrent
 import com.mockinterview.interview.InterviewSupport.json
 import com.mockinterview.interview.InterviewSupport.startInterview
@@ -15,6 +17,7 @@ import com.mockinterview.support.AuthSupport.Session
 import com.mockinterview.support.AuthSupport.demoSession
 import com.mockinterview.support.AuthSupport.signupSession
 import com.mockinterview.support.IntegrationTest
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import org.junit.jupiter.api.AfterEach
@@ -154,15 +157,15 @@ class AiUsageLimitIntegrationTest : IntegrationTest() {
 
     @Test
     fun `REQ-LLM-08 경계 한국 시간 자정이 지나면 다시 센다`() {
-        val session = mockMvc.signupSession("user@example.com")
+        mockMvc.signupSession("user@example.com")
         clock.setTo(Instant.parse("2026-12-05T14:59:59Z")) // 한국 시간 23시 59분 59초
         useAnalyses("user@example.com", 20)
         val user = CurrentUser(userId("user@example.com"), "user@example.com", isAdmin = false, isDemo = false)
-        runCatching { limiter.consumeAnalysis(user) }.isFailure shouldBe true
+        shouldThrow<BusinessException> { limiter.consumeAnalysis(user) }.code shouldBe ErrorCode.RATE_LIMITED
 
         clock.setTo(Instant.parse("2026-12-05T15:00:00Z")) // 한국 시간 다음 날 0시
         limiter.consumeAnalysis(user)
-        session.access.isNotEmpty() shouldBe true
+        jdbc.queryForList("SELECT used FROM daily_analysis_usage ORDER BY used", Int::class.java) shouldBe listOf(1, 20)
     }
 
     @Test
@@ -178,13 +181,14 @@ class AiUsageLimitIntegrationTest : IntegrationTest() {
         mockMvc.signupSession("user@example.com")
         val user = CurrentUser(userId("user@example.com"), "user@example.com", isAdmin = false, isDemo = false)
         val pool = Executors.newFixedThreadPool(8)
-        val passed = try {
-            pool.invokeAll((1..40).map { Callable { runCatching { limiter.consumeAnalysis(user) }.isSuccess } }).count { it.get() }
+        val errors = try {
+            pool.invokeAll((1..40).map { Callable { runCatching { limiter.consumeAnalysis(user) }.exceptionOrNull() } }).map { it.get() }
         } finally {
             pool.shutdown()
         }
 
-        passed shouldBe 20
+        errors.count { it == null } shouldBe 20
+        errors.filterNotNull().forEach { (it as? BusinessException)?.code shouldBe ErrorCode.RATE_LIMITED }
     }
 
     // 서비스 전체 하루 비용
