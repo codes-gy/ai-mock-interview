@@ -76,7 +76,6 @@ class PostingPageFetcher(
         var current = url
         var redirects = 0
         while (true) {
-            checkAllowed(current)
             val response = send(current, deadline)
             val status = response.status
             if (status in 300..399 && status != 304) {
@@ -96,9 +95,7 @@ class PostingPageFetcher(
 
     /** 요청을 보내도 되는 주소인지 검사한다. 내부 주소면 [PostingFetchFailure.BLOCKED_HOST] */
     fun checkAllowed(url: URI) {
-        if (url.scheme?.lowercase() !in setOf("http", "https") || url.host.isNullOrBlank()) {
-            throw PostingFetchException(PostingFetchFailure.BLOCKED_HOST)
-        }
+        if (!isWeb(url)) throw PostingFetchException(PostingFetchFailure.BLOCKED_HOST)
         if (settings.allowPrivateHosts) return
         val addresses = try {
             resolve(url.host.removeSurrounding("[", "]"))
@@ -124,6 +121,7 @@ class PostingPageFetcher(
     private fun send(url: URI, deadline: Long): Fetched {
         val remaining = deadline - System.nanoTime()
         if (remaining <= 0) throw PostingFetchException(PostingFetchFailure.TIMEOUT)
+        if (!isWeb(url)) throw PostingFetchException(PostingFetchFailure.BLOCKED_HOST) // 넘겨준 주소가 http, https가 아님
         val request = try {
             Request.Builder().url(url.toString())
                 .header("User-Agent", USER_AGENT)
@@ -133,7 +131,7 @@ class PostingPageFetcher(
         } catch (e: IllegalArgumentException) {
             throw PostingFetchException(PostingFetchFailure.UNREACHABLE).apply { initCause(e) }
         }
-        // OkHttp는 IP로 적은 호스트에는 [Dns]를 부르지 않는다. 연결에 실제로 쓰는 호스트(request.url)를 여기서 검사한다
+        // OkHttp는 IP로 적은 호스트에는 [Dns]를 부르지 않으므로 연결할 호스트(request.url)를 먼저 검사한다. 이름은 연결할 때 checkedDns가 다시 검사한다
         checkAllowed(request.url.toUri())
         val call = client.newCall(request).apply { timeout().timeout(remaining, TimeUnit.NANOSECONDS) }
         return try {
@@ -158,6 +156,8 @@ class PostingPageFetcher(
         val bytes = body.byteStream().readNBytes(settings.maxBytes + 1)
         return if (bytes.size > settings.maxBytes) Body.TooLarge else Body.Bytes(bytes)
     }
+
+    private fun isWeb(url: URI) = url.scheme?.lowercase() in setOf("http", "https") && !url.host.isNullOrBlank()
 
     private fun next(current: URI, location: String): URI =
         try {

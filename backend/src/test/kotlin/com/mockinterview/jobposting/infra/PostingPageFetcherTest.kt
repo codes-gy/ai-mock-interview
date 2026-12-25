@@ -166,6 +166,14 @@ class PostingPageFetcherTest {
 
         shouldThrow<PostingFetchException> { guarded.fetch(URI("http://rebind.example:${server.address.port}/job")) }.failure shouldBe PostingFetchFailure.BLOCKED_HOST
         hits.get() shouldBe 0
+        lookups.get() shouldBe 2 // 첫 검사는 통과했고, 연결할 때의 이름 풀이에서 막혔다
+    }
+
+    @Test
+    fun `REQ-JD-01 보안 http가 아닌 주소로 넘겨주면 따라가지 않는다`() {
+        route("/to-file", status = 302, headers = mapOf("Location" to "file:///etc/passwd"), body = ByteArray(0))
+
+        shouldThrow<PostingFetchException> { fetcher().fetch(URI("$base/to-file")) }.failure shouldBe PostingFetchFailure.BLOCKED_HOST
     }
 
     @Test
