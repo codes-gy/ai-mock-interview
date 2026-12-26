@@ -10,6 +10,7 @@ import com.mockinterview.jobposting.domain.JobPosting
 import com.mockinterview.jobposting.domain.JobPostingPolicy
 import com.mockinterview.jobposting.domain.PostingUrlPolicy
 import com.mockinterview.jobposting.infra.JobPostingRepository
+import com.mockinterview.llm.application.AiUsageLimiter
 import com.mockinterview.llm.application.InjectionGuard
 import com.mockinterview.llm.application.LlmCallContext
 import org.springframework.data.repository.findByIdOrNull
@@ -104,6 +105,7 @@ class JobPostingService(
     private val usages: List<JobPostingUsage>,
     private val pageReader: PostingPageReader,
     private val fetchLimiter: PostingFetchLimiter,
+    private val aiUsage: AiUsageLimiter,
     private val transactions: TransactionTemplate,
     private val clock: Clock,
 ) {
@@ -121,9 +123,13 @@ class JobPostingService(
 
         val url = PostingUrlPolicy.normalize(command.url!!)
         // 붙여 넣은 본문은 페이지를 읽지 않으므로 요청 제한에 세지 않는다
-        val text = command.rawText?.let(JobPostingPolicy::normalize) ?: fetchLimiter.acquire(user.id).use { readPage(url) }
+        val text = command.rawText?.let(JobPostingPolicy::normalize) ?: run {
+            aiUsage.requireAnalysis(user) // 상한에 닿았으면 외부 페이지를 읽지 않고 429
+            fetchLimiter.acquire(user.id).use { readPage(url) }
+        }
 
         return transactions.execute {
+            aiUsage.consumeAnalysis(user) // 429 (REQ-LLM-08)
             val posting = postings.save(
                 JobPosting(
                     userId = user.id,
@@ -159,6 +165,7 @@ class JobPostingService(
         if (!posting.restartAnalysis(clock.instant())) {
             throw BusinessException(ErrorCode.INVALID_STATE, "분석에 실패한 공고만 다시 분석할 수 있습니다")
         }
+        aiUsage.consumeAnalysis(user)
         submitAnalysis(user, posting)
         return accepted(posting)
     }

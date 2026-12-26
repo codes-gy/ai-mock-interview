@@ -72,6 +72,17 @@ class JobPostingUrlIntegrationTest : IntegrationTest() {
     }
 
     @Test
+    fun `REQ-LLM-08 하루 분석 횟수를 다 썼으면 페이지를 읽지 않고 바로 429다`() {
+        val user = mockMvc.signupSession("user@example.com")
+        page("/jobs/1", "<html><body><main><p>$description</p></main></body></html>")
+        repeat(20) { mockMvc.registerPosting(user).status shouldBe 202 }
+
+        mockMvc.registerPosting(user, rawText = null, url = url("/jobs/1")).status shouldBe 429
+
+        hits.get() shouldBe 0
+    }
+
+    @Test
     fun `REQ-JD-01 구조화된 정보가 없는 일반 페이지도 화면 글자를 읽어 저장한다`() {
         val user = mockMvc.signupSession("user@example.com")
         page("/plain", "<html><head><title>백엔드 개발자 채용</title></head><body><header>로그인</header><main><p>$description</p></main></body></html>")

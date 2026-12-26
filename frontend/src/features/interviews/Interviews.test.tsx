@@ -188,6 +188,16 @@ describe("면접 시작", () => {
     expect(await screen.findByRole("button", { name: "면접 시작" })).toBeEnabled();
   });
 
+  it("[REQ-LLM-08] 서비스 전체 AI 사용량 상한이면(429) 서버가 알려 준 이유를 보여 준다", async () => {
+    const detail = "오늘 서비스에서 쓸 수 있는 AI 사용량을 모두 썼습니다. 한국 시간 자정 이후에 다시 이용해 주세요";
+    server.use(http.post("*/api/interviews", () => problem(429, "RATE_LIMITED", detail)));
+    await renderForm();
+
+    await userEvent.setup().click(screen.getByRole("button", { name: "면접 시작" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(detail);
+  });
+
   it("[REQ-LLM-06] 하루 시작 상한을 넘으면(429) 그 이유를 알려 준다", async () => {
     server.use(http.post("*/api/interviews", () => problem(429, "RATE_LIMITED")));
     await renderForm();

@@ -7,6 +7,13 @@ describe("toUserMessage", () => {
     expect(toUserMessage({ code: "SHARE_EXPIRED", status: 410 })).toBe(ERROR_MESSAGES.SHARE_EXPIRED);
   });
 
+  it("[REQ-LLM-08] 요청 한도(429)는 서버가 알려 준 이유를 보여 주고, 이유가 없으면 기본 메시지를 쓴다", () => {
+    const detail = "AI 분석은 하루 20회까지 할 수 있습니다. 한국 시간 자정에 초기화됩니다";
+    expect(toUserMessage({ code: "RATE_LIMITED", status: 429, detail })).toBe(detail);
+    expect(toUserMessage({ code: "RATE_LIMITED", status: 429, detail: "" })).toBe(ERROR_MESSAGES.RATE_LIMITED);
+    expect(toUserMessage({ code: "RATE_LIMITED", status: 429 })).toBe(ERROR_MESSAGES.RATE_LIMITED);
+  });
+
   it("[TECH] 알 수 없는 코드나 형식은 일반 오류 메시지로 처리한다", () => {
     expect(toUserMessage({ code: "SOMETHING_NEW" })).toBe(ERROR_MESSAGES.INTERNAL_ERROR);
     expect(toUserMessage("문자열 오류")).toBe(ERROR_MESSAGES.INTERNAL_ERROR);

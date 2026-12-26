@@ -35,6 +35,8 @@ export interface ProblemDetail {
 
 /** 알 수 없는 오류 값에서 사용자에게 보여 줄 메시지를 고른다. */
 export function toUserMessage(error: unknown): string {
+  // 요청 한도는 종류가 여러 가지(하루 분석 횟수, 서비스 전체 사용량, 공고 읽기)라 서버가 알려 준 이유를 그대로 보여 준다
+  if (isProblemDetail(error) && error.code === "RATE_LIMITED" && error.detail) return error.detail;
   if (isProblemDetail(error) && error.code && error.code in ERROR_MESSAGES) {
     return ERROR_MESSAGES[error.code as ErrorCode];
   }

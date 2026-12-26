@@ -94,7 +94,10 @@ function FormContent() {
           .then((list) => list.find((i) => i.status === "IN_PROGRESS")?.id)
           .catch(() => undefined);
         setFailure({ kind: "inProgress", interviewId: running });
-      } else if (code === "RATE_LIMITED") setFailure({ kind: "other", message: START_MESSAGES.rateLimited });
+      } else if (code === "RATE_LIMITED") {
+        // 하루 시작 횟수와 서비스 전체 AI 사용량이 같은 코드를 쓴다. 서버가 알려 준 이유를 먼저 보여 준다
+        setFailure({ kind: "other", message: (e as { detail?: string }).detail || START_MESSAGES.rateLimited });
+      }
       else setFailure({ kind: "other", message: toUserMessage(e) });
       setPending(false);
     }
