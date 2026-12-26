@@ -92,6 +92,14 @@ app:
     refresh-reuse-grace: 10s                # 교체된 리프레시 토큰을 여러 탭의 동시 갱신으로 받아 주는 시간
     cookie-secure: ${APP_AUTH_COOKIE_SECURE:true}
     admin-emails: ${ADMIN_EMAILS:}
+  # 로그인과 가입 횟수 제한 (기획서 7장, REQ-AUTH-06). 서버 메모리에 기록, 웹 서버 한 대 기준
+  auth-throttle:
+    login-failures: 5                       # 같은 이메일과 IP로 이만큼 실패하면 막는다
+    login-window: 15m
+    login-block: 15m
+    signups-per-ip: ${SIGNUP_LIMIT_PER_IP:5}   # 같은 IP에서 signup-window 안에 만들 수 있는 계정 수 (E2E와 부하 테스트만 늘린다)
+    signup-window: 1h
+    proxy-secret: ${PROXY_SECRET:}          # 프론트(Vercel)와 같은 값. 접속자 IP를 믿을 수 있는 요청인지 확인한다
   # 공용 데모 계정 (REQ-AUTH-05)
   demo:
     enabled: ${DEMO_ACCOUNT_ENABLED:false}

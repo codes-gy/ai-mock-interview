@@ -115,6 +115,27 @@ test.describe("인증", () => {
     await expect(page.getByLabel("내 정보")).toContainText(email);
   });
 
+  test("[REQ-AUTH-06] 5번 틀리면 막고 이유를 보여 주며, 다른 IP에서는 로그인된다", async ({ page, playwright, baseURL }) => {
+    const email = uniqueEmail("throttle");
+    // 로컬에는 Vercel이 없으므로 접속자 IP를 머리말로 정한다. Next.js(proxy.ts)를 거쳐 백엔드까지 가는지 함께 확인한다
+    const from = (ip: string) => playwright.request.newContext({ baseURL, extraHTTPHeaders: { "x-real-ip": ip } });
+    const [first, second] = await Promise.all([from("203.0.113.10"), from("203.0.113.20")]);
+    const login = (client: typeof first, password: string) => client.post("/api/auth/login", { data: { email, password } }).then((r) => r.status());
+    expect((await first.post("/api/auth/signup", { data: { email, password: PASSWORD } })).status()).toBe(201);
+
+    for (let i = 0; i < 5; i++) expect(await login(first, "wrong-password")).toBe(401);
+    expect(await login(first, PASSWORD)).toBe(429);
+    expect(await login(second, PASSWORD)).toBe(200);
+
+    await page.setExtraHTTPHeaders({ "x-real-ip": "203.0.113.10" });
+    await page.goto("/login");
+    await page.getByLabel("이메일").fill(email);
+    await page.getByLabel("비밀번호").fill(PASSWORD);
+    await page.getByRole("button", { name: "로그인", exact: true }).click();
+    await expect(page.getByText(/로그인 시도가 너무 많습니다. \d+분 뒤에/)).toBeVisible();
+    await Promise.all([first.dispose(), second.dispose()]);
+  });
+
   test("[REQ-AUTH-05] 데모 계정 버튼 한 번으로 로그인하고 데모 계정임을 표시한다", async ({ page }) => {
     await page.goto("/login");
     await page.getByRole("button", { name: "데모 계정으로 바로 시작" }).click();

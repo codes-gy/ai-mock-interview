@@ -106,6 +106,17 @@ describe("로그인 화면", () => {
     await vi.waitFor(() => expect(router.replace).toHaveBeenCalledWith("/dashboard"));
   });
 
+  it("[REQ-AUTH-06] 시도가 너무 많으면(429) 언제 다시 할 수 있는지 알려 준다", async () => {
+    const detail = "로그인 시도가 너무 많습니다. 15분 뒤에 다시 시도해 주세요";
+    server.use(http.post("*/api/auth/login", () => problem(429, "RATE_LIMITED", detail)));
+    render(<AuthForm mode="login" />);
+
+    const user = await fill("user@example.com", "wrong-password");
+    await user.click(screen.getByRole("button", { name: "로그인" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(detail);
+  });
+
   it("[REQ-AUTH-02] 틀린 비밀번호(401)면 계정 존재 여부를 드러내지 않는 메시지를 보여 준다", async () => {
     server.use(http.post("*/api/auth/login", () => problem(401, "UNAUTHENTICATED")));
     render(<AuthForm mode="login" />);
