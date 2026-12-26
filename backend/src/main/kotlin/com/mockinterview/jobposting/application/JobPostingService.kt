@@ -123,7 +123,10 @@ class JobPostingService(
 
         val url = PostingUrlPolicy.normalize(command.url!!)
         // 붙여 넣은 본문은 페이지를 읽지 않으므로 요청 제한에 세지 않는다
-        val text = command.rawText?.let(JobPostingPolicy::normalize) ?: fetchLimiter.acquire(user.id).use { readPage(url) }
+        val text = command.rawText?.let(JobPostingPolicy::normalize) ?: run {
+            aiUsage.requireAnalysis(user) // 상한에 닿았으면 외부 페이지를 읽지 않고 429
+            fetchLimiter.acquire(user.id).use { readPage(url) }
+        }
 
         return transactions.execute {
             aiUsage.consumeAnalysis(user) // 429 (REQ-LLM-08)

@@ -64,6 +64,17 @@ class AiUsageLimiter(
         if (spent >= limits.dailyCostLimitUsd) throw BusinessException(ErrorCode.RATE_LIMITED, BUDGET_MESSAGE)
     }
 
+    /** 분석을 더 할 수 있는지 세지 않고 확인한다. 외부 페이지 읽기처럼 오래 걸리는 준비를 하기 전에 부르고, 실제로 쓸 때 [consumeAnalysis]가 다시 확인한다 */
+    @Transactional(readOnly = true)
+    fun requireAnalysis(user: CurrentUser) {
+        if (user.isDemo) return
+        requireBudget(user)
+        val used = jdbc.queryForList(
+            "SELECT used FROM daily_analysis_usage WHERE user_id = ? AND usage_date = ?", Int::class.java, user.id, today(),
+        ).firstOrNull() ?: 0
+        if (used >= limits.dailyAnalysisLimit) throw analysisLimitReached()
+    }
+
     /**
      * 분석 한 번을 쓴다. 비용이나 횟수 상한에 닿았으면 429이고 세지 않는다.
      * 부르는 쪽 트랜잭션에 참여하므로 저장이 실패해 롤백되면 횟수도 되돌아간다.
@@ -81,10 +92,11 @@ class AiUsageLimiter(
             """.trimIndent(),
             user.id, today(), limits.dailyAnalysisLimit,
         )
-        if (updated == 0) {
-            throw BusinessException(ErrorCode.RATE_LIMITED, "AI 분석은 하루 ${limits.dailyAnalysisLimit}회까지 할 수 있습니다. 한국 시간 자정에 초기화됩니다")
-        }
+        if (updated == 0) throw analysisLimitReached()
     }
+
+    private fun analysisLimitReached() =
+        BusinessException(ErrorCode.RATE_LIMITED, "AI 분석은 하루 ${limits.dailyAnalysisLimit}회까지 할 수 있습니다. 한국 시간 자정에 초기화됩니다")
 
     private fun today(): LocalDate = clock.instant().atZone(limits.zone).toLocalDate()
 
