@@ -12,6 +12,9 @@ export function proxy(request: NextRequest) {
   headers.delete("x-proxy-secret");
 
   const secret = process.env.PROXY_SECRET;
+  if (!secret && process.env.VERCEL_ENV === "production") {
+    console.error("PROXY_SECRET이 없어 접속자 IP를 백엔드에 알리지 못합니다. 백엔드와 같은 값을 넣고 다시 배포하세요");
+  }
   const ip = headers.get("x-real-ip");
   if (secret && ip) {
     headers.set("x-client-ip", ip);

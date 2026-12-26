@@ -13,4 +13,7 @@ RUN useradd --system --uid 1001 app
 COPY --from=build /workspace/build/libs/app.jar app.jar
 USER app
 # Heroku는 PORT 환경변수로 포트를 지정한다 (application.yml: server.port=${PORT:8080})
-CMD ["sh", "-c", "java -XX:MaxRAMPercentage=75 -jar app.jar"]
+# 512MB dyno에 맞춘 메모리. 힙 비율(MaxRAMPercentage)만 정하면 힙 밖 메모리까지 더해 한도를 넘는다(R14).
+# 더 큰 dyno에서는 Heroku Config Vars의 JAVA_TOOL_OPTIONS로 바꾼다
+ENV JAVA_TOOL_OPTIONS="-Xmx256m -Xss512k -XX:+UseSerialGC -XX:MaxMetaspaceSize=192m -XX:ReservedCodeCacheSize=64m"
+CMD ["sh", "-c", "exec java -jar app.jar"]

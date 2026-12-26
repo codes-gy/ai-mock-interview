@@ -82,7 +82,7 @@ export function AdminCredits() {
             required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className="rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2.5 text-sm focus:border-primary focus:bg-white focus:outline-none dark:border-zinc-700 dark:bg-zinc-900"
+            className="rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2.5 text-sm focus:border-primary focus:bg-white dark:focus:bg-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900"
           />
         </div>
         <button type="submit" className={buttonClass("secondary", "sm")}>
@@ -170,7 +170,7 @@ function AdjustForm({ email, user, onDone }: { email: string; user: FoundUser; o
               id={ids.action}
               value={action}
               onChange={(e) => setAction(e.target.value as Action)}
-              className="rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2.5 text-sm focus:border-primary focus:bg-white focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 bg-white"
+              className="rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2.5 text-sm focus:border-primary focus:bg-white dark:focus:bg-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 bg-white"
             >
               <option value="GRANT">부여</option>
               <option value="REVOKE">회수</option>
@@ -187,7 +187,7 @@ function AdjustForm({ email, user, onDone }: { email: string; user: FoundUser; o
               max={ADMIN_CREDIT_MAX}
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
-              className="rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2.5 text-sm focus:border-primary focus:bg-white focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 w-28 bg-white"
+              className="rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2.5 text-sm focus:border-primary focus:bg-white dark:focus:bg-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 w-28 bg-white"
             />
           </div>
         </div>
@@ -200,7 +200,7 @@ function AdjustForm({ email, user, onDone }: { email: string; user: FoundUser; o
           maxLength={ADMIN_REASON_MAX}
           value={reason}
           onChange={(e) => setReason(e.target.value)}
-          className="rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2.5 text-sm focus:border-primary focus:bg-white focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 bg-white"
+          className="rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2.5 text-sm focus:border-primary focus:bg-white dark:focus:bg-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 bg-white"
         />
         <p className="text-xs text-muted">사유는 사용자의 이용권 내역에도 보입니다. 연락처 같은 개인정보는 가려서 저장합니다.</p>
         {error && (

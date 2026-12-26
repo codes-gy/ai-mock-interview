@@ -33,6 +33,19 @@ describe("접속자 IP 전달", () => {
     expect(header("x-proxy-secret")).toBeNull();
   });
 
+  it("[REQ-AUTH-06] 운영에 비밀 값이 없으면 오류 로그를 남기고, 로컬에서는 남기지 않는다", () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    vi.stubEnv("PROXY_SECRET", "");
+    vi.stubEnv("VERCEL_ENV", "");
+    forwarded({ "x-real-ip": "203.0.113.7" });
+    expect(log).not.toHaveBeenCalled();
+
+    vi.stubEnv("VERCEL_ENV", "production");
+    forwarded({ "x-real-ip": "203.0.113.7" });
+    expect(log).toHaveBeenCalledWith(expect.stringContaining("PROXY_SECRET"));
+    log.mockRestore();
+  });
+
   it("[TECH] 로그인과 가입 요청에만 끼어든다", () => {
     expect(config.matcher).toEqual(["/api/auth/login", "/api/auth/signup"]);
   });

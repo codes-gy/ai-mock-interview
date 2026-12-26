@@ -393,7 +393,7 @@ function QuestionCard({
               aria-invalid={length > ANSWER_MAX_LENGTH ? true : undefined}
               aria-describedby={ids.count}
               placeholder="상황, 맡은 일, 한 일, 결과 순서로 써 보세요."
-              className="rounded-xl border border-zinc-200 bg-zinc-50 p-4 leading-relaxed focus:border-primary focus:bg-white focus:outline-none dark:border-zinc-700 dark:bg-zinc-900"
+              className="rounded-xl border border-zinc-200 bg-zinc-50 p-4 leading-relaxed focus:border-primary focus:bg-white dark:focus:bg-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900"
             />
             <p id={ids.count} className={`text-right text-sm tabular-nums ${length > ANSWER_MAX_LENGTH ? "text-danger" : "text-muted"}`}>
               {length.toLocaleString("ko-KR")} / {ANSWER_MAX_LENGTH.toLocaleString("ko-KR")}자

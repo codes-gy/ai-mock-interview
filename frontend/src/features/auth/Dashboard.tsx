@@ -56,7 +56,7 @@ export function Dashboard() {
                 className="pointer-events-none absolute -bottom-28 right-40 size-56 rounded-full bg-white/5"
               />
               <div className="relative flex flex-col gap-1.5">
-                <h1 className="text-sm font-semibold text-white/80">
+                <h1 className="text-sm font-semibold">
                   대시보드
                 </h1>
                 <p>
@@ -68,13 +68,13 @@ export function Dashboard() {
                   )}
                 </p>
                 {me.isDemo && (
-                  <p className="text-sm text-white/80">
+                  <p className="text-sm">
                     데모 계정입니다. AI 응답은 미리 정해 둔 가짜 응답을
                     사용합니다.
                   </p>
                 )}
                 {!me.isDemo && (
-                  <p className="text-sm text-white/80">
+                  <p className="text-sm">
                     공고와 이력서로 맞춤 질문을 만들고, 꼬리 질문까지 이어지는
                     면접을 연습하세요.
                   </p>
@@ -82,7 +82,7 @@ export function Dashboard() {
               </div>
               <Link
                 href="/interviews/new"
-                className="relative flex w-fit shrink-0 items-center gap-1 rounded-xl bg-white px-5 py-3 font-bold text-primary-700 hover:bg-primary-soft"
+                className="relative flex w-fit shrink-0 items-center gap-1 rounded-xl bg-white px-5 py-3 font-bold text-primary-800 hover:bg-primary-50"
               >
                 바로 면접 보기
                 <ChevronRight aria-hidden="true" className="size-4" />

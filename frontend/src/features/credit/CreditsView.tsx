@@ -123,7 +123,7 @@ function CreditLedgerPanel() {
       <div className="flex min-w-0 flex-col gap-6 lg:sticky lg:top-20">
         <section aria-label="이용권 잔액" className="flex items-center justify-between gap-4 rounded-3xl bg-primary p-6 text-white sm:p-8">
           <div className="flex flex-col gap-1">
-            <p className="text-sm font-medium text-white/80">남은 이용권</p>
+            <p className="text-sm font-medium">남은 이용권</p>
             <p className="text-4xl font-extrabold tabular-nums">{balance}개</p>
           </div>
           <span aria-hidden="true" className="grid size-14 place-items-center rounded-2xl bg-white/15">
@@ -230,7 +230,7 @@ function PurchasePanel({ onCharged }: { onCharged: () => Promise<void> }) {
         {PURCHASE_BUNDLES.map((size) => (
           <label
             key={size}
-            className="relative flex cursor-pointer flex-col items-center gap-1 rounded-xl border-2 border-zinc-200 px-3 py-4 font-bold has-[:checked]:border-primary has-[:checked]:bg-primary-soft has-[:checked]:text-primary has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary dark:border-zinc-700 dark:has-[:checked]:bg-primary-950"
+            className="relative flex cursor-pointer flex-col items-center gap-1 rounded-xl border-2 border-zinc-200 px-3 py-4 font-bold has-[:checked]:border-primary has-[:checked]:bg-primary-soft has-[:checked]:text-primary has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary dark:border-zinc-700 dark:has-[:checked]:bg-primary-950 dark:has-[:checked]:text-primary-300"
           >
             <input
               type="radio"

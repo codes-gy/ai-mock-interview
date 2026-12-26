@@ -102,15 +102,15 @@ export function NotificationCenter() {
       <div ref={root} className="relative">
         <button
           type="button"
-          aria-label={unread > 0 ? `알림, 안 읽은 알림 ${unread}개` : "알림"}
           aria-expanded={open}
           aria-controls={panelId}
           onClick={() => setOpen((v) => !v)}
           className="relative grid size-8 place-items-center rounded-full sm:size-9 text-muted hover:bg-zinc-100 hover:text-zinc-900 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
         >
           <Bell aria-hidden="true" className="size-5" />
+          <span className="sr-only">{unread > 0 ? `알림, 안 읽은 알림 ${unread}개` : "알림"}</span>
           {unread > 0 && (
-            <span className="absolute -top-0.5 -right-0.5 grid h-4.5 min-w-4.5 place-items-center rounded-full bg-danger-solid px-1 text-[0.65rem] leading-none font-bold text-white tabular-nums">
+            <span aria-hidden="true" className="absolute -top-0.5 -right-0.5 grid h-4.5 min-w-4.5 place-items-center rounded-full bg-danger-solid px-1 text-[0.65rem] leading-none font-bold text-white tabular-nums">
               {unread > 99 ? "99+" : unread}
             </span>
           )}
