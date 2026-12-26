@@ -120,6 +120,7 @@ SMOKE_WAIT_SECONDS=180 scripts/smoke.sh <프론트> <백엔드>   # 앱이 막 �
 | 여러 사람이 가입하면 곧 429 | Vercel의 `PROXY_SECRET`이 없거나 Heroku와 다름 | 같은 값으로 맞추고 Vercel을 재배포한다. 한쪽만 바꾸면 안 된다 |
 | 프론트에서 `/api/**`가 502, 404 | Vercel `BACKEND_URL`이 없거나 틀림 | 값 확인 후 Vercel 재배포 |
 | SSE가 오지 않음(스모크 5번 실패) | 프록시가 스트림을 버퍼링하거나 끊음 | ADR-003의 대안(브라우저가 Heroku `/stream`에 직접 연결)을 검토. 화면은 조회 API 주기 호출로 동작은 계속된다 |
+| R14 Memory quota exceeded | 메모리 설정이 dyno보다 큼 | 이미지의 `JAVA_TOOL_OPTIONS` 기본값은 512MB(Basic)에 맞춰져 있다(`backend/Dockerfile`, 512MB로 제한한 로컬 컨테이너에서 약 400MB). 더 큰 dyno를 쓰거나 더 줄이려면 같은 이름의 Config Var로 덮어쓴다 |
 | 레지스트리 푸시가 `unsupported media type` | OCI 인덱스 형식 이미지 | 워크플로는 `--provenance=false --sbom=false`로 빌드한다. 직접 푸시할 때도 같게 |
 
 ## 5. 롤백

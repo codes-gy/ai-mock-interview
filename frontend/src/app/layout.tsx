@@ -3,6 +3,7 @@ import localFont from "next/font/local";
 import { Suspense } from "react";
 import { AppHeader, AppHeaderShell } from "@/features/layout/AppHeader";
 import { THEME_INIT_SCRIPT } from "@/features/layout/theme";
+import { siteUrl } from "@/lib/site";
 import "./globals.css";
 
 // Pretendard 가변 글꼴에서 자주 쓰는 글자만 남긴 변형본(약 470KB, 원본 2MB). scripts/fonts/subset_pretendard.py로 만든다.
@@ -16,8 +17,18 @@ const pretendard = localFont({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(siteUrl()),
   title: "AI 모의면접",
   description: "채용 공고와 이력서로 만드는 맞춤 모의면접",
+  // 이미지는 opengraph-image.png를 Next.js가 붙인다
+  openGraph: {
+    type: "website",
+    locale: "ko_KR",
+    siteName: "AI 모의면접",
+    title: "AI 모의면접",
+    description: "채용 공고와 이력서로 만드는 맞춤 모의면접",
+  },
+  twitter: { card: "summary_large_image" },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

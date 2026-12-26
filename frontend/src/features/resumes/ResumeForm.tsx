@@ -160,7 +160,7 @@ function FormContent({ isDemo }: { isDemo: boolean }) {
               maxLength={100}
               placeholder="예: 백엔드 개발자 이력서"
               onChange={(e) => setTitle(e.target.value)}
-              className="rounded-xl border border-zinc-200 bg-zinc-50 px-4 py-3 focus:border-primary focus:bg-white focus:outline-none dark:border-zinc-700 dark:bg-zinc-900"
+              className="rounded-xl border border-zinc-200 bg-zinc-50 px-4 py-3 focus:border-primary focus:bg-white dark:focus:bg-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900"
             />
           </div>
 

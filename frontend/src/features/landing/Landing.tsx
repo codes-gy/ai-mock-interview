@@ -89,7 +89,7 @@ function Hero() {
   return (
     <section className="mx-auto grid w-full max-w-5xl items-center gap-12 px-5 pt-12 pb-16 sm:pt-20 lg:grid-cols-[minmax(0,1fr)_minmax(0,28rem)]">
       <div className="flex flex-col gap-7">
-        <p className={badgeClass("primary", "gap-1.5 rounded-full px-3 py-1.5 text-sm")}>
+        <p className={badgeClass("primary", "self-start gap-1.5 rounded-full px-3 py-1.5 text-sm")}>
           <Sparkles aria-hidden="true" className="size-4" />
           AI 면접관이 공고를 읽고 질문합니다
         </p>
@@ -308,7 +308,7 @@ function InterviewPreview() {
         </span>
       </div>
       <div className="flex flex-col gap-2">
-        <span className={badgeClass("primary")}>꼬리 질문</span>
+        <span className={badgeClass("primary", "self-start")}>꼬리 질문</span>
         <p className="text-lg leading-snug font-bold">같은 결제 요청이 동시에 두 번 들어오면 어떻게 막으셨나요?</p>
       </div>
       <div className="self-end rounded-2xl rounded-br-md bg-primary px-4 py-3 text-sm leading-relaxed text-white">
@@ -357,7 +357,7 @@ function CompetencyPreview() {
         ))}
       </ul>
       <p className="flex gap-2 rounded-xl bg-zinc-50 p-3 text-sm dark:bg-zinc-800">
-        <span className={badgeClass("neutral")}>이력서 경험</span>
+        <span className={badgeClass("neutral", "shrink-0 self-start")}>이력서 경험</span>
         <span className="text-muted">점심마다 2초를 넘던 응답 시간은 어떻게 줄이셨나요?</span>
       </p>
     </div>

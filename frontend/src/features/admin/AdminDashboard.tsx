@@ -30,7 +30,7 @@ async function getMetrics(from: string, to: string): Promise<AdminMetrics> {
 }
 
 const usd = (v: number) => `$${Number(v).toFixed(4)}`;
-const INPUT = "rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-sm focus:border-primary focus:bg-white focus:outline-none dark:border-zinc-700 dark:bg-zinc-900";
+const INPUT = "rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-sm focus:border-primary focus:bg-white dark:focus:bg-zinc-900 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900";
 
 /** 운영 대시보드 (/admin, REQ-ADM-01~04). 운영자가 아니면 안내만 보여 주고, 판단은 서버(403)가 한다 */
 export function AdminDashboard() {

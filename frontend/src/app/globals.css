@@ -105,9 +105,14 @@
   --seed-color-fg-brand-contrast: var(--seed-color-palette-blue-900);
   --seed-color-stroke-brand-solid: var(--seed-color-palette-blue-800);
   --seed-color-stroke-brand-weak: var(--seed-color-palette-blue-300);
+  /* 위험 버튼도 흰 글자가 4.5:1을 넘게 한 단계 진한 빨강을 쓴다 */
+  --seed-color-bg-critical-solid: var(--seed-color-palette-red-800);
+  --seed-color-bg-critical-solid-pressed: var(--seed-color-palette-red-900);
 }
 
 :root[data-seed][data-seed-user-color-scheme="dark"] {
+  --seed-color-bg-critical-solid: var(--seed-color-palette-red-500);
+  --seed-color-bg-critical-solid-pressed: var(--seed-color-palette-red-400);
   --seed-color-bg-brand-solid: var(--seed-color-palette-blue-500);
   --seed-color-bg-brand-solid-pressed: var(--seed-color-palette-blue-400);
   --seed-color-bg-brand-weak: var(--seed-color-palette-blue-100);
