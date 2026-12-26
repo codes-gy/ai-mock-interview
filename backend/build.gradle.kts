@@ -37,6 +37,7 @@ dependencies {
     implementation("com.nimbusds:nimbus-jose-jwt:10.9.1") // 액세스 토큰(JWT) 서명, 검증 (ADR-003)
     implementation("org.apache.pdfbox:pdfbox:3.0.8") // 이력서 PDF 텍스트 추출 (REQ-RES-01)
     implementation("org.jsoup:jsoup:1.21.2") // 공고 페이지 HTML에서 본문 뽑기 (REQ-JD-01, ADR-017)
+    implementation("com.squareup.okhttp3:okhttp:4.12.0") // 공고 페이지 읽기: 검사한 IP로만 연결 (REQ-JD-01, ADR-017). anthropic-java와 같은 버전
     runtimeOnly("org.postgresql:postgresql")
 
     testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
