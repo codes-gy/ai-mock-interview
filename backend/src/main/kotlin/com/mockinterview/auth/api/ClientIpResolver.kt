@@ -16,11 +16,13 @@ import java.security.MessageDigest
  * 서버 주소로 직접 온 요청은 Heroku 라우터가 `X-Forwarded-For` 끝에 붙인 실제 연결 주소를 쓴다(앞쪽 값은 보낸 사람이 꾸밀 수 있다).
  */
 @Component
-class ClientIpResolver(@Value("\${app.auth-throttle.proxy-secret:}") private val proxySecret: String) {
+class ClientIpResolver(@Value("\${app.auth-throttle.proxy-secret:}") configuredSecret: String) {
+    // HTTP 머리말로 오는 값은 앞뒤 공백이 잘리므로 설정 값도 잘라 비교한다
+    private val proxySecret = configuredSecret.trim()
 
     init {
         // 없으면 모든 접속자가 Vercel 주소 하나로 묶여 가입이 막히고 남의 로그인을 막을 수 있으므로 시작하지 않는다
-        check(proxySecret.trim().length >= MIN_SECRET_LENGTH) {
+        check(proxySecret.length >= MIN_SECRET_LENGTH) {
             "PROXY_SECRET은 ${MIN_SECRET_LENGTH}자 이상이어야 합니다. 백엔드와 프론트에 같은 값을 설정하세요"
         }
     }

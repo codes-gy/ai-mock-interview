@@ -39,6 +39,11 @@ class ClientIpResolverTest {
     }
 
     @Test
+    fun `REQ-AUTH-06 설정한 비밀 값 앞뒤에 공백이나 줄바꿈이 섞여도 같은 값으로 본다`() {
+        ClientIpResolver(" $secret\n").resolve(request("X-Proxy-Secret" to secret, "X-Client-IP" to "203.0.113.7")) shouldBe "203.0.113.7"
+    }
+
+    @Test
     fun `REQ-AUTH-06 빈 비밀 값을 보내면 믿지 않는다`() {
         resolver.resolve(request("X-Proxy-Secret" to "", "X-Client-IP" to "203.0.113.7")) shouldBe "10.1.2.3"
     }
