@@ -46,6 +46,7 @@ heroku apps:info -a <앱 이름>                  # Web URL 확인 (이름 뒤�
 | `APP_FRONTEND_ORIGIN` | Vercel 운영 주소. 예: `https://<프로젝트>.vercel.app` (끝의 `/` 없이) | 필수 |
 | `LLM_PROVIDER` | `fake` 또는 `real` | 필수 |
 | `ANTHROPIC_API_KEY` | Claude API 키 | `real`일 때만 (없으면 시작 실패) |
+| `LLM_DAILY_COST_LIMIT_USD` | 서비스 전체 하루 추정 비용 상한(달러). 기본 5, 0이면 새 AI 작업을 모두 막는다. Claude 콘솔의 사용 한도도 함께 건다 | 선택 |
 | `DEMO_ACCOUNT_ENABLED` | `true` (심사자 데모 로그인, 스모크 테스트의 SSE 확인에 필요) | 권장 |
 | `ADMIN_EMAILS` | 운영자 이메일, 쉼표 구분 | 선택 |
 | `DATABASE_URL` | Heroku Postgres가 자동으로 넣는다. 직접 고치지 않는다 | 자동 |

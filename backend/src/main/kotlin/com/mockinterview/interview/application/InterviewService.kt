@@ -24,6 +24,7 @@ import com.mockinterview.jobposting.application.InterviewJobPostingView
 import com.mockinterview.jobposting.application.JobPostingService
 import com.mockinterview.jobposting.application.JobPostingUsage
 import com.mockinterview.jobposting.application.QuestionSetService
+import com.mockinterview.llm.application.AiUsageLimiter
 import com.mockinterview.llm.application.LlmCallContext
 import com.mockinterview.privacy.application.PiiMaskingService
 import com.mockinterview.resume.application.ResumeService
@@ -129,6 +130,7 @@ class InterviewService(
     private val questionSets: QuestionSetService,
     private val resumes: ResumeService,
     private val credits: CreditService,
+    private val aiUsage: AiUsageLimiter,
     private val masking: PiiMaskingService,
     private val answerMetrics: AnswerMetricsService,
     private val lifecycle: InterviewLifecycle,
@@ -144,7 +146,7 @@ class InterviewService(
 ) {
     /**
      * 면접 시작 (REQ-ITV-01, REQ-CRD-03, REQ-LLM-06). 한 트랜잭션에서
-     * 입력 확인(400, 404, 409) 후 진행 중 면접(409), 하루 상한(429), 저장과 이용권 차감(402)을 하고 202로 응답한다.
+     * 입력 확인(400, 404, 409) 후 진행 중 면접(409), 하루 상한과 서비스 전체 비용 상한(429), 저장과 이용권 차감(402)을 하고 202로 응답한다.
      * 차감에는 면접 ID가 필요해서 저장 후 차감하며, 차감이 실패하면 저장도 롤백된다.
      * 질문 세트는 커밋 뒤 작업 실행기에서 만든다.
      */
@@ -164,6 +166,7 @@ class InterviewService(
         if (rules.dailyLimitReached(startedToday.toInt())) {
             throw BusinessException(ErrorCode.RATE_LIMITED, "면접은 하루 ${rules.dailyStartLimit}회까지 시작할 수 있습니다")
         }
+        aiUsage.requireBudget(user) // 서비스 전체 하루 비용 상한 (REQ-LLM-08)
 
         val draft = Interview.start(user.id, command.jobPostingId, count, now, command.resumeId)
         // 동시에 시작하면 부분 유일 인덱스가 한 건만 남긴다 (뒤의 요청은 앞의 커밋을 기다린 뒤 null)

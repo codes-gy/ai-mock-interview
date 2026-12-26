@@ -401,6 +401,7 @@ PDF 추출 라이브러리로 PDFBox 3.0.8을 고른 이유: 순수 자바라 �
 | `evaluation_strengths`, `evaluation_weaknesses` | evaluation_id, seq, text | 각 최대 3개, 마스킹본 |
 | `share_links` | id, interview_id, user_id, token_hash, created_at, expires_at, revoked_at, view_count, last_viewed_at | 토큰(256비트, base64url 43자)은 SHA-256 해시로만 저장, token_hash 유일. 면접이나 회원을 지우면 함께 지워진다(ON DELETE CASCADE). 지우지 않고 무효로 만드는 경로는 `ShareLinkService.revokeAllForInterview`, `revokeAllForUser` |
 | `llm_call_logs` | id, task, prompt_version, input_tokens, output_tokens, latency_ms, success, error_type, created_at | 본문 저장 안 함 |
+| `daily_analysis_usage` | user_id, usage_date, used | (user_id, usage_date) 기본 키. 한국 시간 날짜, 공고나 이력서를 지워도 남고 탈퇴하면 지워진다 |
 | `injection_events` | id, user_id, source, pattern_id, created_at | |
 | `purge_runs` | id, trigger(SCHEDULED, MANUAL), started_at, finished_at, target_count, deleted_count | 파기 작업 실행마다 한 행 |
 
@@ -489,6 +490,7 @@ PDF 추출 라이브러리로 PDFBox 3.0.8을 고른 이유: 순수 자바라 �
 | `APP_AUTH_COOKIE_SECURE` | (선택) | 쿠키 Secure 속성, 기본 `true` (로컬 http 개발만 `false`) |
 | `LLM_PROVIDER` | Heroku | `fake` 또는 `real` |
 | `ANTHROPIC_API_KEY` | Heroku | Claude API 키 (`real`일 때만). `real`인데 없으면 시작 실패 |
+| `LLM_DAILY_COST_LIMIT_USD` | (선택) | 서비스 전체 하루 추정 비용 상한, 기본 5(달러). 0이면 새 AI 작업을 모두 막는다 |
 | `LLM_FAKE_SCENARIO` | 로컬, E2E | 가짜 LLM 시작 시나리오 (기본 `default`) |
 | `PAYMENT_FAKE_CONTROL_ENABLED` | E2E만 | `true`면 `/api/test-support/payment/scenario`로 가짜 결제 대행사의 결과(승인, 거절, 시간 초과)를 바꾼다. 운영에서는 켜지 않는다(항상 승인) |
 | `LLM_FAKE_CONTROL_ENABLED` | E2E만 | `true`면 `/api/test-support/llm/scenario`로 시나리오 전환. 운영에서는 켜지 않는다 |
@@ -502,6 +504,8 @@ PDF 추출 라이브러리로 PDFBox 3.0.8을 고른 이유: 순수 자바라 �
 | `FRONTEND_URL` | GitHub Variables | Vercel 운영 주소. 배포 후 스모크 테스트 대상 |
 
 LLM 정책 값(모델, 타임아웃, 재시도, 백오프, 스키마 재요청, 작업별 effort, max_tokens)은 `application.yml`의 `app.llm.*` 한 곳에 있다.
+
+AI 사용량 상한(사용자당 하루 분석 20회, 서비스 전체 하루 5달러)은 `app.llm-usage.*` 한 곳에 있다. 새 AI 작업을 받는 서비스는 작업을 저장하기 전에 `llm.application.AiUsageLimiter`의 `consumeAnalysis`(분석)나 `requireBudget`(면접 시작)을 부른다(REQ-LLM-08, ADR-019).
 
 비동기 실행 정책 값(작업 스레드 수, 오래 멈춘 작업 기준 5분, SSE heartbeat 15초)은 `app.async.*` 한 곳에 있다.
 

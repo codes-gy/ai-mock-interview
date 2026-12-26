@@ -169,6 +169,8 @@ class NotificationIntegrationTest : IntegrationTest() {
     fun `REQ-NTF-02 경계 목록은 최신 30개까지 보여 주고, 안 읽은 수는 전체에서 센다`() {
         val user = mockMvc.signupSession("user@example.com")
         repeat(31) {
+            // 하루 분석 상한(20회, REQ-LLM-08)에 걸리지 않게 중간에 횟수를 비운다. 이 테스트는 알림 개수만 본다
+            if (it == 20) jdbc.update("DELETE FROM daily_analysis_usage")
             clock.advance(Duration.ofSeconds(1))
             mockMvc.registerPosting(user)
         }
